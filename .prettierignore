@@ -13,5 +13,8 @@ apps/planner/*
 !apps/planner/src/
 apps/planner/src/*
 !apps/planner/src/log/
+!apps/planner/src/components/
+apps/planner/src/components/*
+!apps/planner/src/components/block/
 !apps/planner/src/agents.ts
 !apps/planner/src/agents.test.ts
