@@ -1,6 +1,6 @@
 # The epic: the week, on the fabric
 
-*Named 2026-12-08, with Danny. Downstream of [HARVEST.md](./HARVEST.md), which says where this code came from, and of the fabric's specification in the house's repository (`danielbdyer/website`: `FABRIC.md`, `CORPUS.md`, and the charter in `AGENTS.md`).*
+*Named 2026-12-08, with Danny. Downstream of [HARVEST.md](./HARVEST.md), which says where this code came from, and of the house the planner lives in: `FABRIC.md`, `CORPUS.md`, the charter in `AGENTS.md`, and `DECISIONS.md` D-007 and D-008, all at the repository's root.*
 
 ---
 
@@ -16,7 +16,7 @@ The fabric stays behind the wall. Writing something down never asks for structur
 
 ## The requirement that stays
 
-**Keystroke budget: p99 time from a keystroke to its persisted write is at most 16 ms.** Danny keeps this as a nice-to-have requirement. A surface that lags, or drops a thought, agitates the nervous system, and a medium built to receive shouldn't do either. `bench/keystroke.mjs` measures it in a real browser. Any change to the write path reports its numbers, and says which machine produced them.
+**Keystroke budget: p99 time from a keystroke to its persisted write is at most 16 ms.** Danny keeps this as a nice-to-have requirement. A surface that lags, or drops a thought, agitates the nervous system, and a medium built to receive shouldn't do either. `bench/keystroke.mjs` measures it in a real browser (`pnpm --filter @dbd/planner bench`). Any change to the write path reports its numbers, and says which machine produced them.
 
 ### Where it stands (2026-12-08, the harvest as taken)
 
@@ -36,6 +36,10 @@ What the numbers say:
 
 Both have one cure. In an append-only log, a keystroke costs the size of the keystroke, not the size of your life.
 
+### After the move into the house (2026-12-08, Vite 8)
+
+The same machine and the same run, after the toolchain moved to Vite 8 and Vitest 4. Editing an item persists at p99 2.3 ms fresh, 4.8 ms at a year and 16.6 ms at five years; the Enter on "+ Add" persists in 1.4, 5.0 and 16.3 ms. The write path didn't change, so the five-year figure is the same cost landing on either side of 16 ms from run to run.
+
 ---
 
 ## The phases
@@ -45,6 +49,10 @@ Each phase is the smallest real version of itself, and says when it's done.
 ### Phase 0 — The harvest *(done 2026-12-08)*
 
 Sarah's code was taken by receipt, it builds, her 145 tests pass, and the instrument measures where it stands. See HARVEST.md.
+
+### Phase 0½ — Into the house *(done 2026-12-08)*
+
+The planner left its private repository for the house, at `apps/planner`, with its history. Its toolchain moved to the house's majors, it runs in CI as its own job, and the house's lint reaches its files one by one through the ratchet. `scripts/harvest.mjs pull` takes Sarah's later work in, three ways. See the house's `DECISIONS.md` D-008.
 
 ### Phase 1 — The log beneath the week
 
@@ -77,13 +85,14 @@ The fabric gains a `planner` source, so a session's `slice` and `recall` can see
 
 At agent speed, in small diffs, each toward something Danny needs:
 
+- rewrite, file by file, every function that fails the house's bar, until the ratchet has nothing left to ignore and the planner is all Danny's. At the move, 40 functions ran over the 80-line limit, the longest 948 lines in the store. Touching a harvested file brings all of it to the bar in the same change; for the large ones, the rewrite goes first in a change of its own, so the history reads rewrite, then feature;
 - filter out the features he doesn't use (social pages, boards, Gantt, kickoff, calendar and screenshot import are kept only for now);
 - soften what reads as debt: a carried item's count of weeks, the hours-against-capacity tally;
 - make voice capture first-class;
 - bring in the house's material: umber, paper grain, its two serifs;
 - give it a name and a mark of its own.
 
-Every harvested file a change touches carries the notice that it was modified (see HARVEST.md).
+Every harvested file a change touches carries the notice that it was modified (see HARVEST.md), and from then the house's whole bar holds it.
 
 ---
 
@@ -94,7 +103,8 @@ Every harvested file a change touches carries the notice that it was modified (s
 - **A conflict policy finer than block by block.** Two devices editing the same item at once: the later edit, in the log's order, wins that item. *Trigger:* the first conflict that's actually felt.
 - **The timing of keystrokes as data.** The fabric's charter asks capture to keep inter-keystroke intervals. *Trigger:* Danny wanting them.
 - **Pruning the dormant shapes** for boards, Gantt and social pages in the types and the store. *Trigger:* Phase 1's event schema, or filtering those features out.
-- **Sarah's later fixes.** The line to upstream is cut on purpose, but `scripts/harvest.mjs take` can still bring one in with a receipt. *Trigger:* a fix wanted.
+- **Sarah's later work.** `scripts/harvest.mjs pull` merges it in three ways, from the version each file started from; `take` brings in a file she adds. *Trigger:* she publishes something wanted.
+- **What the Microsoft sign-in and three.js are for.** `@azure/msal-browser` and `three` came with the harvest, and are worth understanding before they're kept or cut. *Trigger:* Danny's revisit.
 - **The bench in CI.** *Trigger:* Phase 1 touching the write path.
 
 ---
@@ -109,4 +119,5 @@ Every harvested file a change touches carries the notice that it was modified (s
 | INV-PLN-004 | Writing never waits on the network | the sync design (Phase 2) |
 | INV-PLN-005 | Nothing asks for structure at the moment of writing | review, against the aim |
 | INV-PLN-006 | An agent's change says who and why, and can be taken back whole | the event schema; `undo_last` |
-| INV-PLN-007 | Every harvested file changed since the harvest carries the notice | `npm run harvest:check` |
+| INV-PLN-007 | Every harvested file changed since the harvest carries the notice | `pnpm planner:check`, and CI's `planner` job |
+| INV-PLN-008 | Every harvested file changed here meets the house's bar in full | the ratchet in the house's `eslint.config.js`, in `pnpm lint` |

@@ -108,3 +108,27 @@ In an append-only log, a keystroke costs the size of the keystroke.
 - *Supabase kept.* Rejected: the house already deploys on Cloudflare (`wrangler.jsonc`), and a Durable Object per tenant is the fabric's "one log per tenant" with nothing to translate.
 
 **Reopens when.** The planner's Phase 3 settles how the fabric reads it: a `planner` source kind changes a closed vocabulary, so it gets its own entry. Or capture wants a home other than the planner.
+
+## D-008 · The planner comes into the house
+
+**Decision.** The planner leaves its private repository and lives here, at `apps/planner`, with its four commits of history. Danny approved it on 2026-12-08, with eight risks named and accepted. This supersedes D-007 where D-007 placed the planner in `danielbdyer/planner`; the rest of D-007 stands. `FABRIC.md`'s rule that a private sibling stays in its own repository gives way for the planner, on Danny's word: "My rule supersedes whatever is in FABRIC and I'm continuing to shift gears in my life to want something that just works already using an off-the-shelf solution that can become progressively more and more mine."
+
+**Because.** The aim is the best of both apps in one place, with Sarah Drasner's progress as the shortcut. In one workspace, the planner and the fabric share the envelope, the house's material and one Cloudflare account, with no package published in between. The code was always the publishable part. What Danny writes lives in his browser and, later, his Durable Object, and never enters git.
+
+How it stands after the move:
+
+- **Provenance by receipt.** Sarah's files stay byte for byte as harvested, each with its upstream blob id in `apps/planner/harvest.json`. Her license and a NOTICE crediting her travel with them, and a harvested file changed here carries a one-line notice saying so. `harvest.mjs pull` takes her later work in: each receipt's blob is the merge base, so a file unchanged here takes her new bytes, a file changed on both sides merges three ways, and a conflict is left marked for a person.
+- **The ratchet.** Her code enters below the house's bar: 40 functions over the 80-line limit, the longest 948 lines, in the store. `eslint.config.js` ignores a harvested file until it carries the notice; from then the house's whole bar holds it. A trial on three files found 2, 19 and 80 findings, so the bar is more than line counts. This is `CATHEDRALS.md` Preferences §5, a rim named file by file. Danny's direction: in time, every function that fails the bar is rewritten to meet it, until the ignore list is empty and the planner is all his, with its provenance still legible in the receipts and the notices. Files written here from the start meet the bar from birth.
+- **Her formatting stays.** Prettier and stylelint skip her files, so a change to one reads as the change it is, and her later work still merges. A file rewritten whole can take the house's format on purpose, in a commit of its own.
+- **Its own config and its own gate.** The planner keeps its Vite and Vitest configs and Sarah's oxlint, and runs in CI as the `planner` job: receipts, lint, types, 150 tests, build. Its toolchain moved to the house's majors (Vite 8, Vitest 4) in the move, because the house's audit gate fails on high advisories and Vite 6 and Vitest 3 carried them. It adds no advisory to the workspace. The keystroke bench after the move: p99 of 2.3 ms fresh, 4.8 ms at a year, 16.6 ms at five years (15.8 before the move, on a write path that did not change).
+- **The site stays at the root.** `CATHEDRALS.md` Phase 4 keeps waiting, because the planner doesn't need the root. The site stays static; the planner's Worker deploys on its own when its Phase 2 comes.
+
+**Alternatives.**
+
+- *Stay a private sibling, held by submodule (`FABRIC.md` §"The Workspace").* Rejected by Danny. It keeps the code private and the rhythms separate, but sharing the envelope and the material would take published packages, and two toolchains would drift.
+- *Sarah's full git history brought in (74 commits, all hers).* Rejected: it would add a 12.7 MB macOS binary from her design tooling to a repository of 3.5 MB, permanently, and would likely list her as a contributor to Danny's personal site. Receipts credit her without either.
+- *A squashed subtree of her tree.* Rejected for the same binary, which is in the tree at the pinned commit.
+- *Her code refactored to the bar in the move.* Rejected for now: it spends the whole shortcut at once, and every split file stops merging with her later work. The ratchet spends it file by file, as each is touched.
+- *The house's formatter on her files.* Rejected: the first edit to any of them would rewrite the whole file and bury the change.
+
+**Reopens when.** A harvested file is rewritten whole and wants the house's format; the ratchet's ignore list empties, the day the planner is all Danny's; or the planner needs the root, or a runtime the site must share. Held alongside, each until Danny's word: the license for what is written here, beside Sarah's Apache-2.0; and what the Microsoft sign-in library and three.js are used for.

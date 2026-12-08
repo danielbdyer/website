@@ -104,13 +104,14 @@ Where the two disagree, one side wins, and the reason is written.
 
 ## The Shape
 
-A pnpm workspace, which this repository already is. Today the site lives at the root and `packages/` holds the sky's re-export shim. The workspace grows by packages, and the site moves under `apps/` only when something else needs the root (Phase 4).
+A pnpm workspace, which this repository already is. Today the site lives at the root, `packages/` holds the sky's re-export shim, and `apps/planner` holds the planner, which came into the house on 2026-12-08 without needing the root (`DECISIONS.md` D-008). The workspace grows by packages, and the site moves under `apps/` only when something else needs the root (Phase 4).
 
 ```
 dyerverse/                    the workspace: the site's repository, renamed when Danny says so
 ├── CLAUDE.md                 the soul; then this document's movements, when the root is free
 ├── apps/
-│   └── site/                 danielbdyer.com, the rooms and the sky (at the root until Phase 4)
+│   ├── site/                 danielbdyer.com, the rooms and the sky (at the root until Phase 4)
+│   └── planner/              the week: Sarah Drasner's badumching, harvested and made Danny's (DECISIONS.md D-008)
 ├── packages/
 │   ├── slice/                @dbd/slice: the contract that crosses the wall (types, schema, invariants)
 │   ├── sky/                  @dbd/sky: the surface (a shim today; the pure core moves in with a second consumer)
