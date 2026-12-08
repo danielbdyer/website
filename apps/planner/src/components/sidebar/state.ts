@@ -1,11 +1,10 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useStore, type PanelRequest } from '../../store';
-import { useSync } from '../../sync';
 import { useDrawer, type Drawer } from './drawer';
 
 /** The settings panels that open over everything, as modals. */
-export type Panel = 'calendar' | 'account' | 'assistant';
+export type Panel = 'calendar' | 'assistant';
 
 /** What the sidebar has open: the phone menu, the settings drawer, and the panels. */
 export interface SidebarState {
@@ -17,7 +16,7 @@ export interface SidebarState {
   readonly hidePanel: (panel: Panel) => void;
 }
 
-const NO_PANELS: Record<Panel, boolean> = { calendar: false, account: false, assistant: false };
+const NO_PANELS: Record<Panel, boolean> = { calendar: false, assistant: false };
 
 export function useSidebarState(): SidebarState {
   // Small viewports collapse everything but the logo behind this toggle.
@@ -32,11 +31,7 @@ export function useSidebarState(): SidebarState {
     setMenuOpen(true);
     drawer.show();
     if (request === 'calendar') showPanel('calendar');
-    // Signed out, "sync" means signing in, which the drawer does itself; signed in, it is the account panel.
-    if (request === 'sync') {
-      if (useSync.getState().status === 'signed-out') drawer.setSignIn(true);
-      else showPanel('account');
-    }
+    // "sync" is the drawer itself, where how the planner is kept is the first thing it says.
     if (request === 'voice') showPanel('assistant');
     useStore.getState().requestPanel();
   });

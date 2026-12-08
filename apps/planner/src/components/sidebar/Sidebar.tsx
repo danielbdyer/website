@@ -1,6 +1,5 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import type { MouseEvent } from 'react';
-import { AccountSettings } from '../AccountSettings';
 import { AssistantSettings } from '../AssistantSettings';
 import { CalendarSettings } from '../CalendarSettings';
 import { Brand } from './Brand';
@@ -56,7 +55,6 @@ export function Sidebar() {
       <Brand menuOpen={menuOpen} toggle={() => setMenuOpen(!menuOpen)} />
       <SidebarMenu sidebar={sidebar} />
       {panels.calendar && <CalendarSettings onClose={() => hidePanel('calendar')} />}
-      {panels.account && <AccountSettings onClose={() => hidePanel('account')} />}
       {panels.assistant && <AssistantSettings onClose={() => hidePanel('assistant')} />}
     </aside>
   );

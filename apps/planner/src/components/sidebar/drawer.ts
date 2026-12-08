@@ -2,12 +2,10 @@
 import { useState } from 'react';
 import { usePressAway } from './pressAway';
 
-/** The settings drawer: open or not, folding away, and whether its sign-in form is unfolded. */
+/** The settings drawer: open or not, and folding away. */
 export interface Drawer {
   readonly open: boolean;
   readonly closing: boolean;
-  readonly signIn: boolean;
-  readonly setSignIn: (open: boolean) => void;
   readonly show: () => void;
   readonly close: () => void;
   readonly toggle: () => void;
@@ -16,8 +14,6 @@ export interface Drawer {
 export function useDrawer(): Drawer {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
-  // Signing in happens right here in the drawer: the form unfolds under the Sign in button.
-  const [signIn, setSignIn] = useState(false);
 
   // The drawer rises from the gear; closing plays the exit animation, then unmounts.
   const close = () => {
@@ -26,7 +22,6 @@ export function useDrawer(): Drawer {
     setTimeout(() => {
       setOpen(false);
       setClosing(false);
-      setSignIn(false);
     }, 240);
   };
   const show = () => {
@@ -36,5 +31,5 @@ export function useDrawer(): Drawer {
 
   usePressAway(open, '.settings-drawer, .settings-btn, .modal-overlay', close);
 
-  return { open, closing, signIn, setSignIn, show, close, toggle: () => (open ? close() : show()) };
+  return { open, closing, show, close, toggle: () => (open ? close() : show()) };
 }

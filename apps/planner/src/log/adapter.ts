@@ -2,8 +2,11 @@
 // on every change, as it always has; this adapter keeps the difference as one event and appends
 // it, so a keystroke costs the size of the keystroke. Loading starts from the last checkpoint and
 // folds the events after it. A planner kept by the old storage is brought in as the log's first
-// event. Written here, so it meets the house's bar from birth.
+// event. Once the planner is shared (src/sync), what loading shows and what the server brings come
+// from the sync, and each event written is handed to it on its way into the log. Written here, so it
+// meets the house's bar from birth.
 
+import type { Shown, SyncPort } from '../sync/client';
 import type { AppData } from '../types';
 import {
   type Attribution,
@@ -45,6 +48,10 @@ export interface LogOptions {
   readonly checkpointEvery?: number;
   readonly quietMs?: number;
   readonly now?: () => string;
+  /** The planner shared between devices; absent, the planner is this device's alone. */
+  readonly sync?: SyncPort;
+  /** Told the planner whenever the server brings a change to it. */
+  readonly onRemote?: (data: AppData) => void;
 }
 
 interface State {
@@ -71,6 +78,8 @@ interface Context {
   readonly now: () => string;
   readonly legacy: PlannerStorage | undefined;
   readonly onPersisted: ((step: number) => void) | undefined;
+  readonly sync: SyncPort | undefined;
+  readonly onRemote: ((data: AppData) => void) | undefined;
 }
 
 const RUNTIME: Attribution = { actor: 'runtime' };
@@ -101,12 +110,15 @@ const scheduleCheckpoint = (context: Context, log: LogStore): void => {
 const append = async (context: Context, event: Unstepped): Promise<void> => {
   const { state } = context;
   if (state.fallen) return;
+  // Handed to the sync before anything waits, so what the server brings meanwhile is laid under it.
+  const shared = context.sync?.writing(event, state.last);
   state.pending = state.pending + 1;
   try {
     const log = state.log ?? (await context.opening);
     if (log === undefined) return;
     const step = await log.append(event);
     state.committed = Math.max(state.committed, step);
+    shared?.(step);
     state.sinceCheckpoint = state.sinceCheckpoint + 1;
     context.onPersisted?.(step);
     scheduleCheckpoint(context, log);
@@ -126,8 +138,41 @@ const opened = async (opening: Promise<LogStore>): Promise<LogStore | undefined>
 
 const adopt = (context: Context, projection: Projection): AppData | null => {
   const { state } = context;
-  state.last = projection.document as AppData | undefined;
+  state.last = asData(projection.document);
   state.drafts = projection.drafts;
+  state.committed = projection.step;
+  return state.last ?? null;
+};
+
+/** A projection's document is the planner the store last handed over, or what the server brought,
+ *  which the store migrates as it takes it (storage.ts). */
+const asData = (document: Projection['document']): AppData | undefined =>
+  document as AppData | undefined;
+
+/** What the server brought, made the planner: the next save is a change from here. */
+const remote = (context: Context, shown: Shown): void => {
+  const { state } = context;
+  const data = asData(shown.document);
+  if (data === undefined) return;
+  state.last = data;
+  state.drafts = shown.drafts;
+  context.onRemote?.(data);
+};
+
+/** Through the sync, when the planner is shared: the shared planner, with this device's own on top. */
+const fromSync = async (
+  context: Context,
+  log: LogStore,
+  projection: Projection,
+): Promise<AppData | null | undefined> => {
+  const { state } = context;
+  if (context.sync === undefined) return undefined;
+  const shown = await context.sync.start(log, projection, (next) => {
+    remote(context, next);
+  });
+  if (shown.document === undefined) return undefined;
+  state.last = asData(shown.document);
+  state.drafts = shown.drafts;
   state.committed = projection.step;
   return state.last ?? null;
 };
@@ -142,6 +187,8 @@ const load = async (context: Context): Promise<AppData | null> => {
   state.log = log;
   const from = (await log.readCheckpoint()) ?? EMPTY;
   const projection = project(await log.readAfter(from.step), from);
+  const shared = await fromSync(context, log, projection);
+  if (shared !== undefined) return shared;
   if (projection.document !== undefined) return adopt(context, projection);
   const before = await context.legacy?.load();
   if (before === null || before === undefined) return null;
@@ -211,6 +258,8 @@ export const logAdapter = (opening: Promise<LogStore>, options: LogOptions = {})
     now: options.now ?? (() => new Date().toISOString()),
     legacy: options.legacy,
     onPersisted: options.onPersisted,
+    sync: options.sync,
+    onRemote: options.onRemote,
   };
   return {
     load: () => load(context),

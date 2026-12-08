@@ -1,23 +1,16 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { useEffect } from 'react';
 import { importWeekMeetings } from '../calendar';
-import { hasHeavyImages, slimEmbedded } from '../covers';
+import {
+  carryImages,
+  hasEmbeddedImages,
+  hasHeavyImages,
+  migrateCovers,
+  slimEmbedded,
+} from '../covers';
 import { isReviewSnoozed } from '../review';
+import { onServer } from '../storage';
 import { useStore } from '../store';
-import { signInLinkError } from '../supabase';
-
-/** The sign-in link that opened this page was no good (used already, or expired): say so rather than land silently. */
-export function useSignInLinkNotice() {
-  useEffect(() => {
-    if (!signInLinkError) return;
-    useStore
-      .getState()
-      .notify('That sign-in link has expired or was already used. Send a new one.', {
-        label: 'Sign in',
-        run: () => useStore.getState().requestPanel('sync'),
-      });
-  }, []);
-}
 
 /**
  * A tab left open into a new week rolls over on its own: checked every minute and whenever
@@ -52,37 +45,74 @@ export function useReviewPrompt(pendingId: string | null) {
 }
 
 /**
+ * `work` run a moment after the planner settles, and again a moment after each change to the
+ * document; never two at once. Gives back the way to stop.
+ */
+const afterEachSettle = (work: () => Promise<void>): (() => void) => {
+  let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
+  let busy = false;
+  const run = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      await work();
+    } finally {
+      busy = false;
+    }
+  };
+  const schedule = () => {
+    globalThis.clearTimeout(timer);
+    timer = globalThis.setTimeout(() => void run(), 1500);
+  };
+  schedule();
+  const unsubscribe = useStore.subscribe((s, prev) => {
+    if (s.data !== prev.data) schedule();
+  });
+  return () => {
+    globalThis.clearTimeout(timer);
+    unsubscribe();
+  };
+};
+
+/**
  * Pictures heavier than the screen needs (pasted in whole, or from before there was a budget)
  * are re-encoded a moment after they land, outside the undo history.
  */
 export function useSlimImages() {
-  useEffect(() => {
-    let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
-    let busy = false;
-    const slim = async () => {
-      if (busy) return;
-      const { data } = useStore.getState();
-      if (!hasHeavyImages(data)) return;
-      busy = true;
-      try {
+  useEffect(
+    () =>
+      afterEachSettle(async () => {
+        const { data } = useStore.getState();
+        if (!hasHeavyImages(data)) return;
         const next = await slimEmbedded(data);
         if (next && useStore.getState().data === data) useStore.getState().houseKeep(next);
-      } finally {
-        busy = false;
+      }),
+    [],
+  );
+}
+
+/**
+ * Pictures still held in the document as data URLs (just added, or from before there was a
+ * server) are sent to the planner's server a moment after the planner settles, once they've been
+ * slimmed, and swapped for their link there, outside the undo history. Whatever was typed
+ * meanwhile stays. A device offline keeps its data URLs and tries again at the next change.
+ */
+export function useHostImages() {
+  useEffect(() => {
+    if (onServer('/') === undefined) return;
+    return afterEachSettle(async () => {
+      const { data } = useStore.getState();
+      if (!hasEmbeddedImages(data) || hasHeavyImages(data)) return;
+      try {
+        const next = await migrateCovers(data);
+        if (!next) return;
+        const now = useStore.getState().data;
+        const carried = carryImages(data, next, now);
+        if (carried !== now) useStore.getState().houseKeep(carried);
+      } catch {
+        // Offline, or the server said no: the data URLs stay, and the next change tries again.
       }
-    };
-    const schedule = () => {
-      globalThis.clearTimeout(timer);
-      timer = globalThis.setTimeout(() => void slim(), 1500);
-    };
-    schedule();
-    const unsubscribe = useStore.subscribe((s, prev) => {
-      if (s.data !== prev.data) schedule();
     });
-    return () => {
-      globalThis.clearTimeout(timer);
-      unsubscribe();
-    };
   }, []);
 }
 

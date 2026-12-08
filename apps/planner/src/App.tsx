@@ -14,7 +14,6 @@ import { SelectionBar } from './components/SelectionBar'
 import { Marquee } from './components/Marquee'
 import { WebMcpTools } from './components/WebMcpTools'
 import { Toast } from './components/Toast'
-import { HandoffSheet } from './components/Handoff'
 import { GuideView } from './components/GuideView'
 import { Assistant } from './components/Assistant'
 import { pendingReview } from './week'
@@ -23,7 +22,7 @@ import { favicon } from './app/favicon'
 import { DEFAULT_LOOK } from './components/sidebar/looks'
 import { watchTheRoom } from './house'
 import { useShortcuts } from './app/shortcuts'
-import { useMeetingImport, useReviewPrompt, useRollover, useSignInLinkNotice, useSlimImages } from './app/effects'
+import { useHostImages, useMeetingImport, useReviewPrompt, useRollover, useSlimImages } from './app/effects'
 
 /** The settings worn on the page itself: accent, theme, look, meeting times, and the tab icon. */
 function useAppearance(settings: Settings) {
@@ -66,11 +65,11 @@ export default function App() {
   const settings = useStore((s) => s.data.settings)
   const pendingId = useStore((s) => pendingReview(s.data)?.id ?? null)
 
-  useSignInLinkNotice()
   useShortcuts()
   useRollover()
   useReviewPrompt(pendingId)
   useSlimImages()
+  useHostImages()
   useMeetingImport()
   useAppearance(settings)
   // After the first appearance is set, so opening the planner never fades in: only a change does.
@@ -86,7 +85,6 @@ export default function App() {
       <Marquee />
       <ReviewView />
       <Toast />
-      <HandoffSheet />
       <WeekCelebration />
       <CommandPalette />
       <WebMcpTools />

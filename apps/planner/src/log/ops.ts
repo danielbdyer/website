@@ -4,7 +4,9 @@
 //
 // A path walks the document by key, and through a list of things with ids by id, never by
 // position. An edit to a block lands on that block wherever it sits by the time the edit is
-// applied, which is what lets two devices' edits meet (Phase 2). The store shares every
+// applied, which is what lets two devices' edits meet (Phase 2). A list changes by insert, move
+// and remove, each naming one item and the item it follows, so two devices adding to the same
+// day at once both keep what they added: neither change rewrites the whole list. The store shares every
 // unchanged subtree between versions, so the diff skips them by reference and costs the size of
 // the change, not the size of the document.
 
@@ -16,10 +18,19 @@ export type Op =
   | { readonly op: 'set'; readonly path: Path; readonly value: unknown }
   | { readonly op: 'unset'; readonly path: Path }
   | {
-      readonly op: 'order';
+      readonly op: 'insert';
       readonly path: Path;
-      readonly ids: readonly string[];
-      readonly added: Readonly<Record<string, unknown>>;
+      readonly id: string;
+      /** The item it follows; null for the head of the list. */
+      readonly after: string | null;
+      readonly value: unknown;
+    }
+  | { readonly op: 'remove'; readonly path: Path; readonly id: string }
+  | {
+      readonly op: 'move';
+      readonly path: Path;
+      readonly id: string;
+      readonly after: string | null;
     };
 
 type Rec = Readonly<Record<string, unknown>>;
@@ -59,23 +70,43 @@ const diffRecords = (prev: Rec, next: Rec, path: Path): readonly Op[] =>
     return diff(before, after, [...path, key]);
   });
 
+/** Indexes of the longest run of `values` that only rises: the items a reorder can leave where they are. */
+const longestRising = (values: readonly number[]): ReadonlySet<number> => {
+  const runs = values.reduce<readonly (readonly number[])[]>((found, value, index) => {
+    const best = found
+      .filter((run, at) => (values[at] ?? Infinity) < value && run.length > 0)
+      .reduce<
+        readonly number[]
+      >((longest, run) => (run.length > longest.length ? run : longest), []);
+    return [...found, [...best, index]];
+  }, []);
+  return new Set(runs.reduce<readonly number[]>((a, b) => (b.length > a.length ? b : a), []));
+};
+
 const diffIdLists = (
   prev: readonly Identified[],
   next: readonly Identified[],
   path: Path,
 ): readonly Op[] => {
   const before = new Map(prev.map((item) => [item.id, item]));
-  const ids = next.map((item) => item.id);
-  const reordered = ids.length !== prev.length || ids.some((id, index) => prev[index]?.id !== id);
-  const added = Object.fromEntries(
-    next.flatMap((item) => (before.has(item.id) ? [] : [[item.id, item]])),
+  const nextIds = new Set(next.map((item) => item.id));
+  const removed: readonly Op[] = prev.flatMap((item) =>
+    nextIds.has(item.id) ? [] : [{ op: 'remove', path, id: item.id } as const],
   );
-  const order: readonly Op[] = reordered ? [{ op: 'order', path, ids, added }] : [];
+  const place = new Map(prev.map((item, index) => [item.id, index]));
+  const kept = next.filter((item) => before.has(item.id));
+  const stays = longestRising(kept.map((item) => place.get(item.id) ?? 0));
+  const staying = new Set(kept.flatMap((item, index) => (stays.has(index) ? [item.id] : [])));
+  const placed: readonly Op[] = next.flatMap((item, index): readonly Op[] => {
+    const after = next[index - 1]?.id ?? null;
+    if (!before.has(item.id)) return [{ op: 'insert', path, id: item.id, after, value: item }];
+    return staying.has(item.id) ? [] : [{ op: 'move', path, id: item.id, after }];
+  });
   const edits = next.flatMap((item) => {
     const was = before.get(item.id);
     return was === undefined ? [] : diff(was, item, [...path, { id: item.id }]);
   });
-  return [...order, ...edits];
+  return [...removed, ...placed, ...edits];
 };
 
 /** What changed from `prev` to `next`, as operations that turn the one into the other. */
@@ -107,18 +138,35 @@ const withoutKey = (node: unknown, key: string): unknown => {
   return rest;
 };
 
-const ordered = (node: unknown, ids: readonly string[], added: Rec): unknown => {
-  const present = Array.isArray(node) ? node.filter((item) => hasId(item)) : [];
-  const byId = new Map<string, unknown>(present.map((item) => [item.id, item]));
-  return ids.flatMap((id) => {
-    const item = byId.get(id) ?? added[id];
-    return item === undefined ? [] : [item];
-  });
+const listOf = (node: unknown): readonly unknown[] => (Array.isArray(node) ? node : []);
+
+const without = (list: readonly unknown[], id: string) =>
+  list.filter((item) => !(hasId(item) && item.id === id));
+
+/** `item` placed after the item `after` names: at the head for null, at the end if it is gone. */
+const placedAfter = (list: readonly unknown[], item: unknown, after: string | null) => {
+  if (after === null) return [item, ...list];
+  const at = list.findIndex((other) => hasId(other) && other.id === after);
+  return at === -1 ? [...list, item] : [...list.slice(0, at + 1), item, ...list.slice(at + 1)];
 };
+
+const found = (list: readonly unknown[], id: string) =>
+  list.find((item) => hasId(item) && item.id === id);
+
+/** A list operation on the list at its path: insert, move or remove one item by its id. */
+const applyListOp = (doc: unknown, op: Exclude<Op, { op: 'set' | 'unset' }>): unknown =>
+  updateAt(doc, op.path, (node) => {
+    const list = listOf(node);
+    if (op.op === 'remove') return without(list, op.id);
+    if (op.op === 'insert') return placedAfter(without(list, op.id), op.value, op.after);
+    const item = found(list, op.id);
+    // An item removed meanwhile stays removed: moving it changes nothing.
+    return item === undefined ? list : placedAfter(without(list, op.id), item, op.after);
+  });
 
 /** One operation, applied without changing `doc`. */
 export const applyOp = (doc: unknown, op: Op): unknown => {
-  if (op.op === 'order') return updateAt(doc, op.path, (node) => ordered(node, op.ids, op.added));
+  if (op.op !== 'set' && op.op !== 'unset') return applyListOp(doc, op);
   const parent = op.path.slice(0, -1);
   const last = op.path.at(-1);
   if (op.op === 'set') {

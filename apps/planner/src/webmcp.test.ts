@@ -16,7 +16,6 @@ vi.mock('./text', () => {
   const plainText = (html: string) => html.replaceAll(/<[^>]+>/g, '').replaceAll('&amp;', '&').replaceAll(/\s+/g, ' ').trim()
   return { plainText, textLength: (h: string) => plainText(h).length, isBlankHtml: (h: string) => plainText(h) === '', looksLikeUrl: () => false, normalizeUrl: (s: string) => s }
 })
-vi.mock('./sync', () => ({ useSync: { getState: () => ({}), setState: () => {} } }))
 vi.mock('./calendar', () => ({ importWeekMeetings: async () => {} }))
 vi.mock('./components/Sidebar', () => ({ ACCENTS: [] }))
 

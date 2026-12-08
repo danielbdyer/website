@@ -3,7 +3,7 @@ import { DEFAULT_DAY_HOURS } from '../../capacity';
 import { ACCENTS } from '../../components/Sidebar';
 import { goalsPages } from '../../goals';
 import { useStore } from '../../store';
-import { useSync } from '../../sync';
+import { describeSync, useSyncStatus } from '../../sync/status';
 import { GOAL_MARKERS, goalMarkerOf, type Settings, type Theme } from '../../types';
 import { isSaid, str, toolError, type ToolSpec } from '../spec';
 
@@ -77,14 +77,6 @@ function checkedOffChange(c: string): string | undefined {
 /** The setting as an agent reads it: lower case, without the spaces around it. */
 const setting = (v: unknown) => str(v).trim().toLowerCase();
 
-const CLOUD_SYNC = {
-  unconfigured: 'not set up',
-  'signed-out': 'signed out',
-  syncing: 'on, syncing',
-  synced: 'on',
-  error: 'on, with an error',
-};
-
 const coverOf = (s: Settings) => {
   if (s.coverHidden) return 'hidden';
   return s.cover ? 'a photo' : 'the placeholder art';
@@ -133,7 +125,7 @@ export const setAppearanceTool: ToolSpec = {
 export const getSettingsTool: ToolSpec = {
   name: 'get_settings',
   description:
-    'Every setting in Settings: theme, accent, look, meeting times, goal labels, weekday capacity, where checked-off to-dos go, the goals page, the cover, and which connections (calendar sync, cloud sync, voice & chat) are set up. Read-only; never returns keys.',
+    'Every setting in Settings: theme, accent, look, meeting times, goal labels, weekday capacity, where checked-off to-dos go, the goals page, the cover, and which connections (calendar sync, sync across devices, voice & chat) are set up. Read-only; never returns keys.',
   inputSchema: { type: 'object', properties: {} },
   annotations: { readOnlyHint: true },
   execute: () => {
@@ -153,7 +145,7 @@ export const getSettingsTool: ToolSpec = {
       `Goals ${goalPages.length > 1 ? 'pages' : 'page'}: ${goalPages.length > 0 ? goalPages.join(', ') : 'none (goals are off)'}`,
       `Cover: ${coverOf(s)}`,
       `Calendar sync: ${s.calendar ? s.calendar.provider : 'off'}`,
-      `Cloud sync: ${CLOUD_SYNC[useSync.getState().status]}`,
+      `Sync across devices: ${describeSync(useSyncStatus.getState())}`,
       `Voice & chat: ${s.geminiKey ? 'on' : 'off'}`,
     ].join('\n');
   },
@@ -199,7 +191,7 @@ export const setPreferencesTool: ToolSpec = {
 export const openSettingsTool: ToolSpec = {
   name: 'open_settings',
   description:
-    "Open Settings for the user, or one of its connection panels: calendar sync (Google or Outlook sign-in), cloud sync (sign in by email), or voice & chat (the assistant's key). Signing in and keys are done by the user in the panel; this only opens it.",
+    "Open Settings for the user, or one of its connection panels: calendar sync (Google or Outlook sign-in), sync (Settings itself, which says how the planner is kept across devices), or voice & chat (the assistant's key). Signing in and keys are done by the user in the panel; this only opens it.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -225,6 +217,7 @@ export const openSettingsTool: ToolSpec = {
       sync: 'Sync',
       voice: 'Voice & chat',
     } as const;
-    return `Opened ${names[p]}.${p === 'settings' ? '' : ' The user finishes signing in there.'}`;
+    const signs = p === 'calendar' || p === 'voice';
+    return `Opened ${names[p]}.${signs ? ' The user finishes signing in there.' : ''}`;
   },
 };

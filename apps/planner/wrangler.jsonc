@@ -1,0 +1,29 @@
+{
+  // The planner's own Worker (EPIC.md Phase 2), apart from the site's (the root wrangler.jsonc): the
+  // built planner as static assets, the sync and the images through worker/index.ts.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "planner",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/sync", "/images/*"]
+  },
+  // One room per person, holding their log in its own SQLite.
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "PlannerRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PlannerRoom"] }],
+  // Cover images, under each person's email.
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "planner-images" }],
+  "vars": {
+    // Danny fills these when he sets up Cloudflare Access for the planner: the team's host (e.g.
+    // "danny.cloudflareaccess.com") and the Access application's audience (AUD) tag. While both are
+    // empty, no one reaches the sync or the images, unless DEV_TENANT is set for a local run
+    // (.dev.vars, never here).
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  }
+}

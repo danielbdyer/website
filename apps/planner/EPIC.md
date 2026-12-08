@@ -20,7 +20,7 @@ So the epic runs to its end, and every milestone that works is shown working, wi
 
 1. **Nothing typed is lost.** *(shown 2026-12-08: half a thought on Monday's "+ Add", the tab closed mid-word, the tab reopened, and the thought was there; every keystroke on both paths reaches the log within the budget at five years.)* Half a thought on "+ Add", the tab closed, the tab reopened, and the thought is still there. The bench stays flat at five years.
 2. **The planner wears the house.** Umber, paper, the house's serifs, in light and dark. *(shown 2026-12-08: a fresh planner opens in the House look, light and dark; Sarah's Clean and Modern stay one tap away in Settings.)* `src/house.css` lays the house's material over her layout without changing a shape: the site's palette and grain, Newsreader for headings and Literata for what's read, labels in small capitals, the day's number in italic, a warm light on today. Where her default cover photo stayed with her, the house hangs its own sky (dawn on paper by day, stars by night) with the site's figure turning once a minute. `src/house.ts` crossfades the colors over half a second when the theme or the look really changes, never on opening. Getting there brought Sarah's Sidebar and App to the house's bar first, each checked step by step in a browser against the original.
-3. **Two devices, one week.** Two browsers converge through a Durable Object, and edits made offline land on reconnect.
+3. **Two devices, one week.** *(shown 2026-12-08: two browsers against the planner's Worker under `wrangler dev`. The second opened on the first one's week. Taken offline, it kept "Call Mom about the cello" while the first added "Walk by the water", and Settings said "offline, 26 changes kept here to send". Back online, both held all three, in step. Then ", then tea" typed on one appeared on the other as it was typed.)* Two browsers converge through a Durable Object, and edits made offline land on reconnect.
 4. **The fabric reads the week.** A session's slice shows what Danny wrote.
 5. **Made his.** The debt grammar softened, voice first-class, and the planner's functions at the house's bar.
 
@@ -56,6 +56,10 @@ The same machine and the same run, after the toolchain moved to Vite 8 and Vites
 
 The same machine and the same run, with each keystroke appended to the log in IndexedDB as one event. "Persisted" is stricter now: the IndexedDB transaction has completed, not only `localStorage.setItem` returned. Editing an item persists at p99 12.1 ms fresh, 8.9 ms at a year and 8.0 ms at five years, at p50 3.1, 3.2 and 4.3 ms. Each keystroke writes about 323 bytes, whatever the planner's size: at five years it used to write the whole 2.4 MB document. The cost no longer grows with the planner; what remains is the browser's own, and varies from run to run. Then the "+ Add" line began keeping what's on it as it's typed, each keystroke a `planner.drafted` event of about 198 bytes. With that, the same run persists every key on both paths. p99 is 15.7, 12.7 and 7.2 ms editing, fresh, at a year and at five years. It is 9.2, 11.6 and 9.8 ms on "+ Add", and the Enter that enters the line takes 10.9, 9.1 and 8.9 ms. The fresh planner's p99 sits nearest the line, and it holds the least: that's the browser's variance, not the planner's size.
 
+### With the sync (2026-12-08, Phase 2)
+
+A different container, also 4 vCPU, headless Chromium, the same run. Every keystroke now also goes to the sync before anything waits. On this machine, with the sync on and no server to reach (the way a device works offline), editing an item persists at p99 18.2, 18.2 and 18.0 ms, fresh, at a year and at five years, and p50 sits near 10 ms. With the sync switched off, the same build measures 18.0, 18.1 and 17.7 ms. And the commit before Phase 2 (eb72094), measured on this machine in the same hour, gives 18.1, 18.5 and 18.1 ms. So the sync adds nothing the bench can see. But this machine misses the budget by about 2 ms whatever is running, and a fresh planner costs it as much as five years. That points at the machine, with the planner's own cost still flat. Over the budget is over the budget, though, so it's held below until it's measured on a machine Danny uses.
+
 ---
 
 ## The phases
@@ -82,16 +86,20 @@ The planner shares the fabric's envelope, not its store. The fabric's own projec
 
 *Done when:* every keystroke on both paths persists; p99 is at most 16 ms at five years' size and stays flat as the planner grows; the same log always projects the same planner (a property test); and a log exported, then imported into a fresh process, projects an identical planner.
 
-### Phase 2 — Cloudflare in place of Supabase
+### Phase 2 — Cloudflare in place of Supabase *(done 2026-12-08; deploying waits on Danny's Cloudflare setup)*
 
-- One Worker, and one Durable Object per tenant. The Durable Object holds the log in its own SQLite storage and orders the appends from every device.
-- Hibernating WebSockets replace Supabase Realtime.
-- Cloudflare Access, with an email one-time code, replaces magic-link accounts.
-- R2 holds cover images.
+- One Worker (`worker/index.ts`, `wrangler.jsonc`), and one Durable Object per person (`worker/room.ts`). The Durable Object keeps the log in its own SQLite (`worker/sqlite.ts`) and gives each event its place, so every device folds the same log in the same order.
+- Hibernating WebSockets replace Supabase Realtime. A room with no one typing costs nothing.
+- Cloudflare Access, with an email one-time code, replaces magic-link accounts. The Worker checks Access's signed token itself (`worker/auth.ts`), so the planner has no sign-in of its own.
+- R2 holds cover images and photos, each under the sha-256 of its bytes.
 
-`sync.ts` changes its transport in one diff, and `supabase.ts`, the account screens and the sign-in handoff go. The write path stays local: sync consumes the log and never holds up a keystroke.
+How a device takes part (`src/sync/`). The device's own log doubles as its outbox: an event in it that the shared log doesn't hold yet is pending, and goes up on every hello until the server sends it back in its place. What the server sends is kept beside the device's log, so a device opened offline shows the planner as it last heard it, with what it wrote since laid on top (`replica.ts`, `client.ts`). Lists change by insert, move and remove, each naming one item and the one it follows, so two devices adding to the same day both keep what they added. A device that has never shared, meeting a planner that already exists, takes it, and keeps what it wrote alone in its own log, unsent. The keys a device holds for other services (Anthropic, Unsplash, Gemini) stay on that device and never enter the shared log (`secrets.ts`). Events too big for one message travel as pieces (`protocol.ts`). Writing never waits: an event is handed to the sync before anything is awaited, and the server's changes are laid under it.
 
-*Done when:* two devices converge whatever the interleaving (a property test), edits made offline land on reconnect, and no Supabase dependency remains.
+`sync.ts`, `supabase.ts`, the account screens and the sign-in handoff are gone, and with them the last-write merge of whole documents and the backups it needed: the log is the backup now. Settings says, in one line, how the planner is kept.
+
+To deploy, Danny sets up, once: an Access application (self-hosted, email one-time code, a policy allowing his address) on the planner's hostname, with its AUD tag and the team host going into `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` in `wrangler.jsonc`; an R2 bucket, `planner-images`; and a route or custom domain for the `planner` Worker, the same hostname Access covers. Then `pnpm --filter @dbd/planner build`, and `npx wrangler deploy` from `apps/planner`, which applies the Durable Object's first migration. Locally, `pnpm --filter @dbd/planner worker:dev` runs the whole thing with `.dev.vars` (from `.dev.vars.example`) naming the person. `DEV_TENANT` is never set in production.
+
+*Done when:* two devices converge whatever the interleaving (a property test: `src/sync/replica.test.ts`, three devices, 400 random schedules of edits, outages and partial deliveries), edits made offline land on reconnect (`src/sync/client.test.ts` and the two-browser demonstration), and no Supabase dependency remains.
 
 ### Phase 3 — The fabric reads the planner
 
@@ -117,11 +125,14 @@ Every harvested file a change touches carries the notice that it was modified (s
 - **The name.** `planner` is a placeholder. *Trigger:* Danny's word.
 - **Event kinds beyond the generic change.** *Trigger:* the first reader, an agent or the fabric, that needs meaning a block diff doesn't carry.
 - **A conflict policy finer than block by block.** Two devices editing the same item at once: the later edit, in the log's order, wins that item. *Trigger:* the first conflict that's actually felt.
+- **Undo across devices.** Undo steps back through whole snapshots of this device's planner, so undoing just after another device's change can take that change back too. *Trigger:* undo making a remote change disappear, once, for real.
+- **Two tabs offline.** Each tab sends what it wrote, but a tab that closes offline leaves its unsent changes to the next tab that opens; one that had already moved its floor past them can miss them until they're found in the local log. *Trigger:* a lost change traced to two tabs.
 - **The timing of keystrokes as data.** The fabric's charter asks capture to keep inter-keystroke intervals. *Trigger:* Danny wanting them.
 - **Pruning the dormant shapes** for boards, Gantt and social pages in the types and the store. *Trigger:* Phase 1's event schema, or filtering those features out.
 - **Sarah's later work.** `scripts/harvest.mjs pull` merges it in three ways, from the version each file started from; `take` brings in a file she adds. *Trigger:* she publishes something wanted.
 - **What the Microsoft sign-in and three.js are for.** `@azure/msal-browser` and `three` came with the harvest, and are worth understanding before they're kept or cut. *Trigger:* Danny's revisit.
 - **The bench in CI.** *Trigger:* Phase 1 touching the write path.
+- **The budget on this machine.** The container that measured Phase 2 misses 16 ms by about 2 ms on every build, the one before the sync included (see "With the sync"). *Trigger:* a measurement on Danny's own machine, or a container that measures as the earlier one did.
 
 ---
 

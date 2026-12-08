@@ -113,4 +113,45 @@ describe('diff and apply', () => {
     const edit = diff({ mon: [{ id: 'a', text: 'one' }] }, { mon: [{ id: 'a', text: 'uno' }] });
     expect(applyOps({ mon: [] }, edit)).toEqual({ mon: [] });
   });
+
+  it('keeps what each of two devices added to the same list, and what neither removed', () => {
+    const item = (id: string) =>
+      fc.record({ id: fc.constant(id), text: fc.string({ maxLength: 4 }) });
+    const base = fc.uniqueArray(fc.constantFrom('p', 'q', 'r', 's', 't'), { maxLength: 5 });
+    /** An edit of `ids` by one device: some kept and shuffled, some of its own added. */
+    const edit = (ids: readonly string[], own: readonly string[]) =>
+      fc
+        .tuple(fc.subarray([...ids]), fc.subarray([...own]))
+        .chain(([kept, added]) =>
+          fc.shuffledSubarray([...kept, ...added], { minLength: kept.length + added.length }),
+        )
+        .chain((order) => fc.tuple(...order.map((id) => item(id))));
+    fc.assert(
+      fc.property(
+        base.chain((ids) =>
+          fc.tuple(
+            fc.tuple(...ids.map((id) => item(id))),
+            edit(ids, ['a1', 'a2']),
+            edit(ids, ['b1', 'b2']),
+          ),
+        ),
+        ([start, mine, theirs]) => {
+          const before = { mon: start };
+          const ops = (after: readonly { id: string }[]) => diff(before, { mon: after });
+          const both = applyOps(applyOps(before, ops(mine)), ops(theirs)) as {
+            mon: { id: string }[];
+          };
+          const ids = (list: readonly { id: string }[]) => new Set(list.map((x) => x.id));
+          const was = ids(start);
+          const expected = new Set(
+            [...ids(mine), ...ids(theirs)].filter(
+              (id) => !was.has(id) || (ids(mine).has(id) && ids(theirs).has(id)),
+            ),
+          );
+          expect(ids(both.mon)).toEqual(expected);
+        },
+      ),
+      { numRuns: 500 },
+    );
+  });
 });

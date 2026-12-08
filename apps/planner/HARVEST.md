@@ -42,7 +42,7 @@ All of Sarah's source code, unchanged, and `public/llms.txt`, which describes th
 The first receipt took 83 files and left whole features behind. The second, the same day, took the rest of the code on Danny's word: keep it now, filter it later. Filtering is part of making the planner its own, and each removal will be a visible diff.
 
 - **Kept for now, to be filtered later:** social pages, post mining, campaigns, kickoff, Gantt timelines, workback, kanban boards, calendar import and screenshot import.
-- **Kept until it is replaced:** Supabase sync (`sync.ts`, `supabase.ts`, accounts, the sign-in handoff). Without Supabase settings the app runs local-only, as Sarah built it to. Cloudflare takes its place in one change, so the swap reads as a single diff.
+- **Replaced 2026-12-08:** Supabase sync (`sync.ts`, `supabase.ts`, `AccountSettings.tsx`, `Handoff.tsx`, the sidebar's `AccountGroup.tsx`, and their tests `sync.test.ts` and `emailToken.test.ts`) were removed in one change, with `@supabase/supabase-js`. Cloudflare took their place (EPIC.md Phase 2): the planner's Worker in `worker/`, and the device's side in `src/sync/`. `harvest.mjs check` lists them as removed. A build without a server runs on the device alone, as Sarah's did without Supabase settings.
 
 ## Changed in the move into the house
 

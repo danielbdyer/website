@@ -1,160 +1,158 @@
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import type { AppData, Block, List, Week } from './types'
-import { supabase } from './supabase'
 import { COVER, PHOTO, blobFromDataUrl, isHeavy, slimDataUrl } from './images'
+import { onServer } from './storage'
 
 /**
- * Cover images and sync. An upload lands in the document as a data URL so it shows at once,
- * signed in or not. Before the document is pushed, every embedded cover is uploaded to the
- * user's folder in the `covers` bucket and replaced by its URL, so other devices get a link
- * rather than a megabyte of base64. Unsplash covers and the bundled default are URLs already.
+ * Cover images and photos, and where they're kept. An upload lands in the document as a data URL
+ * so it shows at once, online or not. A moment later each embedded picture is sent to the
+ * planner's server, which keeps it under the SHA-256 of its bytes, and is replaced in the document
+ * by its URL, so other devices get a link rather than a megabyte of base64 (and a picture sent
+ * twice is kept once). A build with no server keeps its data URLs. Unsplash covers and the bundled
+ * default are URLs already.
  */
-
-const BUCKET = 'covers'
 
 export const isDataUrl = (s?: string): s is string => !!s && s.startsWith('data:')
 
-function fileFromDataUrl(dataUrl: string): { blob: Blob; ext: string } {
-  const blob = blobFromDataUrl(dataUrl)
-  const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg'
-  return { blob, ext }
+/** The SHA-256 of a blob's bytes, in lowercase hex: the name the server keeps it under. */
+async function sha256(blob: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
 /** Let the browser fetch the hosted image before the page swaps to it, so nothing flashes. */
 function preload(url: string): Promise<void> {
   return new Promise((resolve) => {
     const img = new Image()
-    img.onload = () => resolve()
-    img.onerror = () => resolve()
+    img.addEventListener('load', () => resolve())
+    img.addEventListener('error', () => resolve())
     img.src = url
   })
 }
 
 /**
- * Upload an embedded cover for the signed-in user; resolves to its public URL. Resolves to null
- * when there is no Supabase client or no session; throws when the upload itself fails.
+ * Send an embedded cover or photo to the planner's server; resolves to its URL there. Resolves to
+ * null when this build has no server; throws when the upload itself fails.
  */
 export async function uploadCover(dataUrl: string): Promise<string | null> {
-  if (!supabase) return null
-  const { data } = await supabase.auth.getSession()
-  const uid = data.session?.user.id
-  if (!uid) return null
-  const { blob, ext } = fileFromDataUrl(dataUrl)
-  const path = `${uid}/${crypto.randomUUID()}.${ext}`
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false })
-  if (error) throw new Error(`Cover upload failed: ${error.message}`)
-  const url = supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+  const images = onServer('/images/')
+  if (images === undefined) return null
+  const blob = blobFromDataUrl(dataUrl)
+  const url = `${images}${await sha256(blob)}`
+  const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob })
+  if (!res.ok) throw new Error(`Cover upload failed: ${res.status} ${res.statusText}`)
   await preload(url)
   return url
 }
 
-/** Every block in the document, wherever it lives, passed through `fn` (children included). */
-async function mapBlocks(data: AppData, fn: (b: Block) => Promise<Block>): Promise<{ data: AppData; changed: boolean }> {
-  let changed = false
-  const one = async (b: Block): Promise<Block> => {
-    const next = await fn(b)
-    const children = b.children?.length ? await Promise.all(b.children.map(one)) : b.children
-    if (next !== b || (children && children.some((c, i) => c !== b.children![i]))) {
-      changed = true
-      return { ...next, ...(children ? { children } : {}) }
-    }
-    return b
-  }
-  const many = (blocks: Block[]) => Promise.all(blocks.map(one))
-  const week = async (w: Week): Promise<Week> => {
-    const days = { ...w.days }
-    for (const k of Object.keys(days) as (keyof Week['days'])[]) days[k] = await many(days[k])
-    return { ...w, days }
-  }
-  const list = async (l: List): Promise<List> => ({
-    ...l,
-    items: await many(l.items),
-    ...(l.entries ? { entries: await Promise.all(l.entries.map(async (e) => ({ ...e, blocks: await many(e.blocks) }))) } : {}),
-    ...(l.template ? { template: await many(l.template) } : {}),
-    ...(l.columns ? { columns: await Promise.all(l.columns.map(async (c) => ({ ...c, blocks: await many(c.blocks) }))) } : {}),
-    ...(l.schedule
-      ? { schedule: Object.fromEntries(await Promise.all(Object.entries(l.schedule).map(async ([d, bs]) => [d, await many(bs)]))) }
-      : {}),
-  })
-  const out: AppData = {
-    ...data,
-    week: await week(data.week),
-    archive: await Promise.all(data.archive.map(week)),
-    lists: await Promise.all(data.lists.map(list)),
-  }
-  return { data: changed ? out : data, changed }
-}
+/** A block and every block nested under it. */
+const withChildren = (b: Block): Block[] => [b, ...(b.children?.length ? b.children.flatMap(withChildren) : [])]
 
-/** A copy of the document with embedded photos taken out of its blocks (the caption stays). */
-export function withoutEmbeddedImages(data: AppData): AppData {
-  let out = data
-  // Synchronous walk: the async mapper is for uploads; here nothing waits.
-  const strip = (blocks: Block[]): Block[] =>
-    blocks.map((b) => {
-      const children = b.children?.length ? strip(b.children) : b.children
-      if (!isDataUrl(b.src) && children === b.children) return b
-      const { src, ...rest } = b
-      return { ...rest, ...(isDataUrl(src) ? {} : src ? { src } : {}), ...(children ? { children } : {}) }
-    })
-  const week = (w: Week): Week => ({
-    ...w,
-    days: Object.fromEntries(Object.entries(w.days).map(([k, bs]) => [k, strip(bs)])) as Week['days'],
-  })
-  out = {
-    ...out,
-    week: week(out.week),
-    archive: out.archive.map(week),
-    lists: out.lists.map((l) => ({
-      ...l,
-      items: strip(l.items),
-      ...(l.entries ? { entries: l.entries.map((e) => ({ ...e, blocks: strip(e.blocks) })) } : {}),
-      ...(l.template ? { template: strip(l.template) } : {}),
-      ...(l.columns ? { columns: l.columns.map((c) => ({ ...c, blocks: strip(c.blocks) })) } : {}),
-      ...(l.schedule ? { schedule: Object.fromEntries(Object.entries(l.schedule).map(([d, bs]) => [d, strip(bs)])) } : {}),
-    })),
+/** Every run of blocks in a week, a day at a time. */
+const weekRuns = (w: Week): Block[][] => Object.values(w.days)
+
+/** Every run of blocks on a page, whatever kind of page it is. */
+const pageRuns = (l: List): Block[][] => [
+  l.items,
+  ...(l.entries ?? []).map((e) => e.blocks),
+  ...(l.template ? [l.template] : []),
+  ...(l.columns ?? []).map((c) => c.blocks),
+  ...Object.values(l.schedule ?? {}),
+]
+
+/** Every block in the document, wherever it lives, children included. */
+const blocksOf = (data: AppData): Block[] =>
+  [...weekRuns(data.week), ...data.archive.flatMap(weekRuns), ...data.lists.flatMap(pageRuns)].flatMap((bs) =>
+    bs.flatMap(withChildren),
+  )
+
+/** The pictures a document holds: its covers (the planner's and each page's) and the photos in its blocks. */
+function picturesOf(data: AppData): { covers: string[]; photos: string[] } {
+  return {
+    covers: [data.settings.cover, ...data.lists.map((l) => l.cover)].flatMap((c) => (c ? [c] : [])),
+    photos: blocksOf(data).flatMap((b) => (b.src ? [b.src] : [])),
   }
-  return out
 }
 
 /** True when any embedded cover or photo is heavier than its profile allows. */
 export function hasHeavyImages(data: AppData): boolean {
-  if (isHeavy(data.settings.cover, COVER) || data.lists.some((l) => isHeavy(l.cover, COVER))) return true
-  const blocks = (bs: Block[]): boolean => bs.some((b) => isHeavy(b.src, PHOTO) || (b.children?.length ? blocks(b.children) : false))
-  const week = (w: Week) => Object.values(w.days).some(blocks)
-  return (
-    week(data.week) ||
-    data.archive.some(week) ||
-    data.lists.some(
-      (l) =>
-        blocks(l.items) ||
-        (l.entries?.some((e) => blocks(e.blocks)) ?? false) ||
-        (l.template ? blocks(l.template) : false) ||
-        (l.columns?.some((c) => blocks(c.blocks)) ?? false) ||
-        (l.schedule ? Object.values(l.schedule).some(blocks) : false),
-    )
-  )
+  const { covers, photos } = picturesOf(data)
+  return covers.some((c) => isHeavy(c, COVER)) || photos.some((p) => isHeavy(p, PHOTO))
 }
 
-/** Every block of a document, children included, in no particular order. */
-function eachBlock(data: AppData, fn: (b: Block) => void) {
-  const many = (bs: Block[]) => {
-    for (const b of bs) {
-      fn(b)
-      if (b.children?.length) many(b.children)
-    }
-  }
-  const week = (w: Week) => Object.values(w.days).forEach(many)
-  week(data.week)
-  data.archive.forEach(week)
-  for (const l of data.lists) {
-    many(l.items)
-    l.entries?.forEach((e) => many(e.blocks))
-    if (l.template) many(l.template)
-    l.columns?.forEach((c) => many(c.blocks))
-    if (l.schedule) Object.values(l.schedule).forEach(many)
+/** True when any cover or photo still lives in the document as a data URL. */
+export function hasEmbeddedImages(data: AppData): boolean {
+  const { covers, photos } = picturesOf(data)
+  return covers.some(isDataUrl) || photos.some(isDataUrl)
+}
+
+/** Which picture becomes which: covers and photos apart, since each has its own size budget. */
+interface Swaps {
+  covers: ReadonlyMap<string, string>
+  photos: ReadonlyMap<string, string>
+}
+
+const swapper = (swaps: ReadonlyMap<string, string>) => (v: string | undefined) => (v === undefined ? v : (swaps.get(v) ?? v))
+
+/** The blocks with their photos swapped, keeping each block (and the run) that didn't change. */
+function swapBlocks(bs: Block[], swap: (src: string | undefined) => string | undefined): Block[] {
+  const out = bs.map((b) => {
+    const src = swap(b.src)
+    const children = b.children?.length ? swapBlocks(b.children, swap) : b.children
+    if (src === b.src && children === b.children) return b
+    return { ...b, ...(src !== b.src ? { src } : {}), ...(children !== b.children ? { children } : {}) }
+  })
+  return out.every((b, i) => b === bs[i]) ? bs : out
+}
+
+const mapWeek = (w: Week, f: (bs: Block[]) => Block[]): Week => ({
+  ...w,
+  days: Object.fromEntries(Object.entries(w.days).map(([k, bs]) => [k, f(bs)])) as Week['days'],
+})
+
+const mapPage = (l: List, f: (bs: Block[]) => Block[]): List => ({
+  ...l,
+  items: f(l.items),
+  ...(l.entries ? { entries: l.entries.map((e) => ({ ...e, blocks: f(e.blocks) })) } : {}),
+  ...(l.template ? { template: f(l.template) } : {}),
+  ...(l.columns ? { columns: l.columns.map((c) => ({ ...c, blocks: f(c.blocks) })) } : {}),
+  ...(l.schedule ? { schedule: Object.fromEntries(Object.entries(l.schedule).map(([d, bs]) => [d, f(bs)])) } : {}),
+})
+
+/**
+ * The document with its pictures swapped as `swaps` says, freshly stamped; the same document when
+ * none of the pictures it holds has a swap.
+ */
+function withSwaps(data: AppData, swaps: Swaps): AppData {
+  const held = picturesOf(data)
+  if (!held.covers.some((c) => swaps.covers.has(c)) && !held.photos.some((p) => swaps.photos.has(p))) return data
+  const cover = swapper(swaps.covers)
+  const photos = (bs: Block[]) => swapBlocks(bs, swapper(swaps.photos))
+  const settingsCover = cover(data.settings.cover)
+  return {
+    ...data,
+    settings: settingsCover === data.settings.cover ? data.settings : { ...data.settings, cover: settingsCover },
+    week: mapWeek(data.week, photos),
+    archive: data.archive.map((w) => mapWeek(w, photos)),
+    lists: data.lists.map((l) => {
+      const page = mapPage(l, photos)
+      const to = cover(l.cover)
+      return to === l.cover ? page : { ...page, cover: to }
+    }),
+    updatedAt: Date.now(),
   }
 }
+
+/**
+ * Each distinct picture worked on in turn, one at a time, so a phone is never asked to decode or
+ * send many photos at once. Resolves to the pictures that came out different, and what they became.
+ */
+const workOn = (pictures: string[], work: (picture: string) => Promise<string | null>): Promise<Map<string, string>> =>
+  [...new Set(pictures)].reduce(async (done, was) => {
+    const swaps = await done
+    const now = await work(was)
+    return now && now !== was ? new Map([...swaps, [was, now]]) : swaps
+  }, Promise.resolve(new Map<string, string>()))
 
 /**
  * The picture changes between `before` and `after` (covers and photos slimmed or hosted), made to
@@ -163,58 +161,15 @@ function eachBlock(data: AppData, fn: (b: Block) => void) {
  * or replaced in the meantime is touched. Resolves to `onto` itself when nothing carries over.
  */
 export function carryImages(before: AppData, after: AppData, onto: AppData): AppData {
-  const swaps = new Map<string, string>()
-  const note = (was: string | undefined, now: string | undefined) => {
-    if (was && now && was !== now) swaps.set(was, now)
-  }
-  note(before.settings.cover, after.settings.cover)
-  const afterLists = new Map(after.lists.map((l) => [l.id, l]))
-  for (const l of before.lists) note(l.cover, afterLists.get(l.id)?.cover)
-  const afterSrc = new Map<string, string>()
-  eachBlock(after, (b) => {
-    if (b.src) afterSrc.set(b.id, b.src)
-  })
-  eachBlock(before, (b) => note(b.src, afterSrc.get(b.id)))
-  if (!swaps.size) return onto
-
-  let changed = false
-  const swap = (v: string | undefined) => {
-    const to = v ? swaps.get(v) : undefined
-    if (to) changed = true
-    return to ?? v
-  }
-  const many = (bs: Block[]): Block[] => {
-    let touched = false
-    const out = bs.map((b) => {
-      const src = swap(b.src)
-      const children = b.children?.length ? many(b.children) : b.children
-      if (src === b.src && children === b.children) return b
-      touched = true
-      return { ...b, ...(src !== b.src ? { src } : {}), ...(children !== b.children ? { children } : {}) }
-    })
-    return touched ? out : bs
-  }
-  const week = (w: Week): Week => ({ ...w, days: Object.fromEntries(Object.entries(w.days).map(([k, bs]) => [k, many(bs)])) as Week['days'] })
-  const settingsCover = swap(onto.settings.cover)
-  const out: AppData = {
-    ...onto,
-    settings: settingsCover === onto.settings.cover ? onto.settings : { ...onto.settings, cover: settingsCover },
-    week: week(onto.week),
-    archive: onto.archive.map(week),
-    lists: onto.lists.map((l) => {
-      const cover = swap(l.cover)
-      return {
-        ...l,
-        ...(cover !== l.cover ? { cover } : {}),
-        items: many(l.items),
-        ...(l.entries ? { entries: l.entries.map((e) => ({ ...e, blocks: many(e.blocks) })) } : {}),
-        ...(l.template ? { template: many(l.template) } : {}),
-        ...(l.columns ? { columns: l.columns.map((c) => ({ ...c, blocks: many(c.blocks) })) } : {}),
-        ...(l.schedule ? { schedule: Object.fromEntries(Object.entries(l.schedule).map(([d, bs]) => [d, many(bs)])) } : {}),
-      }
-    }),
-  }
-  return changed ? { ...out, updatedAt: Date.now() } : onto
+  const afterCovers = new Map(after.lists.map((l) => [l.id, l.cover]))
+  const afterSrc = new Map(blocksOf(after).flatMap((b) => (b.src ? [[b.id, b.src] as const] : [])))
+  const pairs: [string | undefined, string | undefined][] = [
+    [before.settings.cover, after.settings.cover],
+    ...before.lists.map((l): [string | undefined, string | undefined] => [l.cover, afterCovers.get(l.id)]),
+    ...blocksOf(before).map((b): [string | undefined, string | undefined] => [b.src, afterSrc.get(b.id)]),
+  ]
+  const swaps = new Map(pairs.flatMap(([was, now]) => (was && now && was !== now ? [[was, now] as const] : [])))
+  return withSwaps(onto, { covers: swaps, photos: swaps })
 }
 
 /**
@@ -224,66 +179,22 @@ export function carryImages(before: AppData, after: AppData, onto: AppData): App
  */
 export async function slimEmbedded(data: AppData): Promise<AppData | null> {
   if (!hasHeavyImages(data)) return null
-  let changed = false
-  let settings = data.settings
-  if (isHeavy(settings.cover, COVER)) {
-    const cover = await slimDataUrl(settings.cover!, COVER)
-    if (cover !== settings.cover) {
-      settings = { ...settings, cover }
-      changed = true
-    }
-  }
-  const lists: List[] = []
-  for (const list of data.lists) {
-    if (isHeavy(list.cover, COVER)) {
-      const cover = await slimDataUrl(list.cover!, COVER)
-      if (cover !== list.cover) {
-        lists.push({ ...list, cover })
-        changed = true
-        continue
-      }
-    }
-    lists.push(list)
-  }
-  const photos = await mapBlocks({ ...data, settings, lists }, async (b) => {
-    if (!isHeavy(b.src, PHOTO)) return b
-    const src = await slimDataUrl(b.src!, PHOTO)
-    return src === b.src ? b : { ...b, src }
+  const { covers, photos } = picturesOf(data)
+  const next = withSwaps(data, {
+    covers: await workOn(covers.filter((c) => isHeavy(c, COVER)), (c) => slimDataUrl(c, COVER)),
+    photos: await workOn(photos.filter((p) => isHeavy(p, PHOTO)), (p) => slimDataUrl(p, PHOTO)),
   })
-  changed = changed || photos.changed
-  return changed ? { ...photos.data, updatedAt: Date.now() } : null
+  return next === data ? null : next
 }
 
 /**
  * Replace every embedded cover and page photo in a document with a hosted one. Resolves to the
- * changed document (freshly stamped), or null when there was nothing to move or no session to move it with.
+ * changed document (freshly stamped), or null when there was nothing to move or no server to move it to.
  */
 export async function migrateCovers(data: AppData): Promise<AppData | null> {
-  let changed = false
-  let settings = data.settings
-  if (isDataUrl(settings.cover)) {
-    const url = await uploadCover(settings.cover)
-    if (!url) return null
-    settings = { ...settings, cover: url }
-    changed = true
-  }
-  const lists = []
-  for (const list of data.lists) {
-    if (isDataUrl(list.cover)) {
-      const url = await uploadCover(list.cover)
-      if (url) {
-        lists.push({ ...list, cover: url })
-        changed = true
-        continue
-      }
-    }
-    lists.push(list)
-  }
-  const photos = await mapBlocks({ ...data, settings, lists }, async (b) => {
-    if (!isDataUrl(b.src)) return b
-    const url = await uploadCover(b.src)
-    return url ? { ...b, src: url } : b
-  })
-  changed = changed || photos.changed
-  return changed ? { ...photos.data, updatedAt: Date.now() } : null
+  const { covers, photos } = picturesOf(data)
+  // A picture is kept under its bytes, so a cover that is also a photo goes up once.
+  const hosted = await workOn([...covers, ...photos].filter(isDataUrl), uploadCover)
+  const next = withSwaps(data, { covers: hosted, photos: hosted })
+  return next === data ? null : next
 }

@@ -1,19 +1,17 @@
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
-import { storage } from './storage'
+import { onRemoteChange, storage } from './storage'
 import { migrate, rolloverIfNeeded } from './week'
 import { defaultData, useStore } from './store'
-import { startSync } from './sync'
 
 declare global {
-  interface Window {
-    /** Set once React has mounted, so the fallback in index.html stands down. */
-    __appStarted?: boolean
-    /** The fallback in index.html: paints a message into the page instead of leaving it blank. */
-    __fail?: (message: string) => void
-  }
+  /** Set once React has mounted, so the fallback in index.html stands down. */
+  var __appStarted: boolean | undefined
+  /** The fallback in index.html: paints a message into the page instead of leaving it blank. */
+  var __fail: ((message: string) => void) | undefined
 }
 
 const describe = (e: unknown) => (e instanceof Error ? (e.stack ?? e.message) : String(e))
@@ -36,6 +34,7 @@ function Failure({ error }: { error: unknown }) {
   )
 }
 
+// eslint-disable-next-line no-restricted-syntax -- React catches a render error only in a class component (getDerivedStateFromError); there is no hook for it
 class Boundary extends Component<{ children: ReactNode }, { error: unknown }> {
   state = { error: null as unknown }
   static getDerivedStateFromError(error: unknown) {
@@ -52,7 +51,7 @@ async function retirePWA() {
     if ('serviceWorker' in navigator) {
       for (const registration of await navigator.serviceWorker.getRegistrations()) await registration.unregister()
     }
-    if ('caches' in window) {
+    if ('caches' in globalThis) {
       for (const key of await caches.keys()) await caches.delete(key)
     }
   } catch {
@@ -67,17 +66,20 @@ async function boot() {
   const data = rolloverIfNeeded(migrate(stored ?? defaultData()))
   useStore.setState({ data })
   void storage.save(data)
-  // With Supabase configured and a signed-in user, keep this document in sync from here on.
-  startSync()
+  // What the person's other devices write arrives here once the planner is up; it is brought to
+  // this build's shape, and rolled into the week, like anything loaded.
+  onRemoteChange((remote) => {
+    useStore.getState().houseKeep(rolloverIfNeeded(migrate(remote)))
+  })
 
   // The app used to be a PWA. A device that still carries its service worker would keep serving the build
   // it precached, so any registration left behind is removed and its caches emptied. public/sw.js does the
   // same from the worker's side for installs that never get as far as loading this code.
   void retirePWA()
 
-  const root = document.getElementById('root')!
+  const root = document.querySelector('#root')!
   root.replaceChildren()
-  window.__appStarted = true
+  globalThis.__appStarted = true
   createRoot(root).render(
     <StrictMode>
       <Boundary>
@@ -87,7 +89,7 @@ async function boot() {
   )
 }
 
-boot().catch((e: unknown) => {
-  console.error(e)
-  window.__fail?.(describe(e))
+boot().catch((error: unknown) => {
+  console.error(error)
+  globalThis.__fail?.(describe(error))
 })

@@ -156,6 +156,10 @@ words:
   - supabase
   - webmcp
   - workback
+  # The planner's Worker (apps/planner/worker): SQL, headers and hosts it names
+  - AUTOINCREMENT
+  - cloudflareaccess
+  - nosniff
 
   # Aesthetic-reference proper nouns and historical terms used in
   # CONSTELLATION_DESIGN.md's Aesthetic References section. Spelled

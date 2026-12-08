@@ -1,7 +1,5 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { useStore } from '../../store';
-import { buildLabel } from '../AccountSettings';
-import { AccountGroup } from './AccountGroup';
 import { AppearanceGroup } from './AppearanceGroup';
 import { classes } from './classes';
 import { ConnectionsGroup } from './ConnectionsGroup';
@@ -9,6 +7,21 @@ import type { Drawer } from './drawer';
 import { DrawerLink } from './DrawerLink';
 import { PreferenceGroups } from './PreferenceGroups';
 import type { Panel } from './state';
+import { SyncGroup } from './SyncGroup';
+
+/** When the build running here was made, in the reader's own words for a date. */
+const buildLabel = (): string => {
+  try {
+    return new Date(__BUILD__).toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return 'unknown';
+  }
+};
 
 function HelpGroup({ close }: { close: () => void }) {
   const openGuide = () => {
@@ -54,7 +67,7 @@ export function SettingsDrawer({
       role="dialog"
       aria-label="Settings"
     >
-      <AccountGroup drawer={drawer} showAccount={() => showPanel('account')} />
+      <SyncGroup />
       <HelpGroup close={drawer.close} />
       <AppearanceGroup />
       <PreferenceGroups />

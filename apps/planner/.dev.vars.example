@@ -1,0 +1,3 @@
+# Local runs only (`pnpm worker:dev`): copy to .dev.vars, which git ignores. While Access is not set up,
+# every request is this person. Never set DEV_TENANT in wrangler.jsonc or in production.
+DEV_TENANT=test@example.com

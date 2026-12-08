@@ -38,6 +38,10 @@ export default tseslint.config(
       // dom-types narrowing) and is dev-only — outside the
       // type-checked surface that lints govern.
       'packages/sky/harness/**',
+      // The planner Worker's end-to-end script: a Node script run by hand,
+      // like the house's scripts/ and the planner's bench/, which the
+      // linted surface leaves out too.
+      'apps/planner/worker/e2e.mjs',
       // The planner's ratchet: harvested files not yet changed here.
       ...awaitingRatchet,
     ],
@@ -173,13 +177,15 @@ export default tseslint.config(
   // (@dbd/fabric) is held to it as well: its schema and its fold are
   // pure, and its Effect programs describe effects without performing
   // them (FABRIC.md §"Invariants"). The planner's files are held to it
-  // one by one, as each is changed here (the ratchet at the top).
+  // one by one, as each is changed here (the ratchet at the top); its
+  // Worker (apps/planner/worker), written here, in full.
   {
     files: [
       'src/**/*.{ts,tsx}',
       'packages/slice/src/**/*.ts',
       'packages/fabric/src/**/*.ts',
       'apps/planner/src/**/*.{ts,tsx}',
+      'apps/planner/worker/**/*.ts',
     ],
     ignores: ['**/*.test.{ts,tsx}', 'src/test/**'],
     rules: {

@@ -18,11 +18,14 @@ const opSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('set'), path, value: z.unknown() }),
   z.object({ op: z.literal('unset'), path }),
   z.object({
-    op: z.literal('order'),
+    op: z.literal('insert'),
     path,
-    ids: z.array(z.string()).readonly(),
-    added: z.record(z.string(), z.unknown()).readonly(),
+    id: z.string(),
+    after: z.string().nullable(),
+    value: z.unknown(),
   }),
+  z.object({ op: z.literal('remove'), path, id: z.string() }),
+  z.object({ op: z.literal('move'), path, id: z.string(), after: z.string().nullable() }),
 ]);
 
 const plannerUnion = z.discriminatedUnion('kind', [

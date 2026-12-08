@@ -16,3 +16,8 @@ fabric/.session
 # Rebuilt from the log for qmd; never canonical.
 fabric/.memory/
 .qmd/
+
+# The planner's Worker, run locally (apps/planner/wrangler.jsonc): its secrets
+# for a local run, and wrangler's local state.
+apps/planner/.dev.vars
+.wrangler/
