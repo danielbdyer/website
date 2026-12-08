@@ -54,6 +54,8 @@ The event grain starts generic. Sarah's `merge.ts` already gives every block an 
 
 Typing is `author:danny`. A tool call from an assistant is `agent:<session>` and carries its `because`, as the fabric requires of every agent event.
 
+The planner shares the fabric's envelope, not its store. The fabric's own projection re-reads its whole log on every call, and that costs more the longer the log gets: the house's `DECISIONS.md` D-006 measured 213 ms at 2,014 events. A planner writing one event per keystroke would pass that limit within an afternoon. So the planner's projection advances one event at a time as each is appended, and a keystroke never re-reads the log.
+
 *Done when:* every keystroke on both paths persists; p99 is at most 16 ms at five years' size and stays flat as the planner grows; the same log always projects the same planner (a property test); and a log exported, then imported into a fresh process, projects an identical planner.
 
 ### Phase 2 — Cloudflare in place of Supabase
