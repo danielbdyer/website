@@ -36,6 +36,8 @@ export const localStorageAdapter: StorageAdapter = {
 export const PERSISTED = 'planner:persisted'
 
 const announce = (step: number) => {
+  // Outside a page (a worker, a test) there is no one to tell.
+  if (typeof globalThis.dispatchEvent !== 'function') return
   globalThis.dispatchEvent(new CustomEvent(PERSISTED, { detail: { step } }))
 }
 

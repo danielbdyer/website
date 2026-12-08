@@ -76,7 +76,7 @@ Every change already flows through one function: the store's `update()`. There, 
 
 The event grain starts generic. Sarah's `merge.ts` already gives every block an id and a place (`flatten`, `skeleton`, `rebuild`), so one event kind can carry a block-level diff of each change, with no rewrite of the store's actions. Richer kinds, such as a note captured or a to-do done, get minted later, when something needs to read that meaning.
 
-Typing is `author:danny`. A tool call from an assistant is `agent:<session>` and carries its `because`, as the fabric requires of every agent event.
+Typing is `author:danny`. A tool call from an assistant is `agent:<session>` and carries its `because`, as the fabric requires of every agent event. Each tool that changes the week offers the agent a `because` to fill in, and when it gives none the log says which tool acted and with what (`src/agents.ts`). A browser agent's calls through WebMCP are `agent:webmcp`. The voice assistant's calls (`geminiLive.ts`) are still written as Danny's until that file is rewritten to the house's bar, which the voice work in "Making it Danny's" brings.
 
 The planner shares the fabric's envelope, not its store. The fabric's own projection re-reads its whole log on every call, and that costs more the longer the log gets: the house's `DECISIONS.md` D-006 measured 213 ms at 2,014 events. A planner writing one event per keystroke would pass that limit within an afternoon. So the planner's projection advances one event at a time as each is appended, and a keystroke never re-reads the log.
 

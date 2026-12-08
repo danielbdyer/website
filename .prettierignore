@@ -13,3 +13,5 @@ apps/planner/*
 !apps/planner/src/
 apps/planner/src/*
 !apps/planner/src/log/
+!apps/planner/src/agents.ts
+!apps/planner/src/agents.test.ts
