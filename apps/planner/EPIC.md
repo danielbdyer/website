@@ -18,7 +18,7 @@ In Danny's words: "Let's iterate powerfully and masterfully towards the successf
 
 So the epic runs to its end, and every milestone that works is shown working, with a bench, a screenshot or a recording, before it's called done. The agent carries the vision of what the planner could be. The names, and what to cut, stay Danny's.
 
-1. **Nothing typed is lost.** Half a thought on "+ Add", the tab closed, the tab reopened, and the thought is still there. The bench stays flat at five years.
+1. **Nothing typed is lost.** *(shown 2026-12-08: half a thought on Monday's "+ Add", the tab closed mid-word, the tab reopened, and the thought was there; every keystroke on both paths reaches the log within the budget at five years.)* Half a thought on "+ Add", the tab closed, the tab reopened, and the thought is still there. The bench stays flat at five years.
 2. **The planner wears the house.** Umber, paper, the house's serifs, in light and dark.
 3. **Two devices, one week.** Two browsers converge through a Durable Object, and edits made offline land on reconnect.
 4. **The fabric reads the week.** A session's slice shows what Danny wrote.
@@ -54,7 +54,7 @@ The same machine and the same run, after the toolchain moved to Vite 8 and Vites
 
 ### With the log beneath (2026-12-08, Phase 1)
 
-The same machine and the same run, with each keystroke appended to the log in IndexedDB as one event. "Persisted" is stricter now: the IndexedDB transaction has completed, not only `localStorage.setItem` returned. Editing an item persists at p99 12.1 ms fresh, 8.9 ms at a year and 8.0 ms at five years, at p50 3.1, 3.2 and 4.3 ms. Each keystroke writes about 323 bytes, whatever the planner's size: at five years it used to write the whole 2.4 MB document. The cost no longer grows with the planner; what remains is the browser's own, and varies from run to run. The "+ Add" line is still held until Enter.
+The same machine and the same run, with each keystroke appended to the log in IndexedDB as one event. "Persisted" is stricter now: the IndexedDB transaction has completed, not only `localStorage.setItem` returned. Editing an item persists at p99 12.1 ms fresh, 8.9 ms at a year and 8.0 ms at five years, at p50 3.1, 3.2 and 4.3 ms. Each keystroke writes about 323 bytes, whatever the planner's size: at five years it used to write the whole 2.4 MB document. The cost no longer grows with the planner; what remains is the browser's own, and varies from run to run. Then the "+ Add" line began keeping what's on it as it's typed, each keystroke a `planner.drafted` event of about 198 bytes. With that, the same run persists every key on both paths. p99 is 15.7, 12.7 and 7.2 ms editing, fresh, at a year and at five years. It is 9.2, 11.6 and 9.8 ms on "+ Add", and the Enter that enters the line takes 10.9, 9.1 and 8.9 ms. The fresh planner's p99 sits nearest the line, and it holds the least: that's the browser's variance, not the planner's size.
 
 ---
 
@@ -70,7 +70,7 @@ Sarah's code was taken by receipt, it builds, her 145 tests pass, and the instru
 
 The planner left its private repository for the house, at `apps/planner`, with its history. Its toolchain moved to the house's majors, it runs in CI as its own job, and the house's lint reaches its files one by one through the ratchet. `scripts/harvest.mjs pull` takes Sarah's later work in, three ways. See the house's `DECISIONS.md` D-008.
 
-### Phase 1 — The log beneath the week
+### Phase 1 — The log beneath the week *(done 2026-12-08)*
 
 Every change already flows through one function: the store's `update()`. There, each change becomes one event appended to a local log in IndexedDB. Events use the fabric's envelope: step, time, space, actor, what caused it, a `because` for agent events, kind and payload. The planner document becomes a projection of the log, checkpointed so loading doesn't replay forever. The "+ Add" line writes as you type, so nothing typed lives only in memory.
 
@@ -129,9 +129,9 @@ Every harvested file a change touches carries the notice that it was modified (s
 
 | Id | Invariant | Checked by |
 |---|---|---|
-| INV-PLN-001 | Nothing typed lives only in memory: every keystroke that changes what's on screen reaches the log | `bench/keystroke.mjs` (from Phase 1) |
+| INV-PLN-001 | Nothing typed lives only in memory: every keystroke that changes what's on screen reaches the log | `bench/keystroke.mjs`, every key on both paths |
 | INV-PLN-002 | p99 keystroke to persisted write is at most 16 ms at five years' size | `bench/keystroke.mjs` |
-| INV-PLN-003 | The same log always projects the same planner | a property test (Phase 1) |
+| INV-PLN-003 | The same log always projects the same planner | `src/log/adapter.test.ts`, a property test |
 | INV-PLN-004 | Writing never waits on the network | the sync design (Phase 2) |
 | INV-PLN-005 | Nothing asks for structure at the moment of writing | review, against the aim |
 | INV-PLN-006 | An agent's change says who and why, and can be taken back whole | the event schema; `undo_last` |

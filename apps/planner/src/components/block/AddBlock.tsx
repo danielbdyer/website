@@ -1,5 +1,5 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
-import { useState, type ClipboardEvent } from 'react';
+import type { ClipboardEvent } from 'react';
 import { stripDuration } from '../../capacity';
 import { moveCaretVertically } from '../../caret';
 import { imageFiles } from '../../images';
@@ -7,6 +7,7 @@ import { isEnter } from '../../keys';
 import { asOneBlock, parseClipboard, type Pasted } from '../../paste';
 import { newBlock, useStore, type Loc } from '../../store';
 import type { Block, BlockType } from '../../types';
+import { draftPlace, useDraft } from './draft';
 import { esc } from './html';
 import { RULE_TYPED } from './kinds';
 import { useOnSocialPage } from './page';
@@ -96,7 +97,7 @@ export function AddBlock({
   placeholder = '+ Add',
   extra,
 }: AddBlockProps) {
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft(draftPlace(loc, parentId));
   const social = useOnSocialPage(loc);
   const place: AddPlace = { loc, parentId, defaultType, extra };
 
