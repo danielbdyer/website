@@ -18,3 +18,5 @@ apps/planner/src/components/*
 !apps/planner/src/components/block/
 !apps/planner/src/agents.ts
 !apps/planner/src/agents.test.ts
+!apps/planner/src/house.ts
+!apps/planner/src/house.css

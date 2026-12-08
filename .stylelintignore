@@ -1,4 +1,5 @@
 # The planner (DECISIONS.md D-008). Sarah Drasner's harvested styles keep
 # their own shape until the house's material comes into the planner, when
 # its stylesheets are rewritten on purpose and held to the house's rules.
-apps/planner/**
+apps/planner/**/*.css
+!apps/planner/src/house.css

@@ -219,6 +219,12 @@ importers:
       '@dbd/fabric':
         specifier: workspace:*
         version: link:../../packages/fabric
+      '@fontsource-variable/literata':
+        specifier: ^5.2.8
+        version: 5.2.8
+      '@fontsource-variable/newsreader':
+        specifier: ^5.2.10
+        version: 5.2.10
       '@supabase/supabase-js':
         specifier: ^2.115.0
         version: 2.120.0

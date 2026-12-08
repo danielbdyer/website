@@ -21,7 +21,7 @@
     "lint:voice": "node ./scripts/check-voice-and-copy.mjs",
     "lint:knip": "knip --no-progress",
     "lint:eslint": "eslint --no-error-on-unmatched-pattern src/ packages/slice/ packages/fabric/ apps/planner/src/",
-    "lint:css": "stylelint \"src/**/*.css\"",
+    "lint:css": "stylelint \"src/**/*.css\" apps/planner/src/house.css",
     "lint:contrast": "node ./scripts/check-color-contrast.mjs",
     "lint:md": "markdownlint-cli2",
     "lint:spell": "cspell --no-progress \"**/*.{ts,tsx,md,mdx,css,yaml,json}\"",

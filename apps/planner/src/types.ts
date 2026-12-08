@@ -1,3 +1,4 @@
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 /**
  * `rule` is a divider: a line across the page with no text of its own. `calendar` is a month
  * calendar dropped into a page: it holds no text either, and shows the page's dated items (its
@@ -192,8 +193,8 @@ export interface CoverCredit {
   name: string
   url: string
 }
-/** The look the planner wears: 'clean' is the paper design, 'modern' the dark-first tonal one. */
-export type Look = 'clean' | 'modern'
+/** The look the planner wears: 'house' is the material of Danny's house (house.css), 'clean' the paper design, 'modern' the dark-first tonal one. */
+export type Look = 'house' | 'clean' | 'modern'
 
 /** How an item shows the goal it is linked to; 'none' keeps the link but shows nothing. */
 export type GoalMarker = 'tag' | 'plain' | 'dot' | 'none'
@@ -213,7 +214,7 @@ export interface Settings {
   /** A preset id from ACCENTS, or a custom #rrggbb from the color picker. */
   accent: string
   theme: Theme
-  /** Which look the planner wears; absent → clean. */
+  /** Which look the planner wears; absent → house. */
   look?: Look
   /** Data URL of an uploaded cover image; absent → placeholder art. */
   cover?: string
