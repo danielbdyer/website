@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "bench": "npm run build && node bench/keystroke.mjs",
+    "harvest:check": "node scripts/harvest.mjs check"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.124.0",
