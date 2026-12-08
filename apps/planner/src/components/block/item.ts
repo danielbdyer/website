@@ -4,7 +4,7 @@ import { goals as goalsOf, isGoalsList, type Goal } from '../../goals';
 import { useStore, type BlockRef, type Loc } from '../../store';
 import { goalMarkerOf, type Block, type GoalMarker } from '../../types';
 import { DocContext } from './context';
-import { useEditor } from './editor';
+import { useEditor } from './useEditor';
 import { useTypeMenu, type TypeMenu } from './menu';
 import { CALENDAR_OPTION, GOAL_OPTION, TYPE_OPTIONS, type TypeOption } from './options';
 import { useCalendarOffered, useOnSocialPage } from './page';
