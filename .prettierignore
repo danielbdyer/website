@@ -1,3 +1,10 @@
 dist
 pnpm-lock.yaml
 src/app/routeTree.gen.ts
+
+# The planner (DECISIONS.md D-008). Sarah Drasner's harvested code keeps
+# her formatting, so a change to one of her files reads as the change it
+# is. The planner's own tooling is formatted like the house's.
+apps/planner/*
+!apps/planner/bench/
+!apps/planner/scripts/
