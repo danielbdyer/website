@@ -85,3 +85,26 @@
 - *Persistent (structurally shared) maps.* Rejected: a dependency for a problem a hundred sessions away.
 
 **Reopens when.** The real log's fold p95 crosses 100 ms, which the bench above places near a thousand events; or the first session that notices a slow `slice`.
+
+## D-007 · Capture through a harvested planner, on the fabric's envelope
+
+**Decision.** D-005's trigger fired on 2026-12-08: Danny wants to capture through the fabric. The surface is a planner harvested from Sarah Drasner's badumching (Apache-2.0) into a private sibling repository, `danielbdyer/planner`, not a `note` verb in this one. Its first phase lays the fabric's event envelope beneath it: every change is an event in a per-person append-only log, kept local first. A Durable Object per tenant on Cloudflare then replaces its Supabase sync, and the fabric later reads it as a source. Supersedes D-005.
+
+**Because.** Capture needs a surface that is always open. `CORPUS.md` §2 measured the fabric's terminal at 1.34–1.42 s to start, against a 16 ms budget. The planner's flow is a solved problem in daily use: open the week, type, it saves as you type, and what's unfinished comes back on Monday. Standing on it is cheaper and truer than building a capture surface from nothing.
+
+Measured on the harvest (2026-12-08, 4 vCPU container, headless Chromium, `bench/keystroke.mjs` in the planner):
+
+- editing an item persists at p99 2.1 ms fresh, 4.7 ms after a year and 15.8 ms after five, because each keystroke rewrites the whole document, about 5 ms per megabyte;
+- a new item typed on its "+ Add" line stays in memory until Enter.
+
+In an append-only log, a keystroke costs the size of the keystroke.
+
+**Alternatives.**
+
+- *A `note` verb in the fabric, called from the terminal or a session.* Rejected as the surface: the terminal's cold start is two orders of magnitude over budget, and a session isn't always open. The verb may still exist, as the fabric's way to receive a note from elsewhere.
+- *A fork of badumching on GitHub that tracks upstream.* Rejected by Danny in favor of a private copy, harvested by receipt with attribution, which leaves the most room to make it his. Upstream fixes can still be taken by receipt.
+- *Sarah's full history imported, then pruned.* Rejected: the parts left behind would stay in history. A harvest by receipt records each file's upstream blob id, keeps provenance exact, and leaves the rest where it is.
+- *The planner writing to this repository's file log.* Rejected: a JSONL file in git can't take a write per keystroke from a browser, and D-006's fold would cross its trigger within an afternoon of typing. The planner shares the envelope, not the store, and its projection advances one event at a time.
+- *Supabase kept.* Rejected: the house already deploys on Cloudflare (`wrangler.jsonc`), and a Durable Object per tenant is the fabric's "one log per tenant" with nothing to translate.
+
+**Reopens when.** The planner's Phase 3 settles how the fabric reads it: a `planner` source kind changes a closed vocabulary, so it gets its own entry. Or capture wants a home other than the planner.
