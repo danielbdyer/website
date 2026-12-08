@@ -1,0 +1,536 @@
+{
+  "upstream": "https://github.com/sdras/badumching",
+  "license": "Apache-2.0",
+  "files": [
+    {
+      "path": ".gitignore",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "63bacf04a3bb4d50e735067742a8e67af357eff2"
+    },
+    {
+      "path": ".oxlintrc.json",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "1c69e74e7208ec7038315a58025314ae96a5abf3"
+    },
+    {
+      "path": "index.html",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "485ac3fca7d9ad8176f7f7cf36b468c218a10a43"
+    },
+    {
+      "path": "LICENSE",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+    },
+    {
+      "path": "package-lock.json",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "cb3b41f3a342eddfbfefe63d8e89b61597e3cc9e"
+    },
+    {
+      "path": "package.json",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "8c346360ad14f43e23bf777f0f160101b5714c03"
+    },
+    {
+      "path": "public/llms.txt",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "70c42e550f7bea461c765342730cb5719ad8ff90"
+    },
+    {
+      "path": "src/App.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "1a611bb6716d3eeafbae231969a7325645b76755"
+    },
+    {
+      "path": "src/build.d.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "5e4551624f8195976642333b008287b480e83447"
+    },
+    {
+      "path": "src/calendar.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "aabad2509c3a818d4d140b5e8509a566945965bf"
+    },
+    {
+      "path": "src/capacity.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "32936bd170d3e1f652f3cbc51a52e49e649aaf19"
+    },
+    {
+      "path": "src/caret.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "487643f786053c00ec9a4f905f4afed8a8642842"
+    },
+    {
+      "path": "src/celebration.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "52aafa5a00f01c96f15526e3ed865c81f1e4ee00"
+    },
+    {
+      "path": "src/celebration.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "1c7a33c7a5b86a38445835b100aee362e4ff0e4f"
+    },
+    {
+      "path": "src/celebrationScene.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "618398172d74793efd298b8315718c78382c0c1c"
+    },
+    {
+      "path": "src/components/AccountSettings.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "59b4be0ad9481655a4e5dead58574dbde2a62e29"
+    },
+    {
+      "path": "src/components/ArchiveView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "32149f7f07a10b0b7e103cfedcf7f7f3f1a8773f"
+    },
+    {
+      "path": "src/components/Assistant.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "fcdd3dd1c95ead0629ca28b19f8e5f69e9312efb"
+    },
+    {
+      "path": "src/components/AssistantSettings.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "67c130af8c93abfb974a9029d5b472e626b34837"
+    },
+    {
+      "path": "src/components/BlockItem.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "3b7225e10a63d1fad51092aa15ff4c61f8d8e033"
+    },
+    {
+      "path": "src/components/BoardView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "d7a6ad291b3ce540d9c46f4977332ff2d8ec3179"
+    },
+    {
+      "path": "src/components/CalendarBlock.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "faa05280b16c28cd852c1fc9a43e36595b787e4e"
+    },
+    {
+      "path": "src/components/CalendarSettings.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "b3a0222f0c124d08aa122231d57264b4de0b745c"
+    },
+    {
+      "path": "src/components/CommandPalette.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "269a3b045a06e0946ffaa469f830233b558b505f"
+    },
+    {
+      "path": "src/components/Cover.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "8110e3a23dfed55b1266e46f82e5a8a1325dd804"
+    },
+    {
+      "path": "src/components/dismiss.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "2e8315766dfa0236ca37ead0bea4bdab9dc40e9c"
+    },
+    {
+      "path": "src/components/DocToolbar.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "5c0443f112c5af65b4b576359bb697cf33e158cc"
+    },
+    {
+      "path": "src/components/FormatToolbar.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "14dc127313a97fc4f8ffdc3fb924976854a5c46a"
+    },
+    {
+      "path": "src/components/GanttView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "39b209bb3a985434010e578a093c4ea6db384507"
+    },
+    {
+      "path": "src/components/GoalBody.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "5587fa0443cc9c0e52d26a19da235e08ddf23b24"
+    },
+    {
+      "path": "src/components/GuideView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "abbcbb550d04493d11f18ca80e265abffabc5db9"
+    },
+    {
+      "path": "src/components/Handoff.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "68d57f52f62bd94f0103503e9b1cfeaa9de97885"
+    },
+    {
+      "path": "src/components/Intention.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "64938ce9e91bd8298b307d982c12bc571f2ebbee"
+    },
+    {
+      "path": "src/components/JournalView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "b67eca23f2ce9929ba24433a8a9284747e47b601"
+    },
+    {
+      "path": "src/components/ListView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "cd26b815190a43d86666b942cf820cd2f6a5c51b"
+    },
+    {
+      "path": "src/components/Marquee.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "ee4267cf1bd6c77f94f4480aa4d1a8681d456b09"
+    },
+    {
+      "path": "src/components/Modal.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "5ebfe8bf8ecfae747d0767c4e96b78fe86bf865c"
+    },
+    {
+      "path": "src/components/Orb.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "46a08883bda984b26f7b5441b5f0a46357eac71d"
+    },
+    {
+      "path": "src/components/ReviewView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "e4156a24425b1ae7314cbde705f7e26ab0e23249"
+    },
+    {
+      "path": "src/components/ScreenshotImport.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "93e67907da70d6a6783642fea432f5c94aa466bd"
+    },
+    {
+      "path": "src/components/SelectionBar.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "012042db654642c9c4828142a926ac74062eef07"
+    },
+    {
+      "path": "src/components/Sidebar.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "4fbc357363e339166adb0824357c46953cd5c9aa"
+    },
+    {
+      "path": "src/components/SocialView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "53430f046769b42029f663ef155250f11dfa3cbf"
+    },
+    {
+      "path": "src/components/TableBlock.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "274d013f1fa9773bd46c33861a0d2349b56c7df0"
+    },
+    {
+      "path": "src/components/TitleEditor.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "80ff2c8ddefd95b4ef70a37c84d1908e1863be33"
+    },
+    {
+      "path": "src/components/Toast.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "2591312672975d9439b8163717d4715328114a5d"
+    },
+    {
+      "path": "src/components/TodoSection.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "bd8e90fbc45b82cd76b59be68aa85c1e76700524"
+    },
+    {
+      "path": "src/components/UnsplashPicker.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "8192b9f1cca5ee9667f487d64d84bdbefd91757f"
+    },
+    {
+      "path": "src/components/WebMcpTools.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "7cadff2d9a8e79609b4182545de1f1f2400fabe3"
+    },
+    {
+      "path": "src/components/WeekCelebration.css",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "f93e06afcd1f37fea6146a16f9bd832dc4330028"
+    },
+    {
+      "path": "src/components/WeekCelebration.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "dad25948c39f187e72bb0295bd0f92e51a516e4f"
+    },
+    {
+      "path": "src/components/WeekGrid.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "02c3750d21fc6c17ca794adee504183859e68a05"
+    },
+    {
+      "path": "src/components/WeekView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "aac76a070fc1ab487766a897f52abd31779d296e"
+    },
+    {
+      "path": "src/covers.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "813ecf826e0b138f9d5123ded4b7f5003757600a"
+    },
+    {
+      "path": "src/covers.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "23954ffa6a70a513918df54c457f5e0d2cb67c68"
+    },
+    {
+      "path": "src/emailToken.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "831779ee7805a6b53774d82a4c27bb57c0d22aae"
+    },
+    {
+      "path": "src/format.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "d71e1125bcd05cbb97af5e4748f0636c08a3a877"
+    },
+    {
+      "path": "src/geminiLive.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "ac75a80828258e3e6cba97d7ca840d5be816a4a8"
+    },
+    {
+      "path": "src/geminiText.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "2e791d9c7189e79d2e20702538a27e9dd0f18e9c"
+    },
+    {
+      "path": "src/geminiText.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "6172158132393355a4d07a9f387f4920f7c3a9b9"
+    },
+    {
+      "path": "src/goals.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "8842893ed8451aed507fadd5610aa191f06c2373"
+    },
+    {
+      "path": "src/goals.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "5154331638e672ca6d60e865f86460a497559ab1"
+    },
+    {
+      "path": "src/images.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "1f82f55e5f9c972e8e38248f1701f0a915eeb7f5"
+    },
+    {
+      "path": "src/images.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "9d8cfda04978fee7df64409408274572de801165"
+    },
+    {
+      "path": "src/index.css",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "f88c35ccc0d0a6c56bdf478b40cb992812833e95"
+    },
+    {
+      "path": "src/keys.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "b97358bd05762ef841824f09407eac7285a76e61"
+    },
+    {
+      "path": "src/keys.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "1a7361895af4ffdc3e7b70a467b7b3f9ccc529f3"
+    },
+    {
+      "path": "src/kickoff.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "e2f515e252126e4cd78fe90281368838c30ab735"
+    },
+    {
+      "path": "src/kickoff.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "e135102f3780bce935f40435ad28ce1cfcafc719"
+    },
+    {
+      "path": "src/main.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "7e68c51f7d13f7248cf76486b008dfcf5dd5229b"
+    },
+    {
+      "path": "src/meetings.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "fd5414422c4951bace5711fe4fcbc90b0e32fb21"
+    },
+    {
+      "path": "src/merge.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "118d396a4285847a6f2163c090ddc66c8094e227"
+    },
+    {
+      "path": "src/merge.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "eea97da4dd270033bc9205d7e000b6f8f86b639c"
+    },
+    {
+      "path": "src/mine.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "3219b2efa2f32179e7c701afb19ca53ec59be814"
+    },
+    {
+      "path": "src/mine.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "5a15285664c81f1ade39526d3fae7a7b967c8472"
+    },
+    {
+      "path": "src/months.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "e5fd941355ab099fad5c99e055850869a0419cee"
+    },
+    {
+      "path": "src/months.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "2043ee038672c950c97bdd08a4f0a8f92bdc9fd3"
+    },
+    {
+      "path": "src/orb.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "4d541b17692e7f725be8957653bd5424d6790aa5"
+    },
+    {
+      "path": "src/order.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "812981125f3100e2af651e5679542179bf31a4ec"
+    },
+    {
+      "path": "src/order.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "7bae0176b5735a3b05cde4e57701d33c696749e7"
+    },
+    {
+      "path": "src/paste.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "3d1097824f3b937ddb7a018c3307f198bed9b8e0"
+    },
+    {
+      "path": "src/review.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "5f6c784023ee303380e864bd3c28945e7408b15b"
+    },
+    {
+      "path": "src/screenshot.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "13b689012613f6e739f76b28f554ed61e2268854"
+    },
+    {
+      "path": "src/search.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "15baf1c9e3f984d8b42a7b96f520c4c16d563e24"
+    },
+    {
+      "path": "src/social.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "11e685696b2571b6bce16eac275e9468c88830f1"
+    },
+    {
+      "path": "src/social.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "453461a61146eac20bca2808067a348b813d22dc"
+    },
+    {
+      "path": "src/storage.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "7efa0ed30680f725b8262b4fb7d0ae6dec466085"
+    },
+    {
+      "path": "src/store.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "75ea47152e0e623de861284fbfaf6f52d9d05714"
+    },
+    {
+      "path": "src/supabase.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "86fed44b53872033a762ad7ab54493560c6cf553"
+    },
+    {
+      "path": "src/sync.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "2c313a5e2a498e3c100c07efeec00a211fd17623"
+    },
+    {
+      "path": "src/sync.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "6ebe91e4fb45e06d7d98c2894d306392d801af07"
+    },
+    {
+      "path": "src/text.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "842c684c1fc849b2a873b8cac6117fed1e0d85d6"
+    },
+    {
+      "path": "src/types.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "821b1e3291af1ec4886c175dbc0da947c7fb0b1c"
+    },
+    {
+      "path": "src/unsplash.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "d69b8d8edf94d2b17427164fdfbfe98e3137631c"
+    },
+    {
+      "path": "src/voiceLevel.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "32e2add3957d5bfcc026c63a426728dcae9a9b21"
+    },
+    {
+      "path": "src/voiceLevel.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "8736befcd0f60554df8664c620f85170f20bbfe5"
+    },
+    {
+      "path": "src/webmcp.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "f48a9a82c50351403b1c2d33857f818ee3dfebfb"
+    },
+    {
+      "path": "src/webmcp.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "e3ce703d510ad42014c1bbd4590f6430f1abf444"
+    },
+    {
+      "path": "src/week.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "c1a29a13c2fce466447d272d59acd680384e8fb2"
+    },
+    {
+      "path": "src/week.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "78f2b4ebb371889ed440974a1e42fb1080c16348"
+    },
+    {
+      "path": "src/workback.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "1c73ed3406c06b1cb603bfbd4d230d091850dd46"
+    },
+    {
+      "path": "src/workback.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "b217b4de7852b8950f4c4e994d423d77b5767b49"
+    },
+    {
+      "path": "tsconfig.app.json",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "6830b6f759f55aec32f0a2fd367ee63cf68db8b7"
+    },
+    {
+      "path": "tsconfig.json",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "1ffef600d959ec9e396d5a260bd3f5b927b2cef8"
+    },
+    {
+      "path": "tsconfig.node.json",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "8455dcbc2c947322adef8783a42741878edaea9c"
+    },
+    {
+      "path": "vite.config.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "8410e63e2c3a19b1954d7c7d1f392a0a8466cd28"
+    }
+  ]
+}

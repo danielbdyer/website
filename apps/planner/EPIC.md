@@ -1,0 +1,112 @@
+# The epic: the week, on the fabric
+
+*Named 2026-12-08, with Danny. Downstream of [HARVEST.md](./HARVEST.md), which says where this code came from, and of the fabric's specification in the house's repository (`danielbdyer/website`: `FABRIC.md`, `CORPUS.md`, and the charter in `AGENTS.md`).*
+
+---
+
+## The aim
+
+In Danny's words, the leading objective is "my own self-expression and presence and reflection and ease of attending-to-something being anchored by a medium designed to receive it."
+
+Sarah Drasner's planner already moves the way that asks for. You open the week and type. It keeps what you write without asking what kind of thing it is. What's unfinished comes back on Monday, into Notes, without being chased. That flow is the solved problem, and this epic stands on it. Underneath it goes the fabric's foundation: one append-only log per person, where every change is an event that says who made it. Around it goes Cloudflare in place of Supabase. Then, small change by small change and at the speed agents work, the planner becomes Danny's own.
+
+The fabric stays behind the wall. Writing something down never asks for structure. Meaning, sorting and the graph come later, and only when they're asked for.
+
+---
+
+## The requirement that stays
+
+**Keystroke budget: p99 time from a keystroke to its persisted write is at most 16 ms.** Danny keeps this as a nice-to-have requirement. A surface that lags, or drops a thought, agitates the nervous system, and a medium built to receive shouldn't do either. `bench/keystroke.mjs` measures it in a real browser. Any change to the write path reports its numbers, and says which machine produced them.
+
+### Where it stands (2026-12-08, the harvest as taken)
+
+Measured with `npm run bench` on 4 vCPU (Intel Xeon @ 2.30 GHz), headless Chromium via Playwright 1.63, Node 22. Each run is 120 keystrokes, 70 ms apart, into the built app.
+
+| Path | Planner | Document | Keys persisted | p50 ms | p95 ms | p99 ms | max ms |
+|---|---|---|---|---|---|---|---|
+| Editing an item | fresh | 3 KB | 120 of 120 | 1.2 | 1.5 | 2.1 | 4.3 |
+| Editing an item | a year | 473 KB | 120 of 120 | 3.2 | 4.3 | 4.7 | 4.8 |
+| Editing an item | five years | 2,368 KB | 120 of 120 | 11.7 | 14.7 | 15.8 | 16.7 |
+| A new item on "+ Add" | any size | — | 0 of 120 | — | — | — | — |
+
+What the numbers say:
+
+- **Editing an item meets the budget today, but the cost grows with everything ever written.** Each keystroke serializes and stores the whole planner. That's about 5 ms per megabyte, so five years in, p99 sits at the edge. Browser storage tops out near 5 MB, which closes the door entirely a few years after that, and photos bring it sooner.
+- **A new item is held only in memory until Enter.** The day card's "+ Add" line keeps its text in component state, so a closed tab loses a thought mid-sentence. Once Enter is pressed, the line persists in 1.1 ms (fresh), 5.2 ms (a year) and 14.8 ms (five years).
+
+Both have one cure. In an append-only log, a keystroke costs the size of the keystroke, not the size of your life.
+
+---
+
+## The phases
+
+Each phase is the smallest real version of itself, and says when it's done.
+
+### Phase 0 — The harvest *(done 2026-12-08)*
+
+Sarah's code was taken by receipt, it builds, her 145 tests pass, and the instrument measures where it stands. See HARVEST.md.
+
+### Phase 1 — The log beneath the week
+
+Every change already flows through one function: the store's `update()`. There, each change becomes one event appended to a local log in IndexedDB. Events use the fabric's envelope: step, time, space, actor, what caused it, a `because` for agent events, kind and payload. The planner document becomes a projection of the log, checkpointed so loading doesn't replay forever. The "+ Add" line writes as you type, so nothing typed lives only in memory.
+
+The event grain starts generic. Sarah's `merge.ts` already gives every block an id and a place (`flatten`, `skeleton`, `rebuild`), so one event kind can carry a block-level diff of each change, with no rewrite of the store's actions. Richer kinds, such as a note captured or a to-do done, get minted later, when something needs to read that meaning.
+
+Typing is `author:danny`. A tool call from an assistant is `agent:<session>` and carries its `because`, as the fabric requires of every agent event.
+
+The planner shares the fabric's envelope, not its store. The fabric's own projection re-reads its whole log on every call, and that costs more the longer the log gets: the house's `DECISIONS.md` D-006 measured 213 ms at 2,014 events. A planner writing one event per keystroke would pass that limit within an afternoon. So the planner's projection advances one event at a time as each is appended, and a keystroke never re-reads the log.
+
+*Done when:* every keystroke on both paths persists; p99 is at most 16 ms at five years' size and stays flat as the planner grows; the same log always projects the same planner (a property test); and a log exported, then imported into a fresh process, projects an identical planner.
+
+### Phase 2 — Cloudflare in place of Supabase
+
+- One Worker, and one Durable Object per tenant. The Durable Object holds the log in its own SQLite storage and orders the appends from every device.
+- Hibernating WebSockets replace Supabase Realtime.
+- Cloudflare Access, with an email one-time code, replaces magic-link accounts.
+- R2 holds cover images.
+
+`sync.ts` changes its transport in one diff, and `supabase.ts`, the account screens and the sign-in handoff go. The write path stays local: sync consumes the log and never holds up a keystroke.
+
+*Done when:* two devices converge whatever the interleaving (a property test), edits made offline land on reconnect, and no Supabase dependency remains.
+
+### Phase 3 — The fabric reads the planner
+
+The fabric gains a `planner` source, so a session's `slice` and `recall` can see what Danny wrote. It reads from the Durable Object or from an export. The fabric's vocabularies are closed, so that source enters by a decision record in the house's `DECISIONS.md`. The planner's agent tools and the fabric's manifest meet here. The fabric reads; it never asks Danny for structure.
+
+### Alongside, from now — Making it Danny's
+
+At agent speed, in small diffs, each toward something Danny needs:
+
+- filter out the features he doesn't use (social pages, boards, Gantt, kickoff, calendar and screenshot import are kept only for now);
+- soften what reads as debt: a carried item's count of weeks, the hours-against-capacity tally;
+- make voice capture first-class;
+- bring in the house's material: umber, paper grain, its two serifs;
+- give it a name and a mark of its own.
+
+Every harvested file a change touches carries the notice that it was modified (see HARVEST.md).
+
+---
+
+## Held, each with what would end the wait
+
+- **The name.** `planner` is a placeholder. *Trigger:* Danny's word.
+- **Event kinds beyond the generic change.** *Trigger:* the first reader, an agent or the fabric, that needs meaning a block diff doesn't carry.
+- **A conflict policy finer than block by block.** Two devices editing the same item at once: the later edit, in the log's order, wins that item. *Trigger:* the first conflict that's actually felt.
+- **The timing of keystrokes as data.** The fabric's charter asks capture to keep inter-keystroke intervals. *Trigger:* Danny wanting them.
+- **Pruning the dormant shapes** for boards, Gantt and social pages in the types and the store. *Trigger:* Phase 1's event schema, or filtering those features out.
+- **Sarah's later fixes.** The line to upstream is cut on purpose, but `scripts/harvest.mjs take` can still bring one in with a receipt. *Trigger:* a fix wanted.
+- **The bench in CI.** *Trigger:* Phase 1 touching the write path.
+
+---
+
+## What stays true
+
+| Id | Invariant | Checked by |
+|---|---|---|
+| INV-PLN-001 | Nothing typed lives only in memory: every keystroke that changes what's on screen reaches the log | `bench/keystroke.mjs` (from Phase 1) |
+| INV-PLN-002 | p99 keystroke to persisted write is at most 16 ms at five years' size | `bench/keystroke.mjs` |
+| INV-PLN-003 | The same log always projects the same planner | a property test (Phase 1) |
+| INV-PLN-004 | Writing never waits on the network | the sync design (Phase 2) |
+| INV-PLN-005 | Nothing asks for structure at the moment of writing | review, against the aim |
+| INV-PLN-006 | An agent's change says who and why, and can be taken back whole | the event schema; `undo_last` |
+| INV-PLN-007 | Every harvested file changed since the harvest carries the notice | `npm run harvest:check` |
