@@ -2,7 +2,7 @@
 import { useStore } from '../../store';
 import { ACCENTS, isHexColor } from './accents';
 import { classes } from './classes';
-import { LOOKS } from './looks';
+import { DEFAULT_LOOK, LOOKS } from './looks';
 import { Segmented } from './Segmented';
 import { THEMES } from './themes';
 
@@ -52,7 +52,7 @@ export function AppearanceGroup() {
       <Segmented
         label="Look"
         choices={LOOKS}
-        value={look ?? 'clean'}
+        value={look ?? DEFAULT_LOOK}
         pick={(id) => useStore.getState().setLook(id)}
         classFor={lookClass}
       />

@@ -20,6 +20,8 @@ import { Assistant } from './components/Assistant'
 import { pendingReview } from './week'
 import { ACCENTS, isHexColor } from './components/sidebar/accents'
 import { favicon } from './app/favicon'
+import { DEFAULT_LOOK } from './components/sidebar/looks'
+import { watchTheRoom } from './house'
 import { useShortcuts } from './app/shortcuts'
 import { useMeetingImport, useReviewPrompt, useRollover, useSignInLinkNotice, useSlimImages } from './app/effects'
 
@@ -36,7 +38,7 @@ function useAppearance(settings: Settings) {
     // eslint-disable-next-line unicorn/prefer-dom-node-dataset -- its fix is `delete root.dataset.theme`, and the house forbids `delete`; removing the attribute is the same change
     if (settings.theme === 'system') root.removeAttribute('data-theme')
     else root.dataset.theme = settings.theme
-    root.dataset.look = settings.look ?? 'clean'
+    root.dataset.look = settings.look ?? DEFAULT_LOOK
     root.dataset.meetingTimes = settings.hideMeetingTimes ? 'hidden' : 'shown'
     document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.setAttribute('href', favicon())
     // Installed as an app, the window chrome takes the page's own paper color, whichever theme is on.
@@ -71,6 +73,8 @@ export default function App() {
   useSlimImages()
   useMeetingImport()
   useAppearance(settings)
+  // After the first appearance is set, so opening the planner never fades in: only a change does.
+  useEffect(() => watchTheRoom(), [])
 
   const appClass = assistantOpen ? 'app assistant-open' : 'app'
   return (

@@ -275,6 +275,11 @@
   }
 }
 
+/* The Look switch shows each option in its own type, whichever look is on. */
+.theme-seg button.look-house {
+  font-family: 'Newsreader Variable', georgia, serif;
+}
+
 /* ─── Small things ───────────────────────────────────────────── */
 :root[data-look='house'] .brand-mark {
   filter: none;
