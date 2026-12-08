@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "paths": {
+      "@dbd/sky": ["./src/index.ts"],
+      "@dbd/sky/*": ["./src/*"]
+    }
+  },
+  "include": ["src", "harness"]
+}
