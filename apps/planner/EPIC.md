@@ -12,6 +12,18 @@ Sarah Drasner's planner already moves the way that asks for. You open the week a
 
 The fabric stays behind the wall. Writing something down never asks for structure. Meaning, sorting and the graph come later, and only when they're asked for.
 
+## The mission *(locked 2026-12-08)*
+
+In Danny's words: "Let's iterate powerfully and masterfully towards the successful and bold and complete completion of the epic, stopping to celebrate functionality milestones with demonstrations. Let's make this into the app you think it could be, and let's lock that mission in for now."
+
+So the epic runs to its end, and every milestone that works is shown working, with a bench, a screenshot or a recording, before it's called done. The agent carries the vision of what the planner could be. The names, and what to cut, stay Danny's.
+
+1. **Nothing typed is lost.** Half a thought on "+ Add", the tab closed, the tab reopened, and the thought is still there. The bench stays flat at five years.
+2. **The planner wears the house.** Umber, paper, the house's serifs, in light and dark.
+3. **Two devices, one week.** Two browsers converge through a Durable Object, and edits made offline land on reconnect.
+4. **The fabric reads the week.** A session's slice shows what Danny wrote.
+5. **Made his.** The debt grammar softened, voice first-class, and the planner's functions at the house's bar.
+
 ---
 
 ## The requirement that stays
@@ -39,6 +51,10 @@ Both have one cure. In an append-only log, a keystroke costs the size of the key
 ### After the move into the house (2026-12-08, Vite 8)
 
 The same machine and the same run, after the toolchain moved to Vite 8 and Vitest 4. Editing an item persists at p99 2.3 ms fresh, 4.8 ms at a year and 16.6 ms at five years; the Enter on "+ Add" persists in 1.4, 5.0 and 16.3 ms. The write path didn't change, so the five-year figure is the same cost landing on either side of 16 ms from run to run.
+
+### With the log beneath (2026-12-08, Phase 1)
+
+The same machine and the same run, with each keystroke appended to the log in IndexedDB as one event. "Persisted" is stricter now: the IndexedDB transaction has completed, not only `localStorage.setItem` returned. Editing an item persists at p99 12.1 ms fresh, 8.9 ms at a year and 8.0 ms at five years, at p50 3.1, 3.2 and 4.3 ms. Each keystroke writes about 323 bytes, whatever the planner's size: at five years it used to write the whole 2.4 MB document. The cost no longer grows with the planner; what remains is the browser's own, and varies from run to run. The "+ Add" line is still held until Enter.
 
 ---
 

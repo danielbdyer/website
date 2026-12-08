@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 // The keystroke budget, measured. EPIC.md names the requirement: p99 time from a keystroke to its
 // persisted write at or under 16 ms. This drives the built app in Chromium, types like a person,
-// and pairs each keydown with the first write of the planner document that follows it.
+// and pairs each keydown with the first event the planner commits to its log after it.
 //
 //   npm run build && node bench/keystroke.mjs [--keys 120] [--delay 70]
 //
 // Two paths, because typing reaches storage in two ways:
-//   edit  typing into an item that already exists: each keystroke updates the document
-//   add   typing a new item into a day card's "+ Add" line: held until Enter
+//   edit  typing into an item that already exists: each keystroke changes the document
+//   add   typing a new item into a day card's "+ Add" line: kept as a draft, then entered
 // Each at three sizes: fresh, a year of weeks and a daily journal, and five years of both.
 //
-// "Persisted" means localStorage.setItem returned: the browser holds the write and a closed tab
-// keeps it; the flush to disk is the browser's own and is not timed. Timings come from the
-// keydown's timeStamp and performance.now() on the same clock. The numbers are the machine's
-// that ran this, so say which machine when you report them.
+// "Persisted" means the IndexedDB transaction that appends the event completed (the page hears
+// 'planner:persisted'): a closed tab keeps it. The flush to disk is the browser's own, relaxed,
+// and is not timed. Timings come from the keydown's timeStamp and performance.now() on the same
+// clock. The numbers are the machine's that ran this, so say which machine when you report them.
+//
+// A planner of a given size is made the way a real one arrives: kept where the old storage kept
+// it, and brought into the log as its first event when the app opens.
 
 import { createRequire } from 'node:module';
 import { preview } from 'vite';
@@ -35,13 +38,35 @@ const SIZES = { fresh: 0, 'a year': 1, 'five years': 5 };
 const INSTRUMENT = `
   window.__bench = { keys: [], writes: [] }
   addEventListener('keydown', (e) => window.__bench.keys.push(e.timeStamp), true)
-  const setItem = Storage.prototype.setItem
-  Storage.prototype.setItem = function (key, value) {
-    const result = setItem.call(this, key, value)
-    if (key === '${DATA_KEY}') window.__bench.writes.push({ t: performance.now(), bytes: value.length })
-    return result
-  }
+  addEventListener('planner:persisted', (e) =>
+    window.__bench.writes.push({ t: performance.now(), step: e.detail.step }))
 `;
+
+/** Every event in the page's log, read through a second connection to it. */
+const readLog = () =>
+  new Promise((resolve, reject) => {
+    const open = indexedDB.open('planner');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const all = open.result.transaction('events').objectStore('events').getAll();
+      all.onsuccess = () => {
+        open.result.close();
+        resolve(all.result);
+      };
+    };
+  });
+
+/** A new planner's document, as the app seeds it on a device that has never held one. */
+async function freshDocument(browser, url) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.addInitScript(INSTRUMENT);
+  await page.goto(url);
+  await page.waitForFunction(() => window.__bench.writes.length > 0);
+  const [first] = await page.evaluate(readLog);
+  await context.close();
+  return first.payload.document;
+}
 
 let n = 0;
 const id = () => `bench${(n++).toString(36)}`;
@@ -103,13 +128,7 @@ function pair({ keys, writes }) {
   });
 }
 
-async function run(browser, url, size, path) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const page = await context.newPage();
-  await page.addInitScript(INSTRUMENT);
-  await page.goto(url);
-  await page.waitForFunction(() => window.__appStarted === true);
-  const fresh = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), DATA_KEY);
+async function run(browser, url, fresh, size, path) {
   const seeded = {
     ...fresh,
     week: {
@@ -118,8 +137,12 @@ async function run(browser, url, size, path) {
     },
   };
   const doc = size === 'fresh' ? seeded : livedIn(seeded, SIZES[size]);
-  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [DATA_KEY, JSON.stringify(doc)]);
-  await page.reload();
+  const json = JSON.stringify(doc);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [DATA_KEY, json]);
+  await page.addInitScript(INSTRUMENT);
+  await page.goto(url);
   await page.waitForFunction(() => window.__appStarted === true);
   await page.waitForTimeout(400);
   await page.keyboard.press('Escape');
@@ -148,7 +171,10 @@ async function run(browser, url, size, path) {
     const enter = await page.evaluate(() => structuredClone(window.__bench));
     untilEnter = pair(enter)[0];
   }
-  const bytes = await page.evaluate((k) => localStorage.getItem(k).length, DATA_KEY);
+  const log = await page.evaluate(readLog);
+  const during = new Set(typed.writes.map((w) => w.step));
+  const sizes = log.filter((_, i) => during.has(i + 1)).map((e) => JSON.stringify(e).length);
+  const eventBytes = sizes.length ? sizes.reduce((a, b) => a + b, 0) / sizes.length : NaN;
   await context.close();
 
   const paired = pair(typed);
@@ -156,7 +182,8 @@ async function run(browser, url, size, path) {
   return {
     path,
     size,
-    bytes,
+    bytes: json.length,
+    eventBytes,
     keys: paired.length,
     persisted: hit.length,
     p50: percentile(hit, 50),
@@ -172,26 +199,28 @@ const url = 'http://localhost:4317/';
 const browser = await chromium.launch();
 const results = [];
 try {
+  const fresh = await freshDocument(browser, url);
   for (const size of Object.keys(SIZES))
-    for (const path of ['edit', 'add']) results.push(await run(browser, url, size, path));
+    for (const path of ['edit', 'add']) results.push(await run(browser, url, fresh, size, path));
 } finally {
   await browser.close();
   await server.close();
 }
 
 const ms = (x) => (x == null || Number.isNaN(x) ? '—' : x.toFixed(2));
+const ms0 = (x) => (Number.isNaN(x) ? '—' : x.toFixed(0));
 const kb = (b) => `${(b / 1024).toFixed(0)} KB`;
 console.log(
-  `\nKeystroke to persisted write · ${KEYS} keys at ${DELAY} ms · budget p99 ≤ ${BUDGET_MS} ms\n`,
+  `\nKeystroke to committed event · ${KEYS} keys at ${DELAY} ms · budget p99 ≤ ${BUDGET_MS} ms\n`,
 );
 console.log(
-  '| Path | Planner | Document | Keys persisted | p50 ms | p95 ms | p99 ms | max ms | Within budget |',
+  '| Path | Planner | Document | Event | Keys persisted | p50 ms | p95 ms | p99 ms | max ms | Within budget |',
 );
-console.log('|---|---|---|---|---|---|---|---|---|');
+console.log('|---|---|---|---|---|---|---|---|---|---|');
 for (const r of results) {
   const within = r.persisted < r.keys ? 'no: held until Enter' : r.p99 <= BUDGET_MS ? 'yes' : 'no';
   console.log(
-    `| ${r.path} | ${r.size} | ${kb(r.bytes)} | ${r.persisted} of ${r.keys} | ${ms(r.p50)} | ${ms(r.p95)} | ${ms(r.p99)} | ${ms(r.max)} | ${within} |`,
+    `| ${r.path} | ${r.size} | ${kb(r.bytes)} | ${ms0(r.eventBytes)} B | ${r.persisted} of ${r.keys} | ${ms(r.p50)} | ${ms(r.p95)} | ${ms(r.p99)} | ${ms(r.max)} | ${within} |`,
   );
 }
 for (const r of results.filter((r) => r.path === 'add')) {

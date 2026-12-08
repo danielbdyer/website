@@ -1,29 +1,45 @@
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
+import { logAdapter, type LogAdapter, type PlannerStorage } from './log/adapter'
+import { openLog } from './log/idb'
 import type { AppData } from './types'
 
 /**
- * All persistence goes through this interface so a sync backend
- * (Supabase, a small API, etc.) can replace localStorage later
- * without touching the store or UI.
+ * All persistence goes through this interface, so what keeps the planner can change without
+ * touching the store or the UI. It is kept as a log in IndexedDB now (src/log): each change is
+ * one small event, appended. localStorage is where the planner lived before the log; it is
+ * brought in once from there, and kept there on a device where the log cannot open.
  */
-export interface StorageAdapter {
-  load(): Promise<AppData | null>
-  save(data: AppData): Promise<void>
-}
+export type StorageAdapter = PlannerStorage
 
 const KEY = 'badumching:data'
 
 export const localStorageAdapter: StorageAdapter = {
-  async load() {
+  load: () => {
     try {
       const raw = localStorage.getItem(KEY)
-      return raw ? (JSON.parse(raw) as AppData) : null
+      return Promise.resolve(raw ? (JSON.parse(raw) as AppData) : null)
     } catch {
-      return null
+      return Promise.resolve(null)
     }
   },
-  async save(data) {
-    localStorage.setItem(KEY, JSON.stringify(data))
+  save: (data) => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data))
+      return Promise.resolve()
+    } catch (error: unknown) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+    }
   },
 }
 
-export const storage: StorageAdapter = localStorageAdapter
+/** Told to the page each time an event is committed: the keystroke bench listens for it. */
+export const PERSISTED = 'planner:persisted'
+
+const announce = (step: number) => {
+  globalThis.dispatchEvent(new CustomEvent(PERSISTED, { detail: { step } }))
+}
+
+export const storage: LogAdapter = logAdapter(openLog(), {
+  legacy: localStorageAdapter,
+  onPersisted: announce,
+})

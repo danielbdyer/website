@@ -145,6 +145,7 @@ words:
   # The planner's vocabulary (apps/planner, DECISIONS.md D-007, D-008):
   # where it came from, and the names of what it carries
   - badumching
+  - indexeddb
   - checkpointed
   - Drasner
   - Gantt

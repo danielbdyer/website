@@ -8,3 +8,8 @@ src/app/routeTree.gen.ts
 apps/planner/*
 !apps/planner/bench/
 !apps/planner/scripts/
+# Folders written here from the start take the house's format; each is
+# named as it joins.
+!apps/planner/src/
+apps/planner/src/*
+!apps/planner/src/log/
