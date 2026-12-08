@@ -11,8 +11,17 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'harvest.mjs');
 const NOTICE = '// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.\n';
 const lines = (...xs) => xs.map((x) => `${x}\n`).join('');
 
+// Inside a git hook, git sets GIT_DIR and its kin for the repository being pushed. Inherited, they would
+// point this test's made-up repositories at the real one, so every child here runs without them.
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+);
+
 const git = (cwd, ...args) =>
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd })
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+    cwd,
+    env,
+  })
     .toString()
     .trim();
 
@@ -22,6 +31,7 @@ const run = (root, ...args) => {
     return {
       code: 0,
       out: execFileSync('node', [join(root, 'scripts/harvest.mjs'), ...args], {
+        env,
         stdio: 'pipe',
       }).toString(),
     };
