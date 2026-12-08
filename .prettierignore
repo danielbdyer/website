@@ -22,3 +22,4 @@ apps/planner/src/components/*
 !apps/planner/src/agents.test.ts
 !apps/planner/src/house.ts
 !apps/planner/src/house.css
+!apps/planner/src/webmcp/

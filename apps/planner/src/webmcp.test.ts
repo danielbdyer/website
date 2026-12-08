@@ -1,3 +1,4 @@
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The tools reach for the browser in a few places; none of that is under test here.
@@ -12,7 +13,7 @@ vi.hoisted(() => {
   })
 })
 vi.mock('./text', () => {
-  const plainText = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()
+  const plainText = (html: string) => html.replaceAll(/<[^>]+>/g, '').replaceAll('&amp;', '&').replaceAll(/\s+/g, ' ').trim()
   return { plainText, textLength: (h: string) => plainText(h).length, isBlankHtml: (h: string) => plainText(h) === '', looksLikeUrl: () => false, normalizeUrl: (s: string) => s }
 })
 vi.mock('./sync', () => ({ useSync: { getState: () => ({}), setState: () => {} } }))
@@ -21,20 +22,23 @@ vi.mock('./components/Sidebar', () => ({ ACCENTS: [] }))
 
 import { useStore } from './store'
 import { TOOL_SPECS, clipOutput } from './webmcp'
-import type { Block } from './types'
 
 const call = async (name: string, args: Record<string, unknown> = {}) => String(await TOOL_SPECS.find((t) => t.name === name)!.execute(args))
 const data = () => useStore.getState().data
 const monday = () => data().week.days.mon.map((b) => b.text)
 const page = (name: string) => data().lists.find((l) => l.name === name)!
 
+/** Undo until nothing is left: drops the actions the last test left behind. */
+const drainUndo = async (): Promise<void> => {
+  const said = await call('undo_last')
+  if (said.startsWith('"')) await drainUndo()
+}
+
 beforeEach(async () => {
   const s = useStore.getState()
   // An empty planner, and an undo stack with nothing left over from the test before.
   s.replaceData({ ...data(), week: { ...data().week, days: { mon: [], tue: [], wed: [], thu: [], fri: [], weekend: [], notes: [] } }, lists: [], archive: [] })
-  while ((await call('undo_last')).startsWith('"')) {
-    /* drop actions the last test left behind */
-  }
+  await drainUndo()
 })
 
 describe('undo_last', () => {
@@ -64,7 +68,7 @@ describe('undo_last', () => {
 
   it('can take back what a failed call left behind', async () => {
     const s = useStore.getState()
-    s.addList('Goals', 'doc', { items: [{ id: 'g1', type: 'goal', text: 'Ship' } as Block] })
+    s.addList('Goals', 'doc', { items: [{ id: 'g1', type: 'goal', text: 'Ship' }] })
     // The second item is bad, so the first must not land either.
     await expect(call('plan_goal', { goal: 'Ship', confirmed: true, items: [{ text: 'a', where: 'Monday' }, { text: 'b', where: 'Monday', estimate: 'soon' }] })).rejects.toThrow(/Item 2 \("b"\).*Nothing was added/)
     expect(monday()).toEqual([])
@@ -121,12 +125,14 @@ describe('add_items', () => {
   })
 
   it('names no tool that does not exist, in any description or in llms.txt', async () => {
-    const { readFileSync } = await import('node:fs')
+    const { readdirSync, readFileSync } = await import('node:fs')
     const names = new Set(TOOL_SPECS.map((t) => t.name))
     const words = (text: string) => text.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []
     // Words with an underscore that are parameters or field names, not tools.
     const notTools = new Set(['goals_page', 'meeting_times', 'goal_labels'])
-    const sources = [readFileSync('public/llms.txt', 'utf8'), readFileSync('src/webmcp.ts', 'utf8').replace(/^import[^\n]*$/gm, '')]
+    // The tools live in src/webmcp/ now, with src/webmcp.ts as their entry.
+    const code = ['src/webmcp.ts', ...readdirSync('src/webmcp', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts')).map((f) => `src/webmcp/${f}`)]
+    const sources = [readFileSync('public/llms.txt', 'utf8'), ...code.map((f) => readFileSync(f, 'utf8').replaceAll(/^import[^\n]*$/gm, ''))]
     const verbs = /^(get|add|set|edit|move|delete|complete|open|create|plan|undo|redo|close|start|finish|confirm|mine|prep|remove|goal|search|kickoff)_/
     const missing = [...new Set(sources.flatMap(words))].filter((w) => verbs.test(w) && !names.has(w) && !notTools.has(w))
     expect(missing).toEqual([])
@@ -203,6 +209,17 @@ describe('long answers', () => {
     expect(out).not.toContain('cut here')
     for (const label of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Weekend', 'Notes']) expect(out).toContain(label)
     expect(out).toMatch(/9 items, 9 open; get_items with where: "/)
+  })
+})
+
+describe('set_appearance', () => {
+  it('takes the house look, and reads it as the default', async () => {
+    expect(await call('get_settings')).toContain('Look: house')
+    await call('set_appearance', { look: 'modern' })
+    expect(await call('get_settings')).toContain('Look: modern')
+    await call('set_appearance', { look: 'house' })
+    expect(await call('get_settings')).toContain('Look: house')
+    await expect(call('set_appearance', { look: 'brutalist' })).rejects.toThrow(/house, clean or modern/)
   })
 })
 
