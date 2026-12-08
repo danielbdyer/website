@@ -1,5 +1,5 @@
 {
-  "name": "badumching",
+  "name": "@dbd/planner",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -9,13 +9,12 @@
     "lint": "oxlint",
     "test": "vitest run",
     "preview": "vite preview",
-    "bench": "npm run build && node bench/keystroke.mjs",
+    "bench": "pnpm build && node bench/keystroke.mjs",
     "harvest:check": "node scripts/harvest.mjs check"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.124.0",
     "@azure/msal-browser": "^5.21.0",
-    "@supabase/server": "^1.5.3",
     "@supabase/supabase-js": "^2.115.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
@@ -28,11 +27,10 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@types/three": "^0.186.0",
-    "@vitejs/plugin-react": "^4.7.0",
-    "impeccable": "^4.0.3",
+    "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.79.0",
-    "typescript": "~6.0.2",
-    "vite": "^6.4.3",
-    "vitest": "^3.2.7"
+    "typescript": "^6.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^4.1.12"
   }
 }
