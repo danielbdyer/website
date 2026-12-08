@@ -7,7 +7,7 @@ This repository began on 2026-12-08 as a harvest from [badumching](https://githu
 - From one upstream commit: `4b8f8c049d54aa3e3faaeab23de1026ef491d28f` (2026-11-20).
 - Each file byte for byte, read out of that commit with `git show`, never from a working copy.
 - `harvest.json` holds a receipt for each file: its path, the commit, and the git blob id it had there. A file that still matches its receipt is exactly Sarah's.
-- The first commit of this repository holds the harvested files unchanged. The only things in it that are ours are `NOTICE`, `README.md`, this file, `harvest.json` and `scripts/harvest.mjs`. That commit is a receipt, not a working app: some kept files still import parts that were left behind. Every change after it is a visible diff.
+- The harvest commits hold the harvested files unchanged. The only things in them that are ours are `NOTICE`, `README.md`, this file, `harvest.json` and `scripts/harvest.mjs`. The first is a receipt, not a working app: some of its files import parts the second one took. From the second on, the code compiles, Sarah's 145 tests pass, and it builds. Every change after the harvest is a visible diff.
 
 ## Checking it
 
@@ -27,21 +27,19 @@ This takes more files the same way, each with its own receipt, so nothing left b
 
 ## What was kept
 
-- **The week:** the day cards, Notes, the intention line, the Monday rollover, the archive, the weekly review and the week's celebration.
-- **Pages** as lists, documents and journals, with covers, tables and a month calendar on a page.
-- **The editor:** blocks, paste, formatting, selection, the command palette and search.
-- **Voice and chat** through Gemini Live, and the agent tools the page offers (WebMCP).
-- **Goals, routines and the capacity readout, for now.** They reach deep into the editor, and softening them is part of making this planner its own.
-- **Sarah's three-way merge** (`merge.ts`), which the event log will stand on.
+All of Sarah's source code, unchanged, and `public/llms.txt`, which describes the page's agent tools and is read by their tests.
+
+The first receipt took 83 files and left whole features behind. The second, the same day, took the rest of the code on Danny's word: keep it now, filter it later. Filtering is part of making the planner its own, and each removal will be a visible diff.
+
+- **Kept for now, to be filtered later:** social pages, post mining, campaigns, kickoff, Gantt timelines, workback, kanban boards, calendar import and screenshot import.
+- **Kept until it is replaced:** Supabase sync (`sync.ts`, `supabase.ts`, accounts, the sign-in handoff). Without Supabase settings the app runs local-only, as Sarah built it to. Cloudflare takes its place in one change, so the swap reads as a single diff.
 
 ## What was left behind, and why
 
 | Left behind | Why |
 |---|---|
-| Social pages, post mining, campaigns, kickoff, Gantt timelines, workback, kanban boards | Built for Sarah's work and publishing life |
-| Supabase sync, accounts, the sign-in handoff, `supabase/` | Being replaced by Cloudflare |
-| Calendar import (Google, Outlook) and meeting prep | Work-calendar plumbing; can be harvested later if wanted |
-| Screenshot import | A model inside the app reading screenshots; not part of this planner's first shape |
-| The name, the rimshot mark, the icons, `PRODUCT.md`, `DESIGN.md`, the README, `llms.txt`, the default cover photo | Sarah's identity and her product's own documents |
+| The rimshot icons, `PRODUCT.md`, `DESIGN.md`, the README | Sarah's identity and her product's own documents. Her name for the app and the mark drawn in code remain in harvested files until the planner has its own. |
+| The default cover photo, `public/covers/week.jpg` | Its source and license aren't stated, so it isn't ours to take. The app falls back to an accent gradient. |
+| `supabase/` (the SQL setup) and `.env.example` | Setup for a backend being replaced |
 | Design-review records, the impeccable skill, the Codex hooks, `skills-lock.json` | Sarah's tooling, and third-party work that wasn't hers to give |
 | `netlify.toml`, `public/sw.js` | Hosting, and an old install path this planner never had |

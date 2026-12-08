@@ -33,6 +33,11 @@
       "blob": "8c346360ad14f43e23bf777f0f160101b5714c03"
     },
     {
+      "path": "public/llms.txt",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "70c42e550f7bea461c765342730cb5719ad8ff90"
+    },
+    {
       "path": "src/App.tsx",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "1a611bb6716d3eeafbae231969a7325645b76755"
@@ -41,6 +46,11 @@
       "path": "src/build.d.ts",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "5e4551624f8195976642333b008287b480e83447"
+    },
+    {
+      "path": "src/calendar.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "aabad2509c3a818d4d140b5e8509a566945965bf"
     },
     {
       "path": "src/capacity.ts",
@@ -68,6 +78,11 @@
       "blob": "618398172d74793efd298b8315718c78382c0c1c"
     },
     {
+      "path": "src/components/AccountSettings.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "59b4be0ad9481655a4e5dead58574dbde2a62e29"
+    },
+    {
       "path": "src/components/ArchiveView.tsx",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "32149f7f07a10b0b7e103cfedcf7f7f3f1a8773f"
@@ -88,9 +103,19 @@
       "blob": "3b7225e10a63d1fad51092aa15ff4c61f8d8e033"
     },
     {
+      "path": "src/components/BoardView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "d7a6ad291b3ce540d9c46f4977332ff2d8ec3179"
+    },
+    {
       "path": "src/components/CalendarBlock.tsx",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "faa05280b16c28cd852c1fc9a43e36595b787e4e"
+    },
+    {
+      "path": "src/components/CalendarSettings.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "b3a0222f0c124d08aa122231d57264b4de0b745c"
     },
     {
       "path": "src/components/CommandPalette.tsx",
@@ -118,6 +143,11 @@
       "blob": "14dc127313a97fc4f8ffdc3fb924976854a5c46a"
     },
     {
+      "path": "src/components/GanttView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "39b209bb3a985434010e578a093c4ea6db384507"
+    },
+    {
       "path": "src/components/GoalBody.tsx",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "5587fa0443cc9c0e52d26a19da235e08ddf23b24"
@@ -126,6 +156,11 @@
       "path": "src/components/GuideView.tsx",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "abbcbb550d04493d11f18ca80e265abffabc5db9"
+    },
+    {
+      "path": "src/components/Handoff.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "68d57f52f62bd94f0103503e9b1cfeaa9de97885"
     },
     {
       "path": "src/components/Intention.tsx",
@@ -163,6 +198,11 @@
       "blob": "e4156a24425b1ae7314cbde705f7e26ab0e23249"
     },
     {
+      "path": "src/components/ScreenshotImport.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "93e67907da70d6a6783642fea432f5c94aa466bd"
+    },
+    {
       "path": "src/components/SelectionBar.tsx",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "012042db654642c9c4828142a926ac74062eef07"
@@ -171,6 +211,11 @@
       "path": "src/components/Sidebar.tsx",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "4fbc357363e339166adb0824357c46953cd5c9aa"
+    },
+    {
+      "path": "src/components/SocialView.tsx",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "53430f046769b42029f663ef155250f11dfa3cbf"
     },
     {
       "path": "src/components/TableBlock.tsx",
@@ -233,6 +278,11 @@
       "blob": "23954ffa6a70a513918df54c457f5e0d2cb67c68"
     },
     {
+      "path": "src/emailToken.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "831779ee7805a6b53774d82a4c27bb57c0d22aae"
+    },
+    {
       "path": "src/format.ts",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "d71e1125bcd05cbb97af5e4748f0636c08a3a877"
@@ -288,9 +338,24 @@
       "blob": "1a7361895af4ffdc3e7b70a467b7b3f9ccc529f3"
     },
     {
+      "path": "src/kickoff.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "e2f515e252126e4cd78fe90281368838c30ab735"
+    },
+    {
+      "path": "src/kickoff.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "e135102f3780bce935f40435ad28ce1cfcafc719"
+    },
+    {
       "path": "src/main.tsx",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "7e68c51f7d13f7248cf76486b008dfcf5dd5229b"
+    },
+    {
+      "path": "src/meetings.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "fd5414422c4951bace5711fe4fcbc90b0e32fb21"
     },
     {
       "path": "src/merge.test.ts",
@@ -301,6 +366,16 @@
       "path": "src/merge.ts",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "eea97da4dd270033bc9205d7e000b6f8f86b639c"
+    },
+    {
+      "path": "src/mine.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "3219b2efa2f32179e7c701afb19ca53ec59be814"
+    },
+    {
+      "path": "src/mine.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "5a15285664c81f1ade39526d3fae7a7b967c8472"
     },
     {
       "path": "src/months.test.ts",
@@ -338,9 +413,24 @@
       "blob": "5f6c784023ee303380e864bd3c28945e7408b15b"
     },
     {
+      "path": "src/screenshot.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "13b689012613f6e739f76b28f554ed61e2268854"
+    },
+    {
       "path": "src/search.ts",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "15baf1c9e3f984d8b42a7b96f520c4c16d563e24"
+    },
+    {
+      "path": "src/social.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "11e685696b2571b6bce16eac275e9468c88830f1"
+    },
+    {
+      "path": "src/social.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "453461a61146eac20bca2808067a348b813d22dc"
     },
     {
       "path": "src/storage.ts",
@@ -351,6 +441,21 @@
       "path": "src/store.ts",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "75ea47152e0e623de861284fbfaf6f52d9d05714"
+    },
+    {
+      "path": "src/supabase.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "86fed44b53872033a762ad7ab54493560c6cf553"
+    },
+    {
+      "path": "src/sync.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "2c313a5e2a498e3c100c07efeec00a211fd17623"
+    },
+    {
+      "path": "src/sync.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "6ebe91e4fb45e06d7d98c2894d306392d801af07"
     },
     {
       "path": "src/text.ts",
@@ -396,6 +501,16 @@
       "path": "src/week.ts",
       "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
       "blob": "78f2b4ebb371889ed440974a1e42fb1080c16348"
+    },
+    {
+      "path": "src/workback.test.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "1c73ed3406c06b1cb603bfbd4d230d091850dd46"
+    },
+    {
+      "path": "src/workback.ts",
+      "commit": "4b8f8c049d54aa3e3faaeab23de1026ef491d28f",
+      "blob": "b217b4de7852b8950f4c4e994d423d77b5767b49"
     },
     {
       "path": "tsconfig.app.json",
