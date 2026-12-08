@@ -5,7 +5,7 @@
     "log": "fabric/spaces/<space>.jsonl",
     "session": "fabric/.session"
   },
-  "asOf": "2026-12-08T06:16:30.501Z",
+  "asOf": "2026-12-08T06:41:33.496Z",
   "spaces": [
     {
       "id": "agent",
@@ -20,7 +20,7 @@
   ],
   "manifest": {
     "space": "danny",
-    "asOf": "2026-12-08T06:16:30.501Z",
+    "asOf": "2026-12-08T06:41:33.496Z",
     "verbs": [
       {
         "id": "verb/reflect",
@@ -152,7 +152,7 @@
   "waiting": {
     "verbs": ["slice", "propose", "recall", "pending", "sync"],
     "sources": ["source/skills", "source/works", "source/vault"],
-    "bridges": 1,
+    "bridges": 2,
     "patches": 0
   },
   "vocabularies": {
