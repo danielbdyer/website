@@ -5,7 +5,7 @@
     "log": "fabric/spaces/<space>.jsonl",
     "session": "fabric/.session"
   },
-  "asOf": "2026-12-09T08:50:51.417Z",
+  "asOf": "2026-12-09T09:58:05.492Z",
   "spaces": [
     {
       "id": "agent",
@@ -20,7 +20,7 @@
   ],
   "manifest": {
     "space": "danny",
-    "asOf": "2026-12-09T08:50:51.417Z",
+    "asOf": "2026-12-09T09:58:05.492Z",
     "verbs": [
       {
         "id": "verb/reflect",
@@ -1625,7 +1625,7 @@
   "compounding": {
     "k": 3,
     "window": 8,
-    "retrievals": 10,
+    "retrievals": 11,
     "used": 0,
     "rate": 0,
     "hitAtK": 0,
@@ -1635,7 +1635,7 @@
       {
         "session": "6c22ede3-37eb-5e29-b131-fd3ce3251093",
         "at": "2026-12-08T04:17:51.010Z",
-        "retrievals": 10,
+        "retrievals": 11,
         "used": 0
       }
     ],
