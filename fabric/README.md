@@ -1,6 +1,6 @@
 # The fabric, described
 
-*Generated from the log by `pnpm fabric describe`; do not edit. As of 2026-12-09T00:40:17.449Z. The specification is `FABRIC.md` one level up; this page is what a system that only has this folder needs.*
+*Generated from the log by `pnpm fabric describe`; do not edit. As of 2026-12-09T08:30:33.530Z. The specification is `FABRIC.md` one level up; this page is what a system that only has this folder needs.*
 
 ## What this is
 
@@ -49,9 +49,9 @@ A corpus compounds when outputs become inputs: something stored is surfaced in a
 
 | Retrievals | Used | Rate | Hit@3 | MRR | Missed | Proposals decided | Blessed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 7 | 0 | 0.00 | 0.00 | 0.00 | 7 | 0 | none yet |
+| 9 | 0 | 0.00 | 0.00 | 0.00 | 7 | 0 | none yet |
 
-By session, oldest first, the last 8: 0/7.
+By session, oldest first, the last 8: 0/9.
 
 ## Speaking to it
 
