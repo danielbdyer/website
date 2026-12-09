@@ -30,9 +30,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The version is package.json's packageManager, the one source CI and Cloudflare share.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - uses: actions/setup-node@v4
         with:
@@ -84,9 +83,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The version is package.json's packageManager, the one source CI and Cloudflare share.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - uses: actions/setup-node@v4
         with:
@@ -115,9 +113,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The version is package.json's packageManager, the one source CI and Cloudflare share.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - uses: actions/setup-node@v4
         with:
@@ -167,9 +164,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The version is package.json's packageManager, the one source CI and Cloudflare share.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - uses: actions/setup-node@v4
         with:
