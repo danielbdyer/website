@@ -24,11 +24,10 @@
   // Cover images, under each person's email.
   "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "planner-images" }],
   "vars": {
-    // Danny fills these when he sets up Cloudflare Access for the planner: the team's host (e.g.
-    // "danny.cloudflareaccess.com") and the Access application's audience (AUD) tag. While both are
-    // empty, no one reaches the sync or the images, unless DEV_TENANT is set for a local run
-    // (.dev.vars, never here).
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    // Cloudflare Access: the team's host and the planner application's audience (AUD) tag, which
+    // every token Access signs for the planner carries. Neither is a secret. DEV_TENANT is never
+    // set here; with these filled, it is never read.
+    "ACCESS_TEAM_DOMAIN": "danielbdyer.cloudflareaccess.com",
+    "ACCESS_AUD": "7b6588f4e411a3684e3935626b069a728b96784daa5d5da57e876342cafb6399"
   }
 }
