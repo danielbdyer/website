@@ -198,9 +198,9 @@ export const answer = (
   }
 };
 
-/** The whole shared log, as events in order of place: what an export carries (DECISIONS.md D-009). */
-export const sharedEvents = (store: Store): readonly PlannerEvent[] =>
-  byEvent(store.sharedAfter(0)).flatMap((pieces) => {
+/** Returns the shared events after `after`, in order. From 0, this is the full export (DECISIONS.md D-009). */
+export const sharedEvents = (store: Store, after = 0): readonly PlannerEvent[] =>
+  byEvent(store.sharedAfter(after)).flatMap((pieces) => {
     const [first] = pieces;
     if (first === undefined) return [];
     const text = pieces

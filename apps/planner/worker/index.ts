@@ -1,10 +1,17 @@
 // The planner's Worker (EPIC.md Phase 2): the built planner, served as it is; the sync, handed to the
 // person's own room; their log, exported whole for the fabric (DECISIONS.md D-009); and their images,
 // kept in R2 under their name. Only the person Cloudflare Access let in reaches the sync, the log or
-// the images (auth.ts). Written here, so it meets the house's bar from birth.
+// the images (auth.ts).
+//
+// The whole Worker is wrapped in an OAuth provider (Milestone 5, DECISIONS.md D-010) for the MCP server:
+// access tokens are accepted only on /mcp (mcp.ts), and the consent page at /authorize (authorize.ts) is
+// behind Access like the rest of the planner. Written here, so it meets the house's bar from birth.
 
+import OAuthProvider from '@cloudflare/workers-oauth-provider';
 import { tenantOf } from './auth';
+import { handleAuthorize } from './authorize';
 import type { Env } from './env';
+import { mcpHandler } from './mcp';
 
 export { PlannerRoom } from './room';
 
@@ -94,8 +101,9 @@ const exported = (request: Request, env: Env, tenant: string) =>
     ? env.ROOM.get(env.ROOM.idFromName(tenant)).fetch(request)
     : said(405, 'the log is exported with GET');
 
-export default {
-  async fetch(request, env) {
+/** Handles every path except /mcp and the OAuth endpoints. */
+const plannerHandler = {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const route = routeOf(new URL(request.url).pathname);
     if (route.kind === 'assets') return env.ASSETS.fetch(request);
     const tenant = await tenantOf(request, env);
@@ -112,4 +120,45 @@ export default {
       }
     }
   },
+};
+
+/** The only OAuth scope: read and edit the planner. */
+const SCOPE = 'planner';
+
+/** Creates the OAuth provider for an origin: the public address in production, a loopback address locally. */
+const createProvider = (origin: string) =>
+  new OAuthProvider<Env>({
+    apiRoute: '/mcp',
+    apiHandler: mcpHandler,
+    defaultHandler: {
+      fetch: (request, env) =>
+        new URL(request.url).pathname === '/authorize'
+          ? handleAuthorize(request, env)
+          : plannerHandler.fetch(request, env),
+    },
+    authorizeEndpoint: '/authorize',
+    tokenEndpoint: '/oauth/token',
+    clientRegistrationEndpoint: '/oauth/register',
+    clientIdMetadataDocumentEnabled: true,
+    scopesSupported: [SCOPE],
+    requiredScopes: [SCOPE],
+    resourceMetadata: {
+      resource: `${origin}/mcp`,
+      authorization_servers: [origin],
+      resource_name: 'Planner',
+    },
+  });
+
+const providers = new Map<string, OAuthProvider<Env>>();
+
+const getProvider = (origin: string): OAuthProvider<Env> => {
+  const existing = providers.get(origin);
+  if (existing !== undefined) return existing;
+  const provider = createProvider(origin);
+  providers.set(origin, provider);
+  return provider;
+};
+
+export default {
+  fetch: (request, env, ctx) => getProvider(new URL(request.url).origin).fetch(request, env, ctx),
 } satisfies ExportedHandler<Env>;

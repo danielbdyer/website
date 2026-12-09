@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "bench": "pnpm build && node bench/keystroke.mjs",
     "harvest:check": "node scripts/harvest.mjs check",
-    "worker:dev": "wrangler dev",
+    "worker:dev": "wrangler dev --infer-origin-from-routes=false",
     "worker:check": "tsc -p worker",
     "scripts:check": "tsc -p scripts",
     "to-fabric": "tsx scripts/to-fabric.ts"
@@ -19,9 +19,12 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.124.0",
     "@azure/msal-browser": "^5.21.0",
+    "@cfworker/json-schema": "^4.1.8",
+    "@cloudflare/workers-oauth-provider": "^1.4.1",
     "@dbd/fabric": "workspace:*",
     "@fontsource-variable/literata": "^5.2.8",
     "@fontsource-variable/newsreader": "^5.2.10",
+    "@modelcontextprotocol/sdk": "^1.30.0",
     "jose": "^6.3.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

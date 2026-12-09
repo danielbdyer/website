@@ -38,10 +38,10 @@ export default tseslint.config(
       // dom-types narrowing) and is dev-only — outside the
       // type-checked surface that lints govern.
       'packages/sky/harness/**',
-      // The planner Worker's end-to-end script: a Node script run by hand,
+      // The planner Worker's end-to-end scripts: Node scripts run by hand,
       // like the house's scripts/ and the planner's bench/, which the
       // linted surface leaves out too.
-      'apps/planner/worker/e2e.mjs',
+      'apps/planner/worker/*e2e.mjs',
       // The planner's ratchet: harvested files not yet changed here.
       ...awaitingRatchet,
     ],
