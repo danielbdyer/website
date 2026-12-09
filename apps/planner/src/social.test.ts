@@ -1,3 +1,4 @@
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { describe, expect, it } from 'vitest'
 import type { Block, List } from './types'
 import {
@@ -9,12 +10,12 @@ import {
   pageCounts,
   planCampaign,
   stageOf,
-  asking,
-  awaiting,
-  lapsed,
-  stageBehind,
+  needsConfirmation,
+  postsToConfirm,
+  lapsedDrafts,
+  stageOfState,
   stateOf,
-  unconfirmed,
+  unconfirmedPosts,
   weekTally,
 } from './social'
 
@@ -41,7 +42,7 @@ const page = (): List => ({
     '2026-09-24': [block('bare-post', { [PLATFORMS_FIELD]: 'li' })],
     '2026-09-28': [
       block('next', { [PLATFORMS_FIELD]: 'x', [STATUS_FIELD]: 'scheduled' }),
-      block('pencilled', { [PLATFORMS_FIELD]: 'x', [STATUS_FIELD]: 'idea' }),
+      block('idea-on-day', { [PLATFORMS_FIELD]: 'x', [STATUS_FIELD]: 'idea' }),
     ],
   },
 })
@@ -57,14 +58,14 @@ describe('stage and state', () => {
     expect(stageOf(block('a', { status: 'scheduled' }), false)).toBe('draft')
   })
 
-  it('asks about a scheduled post once its day has passed, and only then', () => {
+  it('marks a scheduled post unconfirmed once its day has passed, and only then', () => {
     const b = block('a', { status: 'scheduled' })
     expect(stateOf(b, '2026-09-23', TODAY)).toBe('unconfirmed')
     expect(stateOf(b, TODAY, TODAY)).toBe('scheduled')
     expect(stateOf(block('a', { status: 'idea' }), '2026-09-23', TODAY)).toBe('idea')
   })
 
-  it('calls a draft on a passed day lapsed, so it asks too, and leaves ideas and posted ones alone', () => {
+  it('marks a draft on a passed day lapsed, so it needs confirming too, and leaves ideas and posted posts alone', () => {
     const d = block('a', { status: 'draft' })
     expect(stateOf(d, '2026-09-23', TODAY)).toBe('lapsed')
     expect(stateOf(d, TODAY, TODAY)).toBe('draft')
@@ -72,10 +73,10 @@ describe('stage and state', () => {
     // A bare block on a day reads as a draft, so on a passed day it has lapsed as well.
     expect(stateOf(block('a'), '2026-09-23', TODAY)).toBe('lapsed')
     expect(stateOf(block('a', { status: 'posted' }), '2026-09-23', TODAY)).toBe('posted')
-    expect(asking('lapsed')).toBe(true)
-    expect(asking('draft')).toBe(false)
-    expect(stageBehind('lapsed')).toBe('draft')
-    expect(stageBehind('unconfirmed')).toBe('scheduled')
+    expect(needsConfirmation('lapsed')).toBe(true)
+    expect(needsConfirmation('draft')).toBe(false)
+    expect(stageOfState('lapsed')).toBe('draft')
+    expect(stageOfState('unconfirmed')).toBe('scheduled')
   })
 
   it('cycles the four stages on a day and toggles idea and draft in the lanes', () => {
@@ -87,9 +88,9 @@ describe('stage and state', () => {
 })
 
 describe('lanes', () => {
-  it('lists a lane’s own rows first, then the ones pencilled onto days', () => {
+  it('lists a lane’s own rows first, then the ones on days', () => {
     const ideas = laneBlocks(page(), 'idea')
-    expect(ideas.map((p) => p.block.id)).toEqual(['bare-idea', 'idea', 'pencilled'])
+    expect(ideas.map((p) => p.block.id)).toEqual(['bare-idea', 'idea', 'idea-on-day'])
     expect(ideas[2].date).toBe('2026-09-28')
     expect(ideas[0].date).toBeUndefined()
   })
@@ -100,13 +101,13 @@ describe('lanes', () => {
 })
 
 describe('the past and the targets', () => {
-  it('finds the scheduled posts whose day passed without a yes', () => {
-    expect(unconfirmed(page(), TODAY).map((p) => p.block.id)).toEqual(['late'])
+  it('finds the scheduled posts whose day passed without being confirmed', () => {
+    expect(unconfirmedPosts(page(), TODAY).map((p) => p.block.id)).toEqual(['late'])
   })
 
-  it('finds the drafts whose day passed, and lists everything waiting for a yes oldest first', () => {
-    expect(lapsed(page(), TODAY).map((p) => p.block.id)).toEqual(['bare-post'])
-    expect(awaiting(page(), TODAY).map((p) => [p.block.id, p.date])).toEqual([
+  it('finds the drafts whose day passed, and lists everything that needs confirming, oldest first', () => {
+    expect(lapsedDrafts(page(), TODAY).map((p) => p.block.id)).toEqual(['bare-post'])
+    expect(postsToConfirm(page(), TODAY).map((p) => [p.block.id, p.date])).toEqual([
       ['late', '2026-09-23'],
       ['bare-post', '2026-09-24'],
     ])
@@ -148,7 +149,7 @@ describe('a campaign around an event', () => {
   const ALL = ['X', 'LinkedIn', 'Substack']
   const dates = (plan: ReturnType<typeof planCampaign>) => plan.posts.map((p) => `${p.key} ${p.date}`)
 
-  it('lays five beats around a weekday event, the write-up on the newsletter platform', () => {
+  it('plans five beats around a weekday event, the write-up on the newsletter platform', () => {
     const plan = planCampaign({ event: 'the talk', date: '2026-10-12', today: TODAY, platforms: ALL })
     expect(dates(plan)).toEqual(['announce 2026-09-28', 'teaser 2026-10-05', 'day-of 2026-10-12', 'recap 2026-10-14', 'newsletter 2026-10-19'])
     expect(plan.posts[0].platforms).toEqual(['X', 'LinkedIn'])
@@ -157,16 +158,16 @@ describe('a campaign around an event', () => {
     expect(plan.skipped).toEqual([])
   })
 
-  it('slides weekend beats to the working day on the event’s side, and keeps the event’s own day', () => {
+  it('moves weekend beats to the working day on the event’s side, and keeps the event’s own day', () => {
     // A Saturday talk: the announcement two weeks out is a Saturday too, and Friday the 25th has passed → today.
     const plan = planCampaign({ event: 'the talk', date: '2026-10-10', today: TODAY, platforms: ALL })
     expect(dates(plan)).toEqual(['announce 2026-09-26', 'teaser 2026-10-02', 'day-of 2026-10-10', 'recap 2026-10-12', 'newsletter 2026-10-19'])
   })
 
-  it('collapses beats that no longer fit before a near event', () => {
+  it('skips beats that no longer fit before a near event', () => {
     const plan = planCampaign({ event: 'the talk', date: '2026-09-29', today: TODAY, platforms: ALL })
     expect(dates(plan)).toEqual(['announce 2026-09-26', 'day-of 2026-09-29', 'recap 2026-10-01', 'newsletter 2026-10-06'])
-    expect(plan.skipped).toEqual(['Teaser: would land on the same day as an earlier beat'])
+    expect(plan.skipped).toEqual(['Teaser: its day (2026-09-26) already has an earlier beat'])
   })
 
   it('keeps only what is still ahead once the event has passed', () => {
