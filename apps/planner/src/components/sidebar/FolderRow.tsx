@@ -53,7 +53,9 @@ function FolderRemove({ folder, pages }: FolderProps) {
     e.stopPropagation();
     if (
       pages.length === 0 ||
-      confirm(`Delete folder “${folder.name}”? Its ${pages.length} pages move back out.`)
+      confirm(
+        `Delete folder “${folder.name}”? Its ${pages.length} pages will move out of the folder.`,
+      )
     ) {
       useStore.getState().deleteFolder(folder.id);
     }

@@ -86,7 +86,7 @@ export function GoalPick({ item }: { item: Item }) {
           {g.label}
         </button>
       ))}
-      <div className="menu-hint-row">Enter links it · Esc keeps typing</div>
+      <div className="menu-hint-row">Enter to link · Esc to close</div>
     </div>
   );
 }

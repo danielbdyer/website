@@ -11,7 +11,7 @@ export function SyncGroup() {
   const status = useSyncStatus();
   return (
     <div className="settings-group">
-      <div className="panel-title">Kept</div>
+      <div className="panel-title">Sync</div>
       <span className="account-note sync-note" role="status">
         <span className={classes('cal-dot', DOTS[status.state])} />
         {status.state === 'off'

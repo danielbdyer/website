@@ -46,7 +46,7 @@ function DrawerFoot({ close }: { close: () => void }) {
       <button className="ghost-btn drawer-close" onClick={close}>
         Close settings
       </button>
-      <span className="settings-build" title="When the build running here was made">
+      <span className="settings-build" title="When this build was made">
         Build {buildLabel()}
       </span>
     </div>
