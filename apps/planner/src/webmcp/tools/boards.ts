@@ -9,13 +9,13 @@ import { resolvePlatforms } from '../posts';
 import { csv, str, toolError, type ToolSpec } from '../spec';
 import { plain } from '../words';
 
-/** A value for a card field, as stored and as said back. */
+/** A card field's stored value, and the text shown for it in the reply. */
 interface FieldValue {
   stored: string;
   shown: string;
 }
 
-/** What a card's field holds once the value given is read the way the field reads it. */
+/** Parses a value for a card field according to the field's type. */
 function fieldValue(list: List, card: FoundBlock, def: CardFieldDef, raw: string): FieldValue {
   if (raw && def.type === 'date' && !isIsoDate(raw))
     throw toolError(`${def.name} needs a date written as YYYY-MM-DD.`);

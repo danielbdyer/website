@@ -2,7 +2,7 @@
 import type { PageKind } from '../../types';
 import type { IconName } from './glyphs';
 
-/** What the New page panel can make: a page of some kind, or a folder. */
+/** The New page panel creates a page of one of these kinds, or a folder. */
 export type PanelKind = PageKind | 'folder';
 
 export const PANEL_KINDS: { id: PanelKind; icon: IconName; label: string; desc: string }[] = [

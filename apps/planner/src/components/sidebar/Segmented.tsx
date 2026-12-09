@@ -6,7 +6,7 @@ export interface Choice<T> {
 
 const activeClass = (_id: unknown, active: boolean) => (active ? 'active' : '');
 
-/** A row of buttons choosing one of a few settings, the chosen one marked active. */
+/** Renders a row of buttons for choosing one value of a setting; the chosen one is marked active. */
 export function SegmentedControl<T extends string | boolean>({
   label,
   choices,

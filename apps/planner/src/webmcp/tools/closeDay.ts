@@ -41,7 +41,7 @@ const names = (fs: FoundBlock[]) => fs.map((f) => `"${plain(f.block.text)}"`).jo
 function movedLine(c: Closing): string {
   if (c.open.length === 0) return '- Nothing left to move';
   if (c.toKey)
-    return `- ${c.going ? 'Moved' : 'Move'} ${c.open.length} to ${DAY_LABEL[c.toKey]}: ${names(c.open)}${c.weekEnds && c.mode === 'tomorrow' ? ' (the week is ending, so they wait in Notes)' : ''}`;
+    return `- ${c.going ? 'Moved' : 'Move'} ${c.open.length} to ${DAY_LABEL[c.toKey]}: ${names(c.open)}${c.weekEnds && c.mode === 'tomorrow' ? ' (the week is ending, so they go to Notes)' : ''}`;
   return `- ${c.open.length} open to-do${c.open.length === 1 ? ' stays' : 's stay'} on ${c.label}: ${names(c.open)}`;
 }
 
@@ -130,7 +130,7 @@ export const closeDayTool: ToolSpec = {
     const today = dayKeyForToday();
     if (!str(day).trim() && !weekBegun())
       throw toolError(
-        'Next week is on the board ahead of time, so there is no today on it yet. Say which day to close.',
+        'Next week was started early, so today is not in it yet. Say which day to close.',
       );
     const place: Place = str(day).trim()
       ? resolvePlace(str(day))
@@ -167,7 +167,7 @@ export const closeDayTool: ToolSpec = {
     if (!closing.going) {
       return [
         ...lines,
-        'Read this back and ask. Call again with confirmed: true to do it; undo_last takes the whole thing back.',
+        'Read this back and ask. Call again with confirmed: true to do it; undo_last undoes all of it.',
       ].join('\n');
     }
     closeIt(closing);

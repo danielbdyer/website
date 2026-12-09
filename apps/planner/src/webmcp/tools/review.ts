@@ -25,7 +25,7 @@ import { allItems, type FoundBlock } from '../places';
 import { str, toolError, type ToolSpec } from '../spec';
 import { plain, shortId } from '../words';
 
-/** How much room today has left, as the walk-through says it. */
+/** Describes today's free time for the walk-through. */
 function freeToday(free: number): string {
   if (free > 0) return `${formatMinutes(free)} free`;
   return free === 0 ? 'no room left' : `no room left (over by ${formatMinutes(-free)})`;
@@ -33,8 +33,7 @@ function freeToday(free: number): string {
 
 /** How much room today has, for the walk-through. */
 function roomToday(data: AppData): string {
-  if (!weekBegun())
-    return 'Next week is on the board ahead of time, so every day of it is still open.';
+  if (!weekBegun()) return 'Next week was started early, so every day of it is still open.';
   const today = dayKeyForToday();
   if (today === 'weekend') return 'It is the weekend, so nothing is timed today.';
   const capacity = (data.settings.dayHours ?? DEFAULT_DAY_HOURS) * 60;
@@ -160,7 +159,7 @@ export const getReviewTool: ToolSpec = {
 export const finishReviewTool: ToolSpec = {
   name: 'finish_review',
   description:
-    'Close last week\'s review: mark it reviewed and put the review sheet away. Whatever is still in Notes stays there, so this also serves as "carry everything over" when the user has no time to triage.',
+    'Close last week\'s review: mark it reviewed and close the review sheet. Whatever is still in Notes stays there, so this also serves as "carry everything over" when the user has no time to triage.',
   inputSchema: { type: 'object', properties: {} },
   execute: () => {
     const w = useStore.getState().data.archive.at(0);
@@ -180,7 +179,7 @@ export const finishReviewTool: ToolSpec = {
 export const startNextWeekTool: ToolSpec = {
   name: 'start_next_week',
   description:
-    "On a Saturday or Sunday, close the week early instead of waiting for Monday: this week goes to the archive, next week takes the board, and the review comes up with every unfinished to-do (the weekend's too) waiting in Notes. Use it when the user wants to review the week or triage and plan next week over the weekend. Then get_review lists what is waiting, move_item, complete_item and delete_item place each item, and finish_review closes the review.",
+    "On a Saturday or Sunday, close the week early instead of waiting for Monday: this week goes to the archive, next week becomes the current week, and the review comes up with every unfinished to-do (the weekend's too) waiting in Notes. Use it when the user wants to review the week or triage and plan next week over the weekend. Then get_review lists what is waiting, move_item, complete_item and delete_item place each item, and finish_review closes the review.",
   inputSchema: { type: 'object', properties: {} },
   annotations: { consequentialHint: true },
   execute: () => {
@@ -193,12 +192,12 @@ export const startNextWeekTool: ToolSpec = {
     }
     if (data.week.start >= nextWeekStart(now)) {
       throw toolError(
-        `Next week (the week of ${formatWeekShort(data.week.start)}) is already on the board. get_review shows what is waiting in Notes.`,
+        `Next week (the week of ${formatWeekShort(data.week.start)}) is already the current week. get_review shows what is waiting in Notes.`,
       );
     }
     if (!canStartNextWeek(data, now) || !useStore.getState().startNextWeek()) {
       throw toolError(
-        'The week on the board is behind the calendar. Reload the page so it catches up, then ask again.',
+        'The current week is behind the calendar. Reload the page so it catches up, then ask again.',
       );
     }
     const after = useStore.getState().data;

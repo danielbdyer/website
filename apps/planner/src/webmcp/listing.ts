@@ -63,7 +63,7 @@ function listJournal(list: List): string {
 const itemLine = (f: FoundBlock) =>
   `${f.ref.parentId ? '  ' : ''}${describe(f.block)} (id ${shortId(f.block.id)})`;
 
-/** A page with dated items: its lines, then its calendar day by day. */
+/** Lists a page that has a calendar: its items, then the calendar's items by date. */
 function listCalendarPage(list: List, loc: Loc): string {
   const own = walk(list.items, loc, list.name);
   const days = Object.entries(list.schedule ?? {})
@@ -101,8 +101,8 @@ interface DayLine {
 }
 
 /**
- * A full week can outgrow one answer. Rather than lose the last days to the cut, the fullest days
- * give way to a count and a pointer, so every day is accounted for and none reads as empty.
+ * Fits the week into MAX_OUTPUT. While it is too long, the longest day is replaced by a count of its
+ * items and the get_items call that lists them, so no day is cut off or looks empty.
  */
 function fitWeek(
   data: AppData,

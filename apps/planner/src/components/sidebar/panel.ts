@@ -5,7 +5,7 @@ import { applyDefaultPageCover } from '../../unsplash';
 import type { PanelKind } from './kinds';
 import { usePressAway } from './pressAway';
 
-/** The New page panel: where it sits, whether it is folding away, and what it will make. */
+/** The New page panel's state: its position, whether it is closing, and the kind and name to create. */
 export interface NewPagePanel {
   readonly open: boolean;
   readonly closing: boolean;
@@ -36,7 +36,7 @@ export function useNewPage(): NewPagePanel {
     setOpen(true);
   };
 
-  // Fold away, then unmount once the exit animation has played.
+  // Plays the exit animation, then unmounts the panel.
   const close = () => {
     setClosing(true);
     setTimeout(() => {

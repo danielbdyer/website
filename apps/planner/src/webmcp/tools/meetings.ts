@@ -19,7 +19,7 @@ const dayOf = (f: FoundBlock): DayKey | null =>
 const meetingList = (fs: FoundBlock[]) =>
   fs.map((f) => `"${plain(f.block.text)}" (${f.where})`).join('; ');
 
-/** Named meetings are matched among the meetings only, so a "Prep: …" item never shadows the meeting it is for. */
+/** Matches named meetings among meetings only, so a "Prep: …" item is never matched instead. */
 function meetingByText(q: string, all: FoundBlock[], everything: FoundBlock[]): FoundBlock {
   const lower = q.trim().toLowerCase();
   const hits = firstHits(
@@ -79,7 +79,7 @@ function planPrep(
   return { plan: { f, day, title: t, ...prepDay(day, idx, todayIdx, mode) } };
 }
 
-/** The prep items, one insert per day. */
+/** Adds the prep items, one insert per day. */
 function addPreps(plans: Plan[], minutes: number) {
   for (const [day, ps] of groupBy(plans, (p) => p.target)) {
     const blocks = ps.map(
@@ -97,7 +97,7 @@ function addPreps(plans: Plan[], minutes: number) {
 export const prepMeetingsTool: ToolSpec = {
   name: 'prep_meetings',
   description:
-    "Give this week's meetings a prep to-do each: for every imported calendar event, a short \"Prep: …\" item on the day before (or the same day) with an estimate, linked to the meeting's goal if it has one. Meetings that already have prep or have already happened are skipped. Only this week is on the board; next week's meetings arrive with Monday's rollover and import, so ask again then. Without confirmed it only lists what it would add: read that back, ask, then call again with confirmed: true.",
+    "Give this week's meetings a prep to-do each: for every imported calendar event, a short \"Prep: …\" item on the day before (or the same day) with an estimate, linked to the meeting's goal if it has one. Meetings that already have prep or have already happened are skipped. Only this week's meetings are covered; next week's are imported when the week rolls over on Monday, so ask again then. Without confirmed it only lists what it would add: read that back, ask, then call again with confirmed: true.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -131,7 +131,7 @@ export const prepMeetingsTool: ToolSpec = {
     const mode = str(when).trim().toLowerCase() || 'day before';
     if (mode !== 'day before' && mode !== 'same day')
       throw toolError('when must be "day before" or "same day".');
-    // After a weekend head start the board shows next week, so none of its days has passed yet.
+    // After start_next_week on a weekend, the current week is next week, so none of its days has passed.
     const todayIdx = weekBegun() ? WEEK_ORDER.indexOf(dayKeyForToday()) : -1;
     const everything = allItems();
     const all = everything.filter((f) => f.block.eventId && dayOf(f));
@@ -167,7 +167,7 @@ export const prepMeetingsTool: ToolSpec = {
     if (!going) {
       return [
         ...lines,
-        'Read this back and ask. Call again with confirmed: true to add them; undo_last takes them all back.',
+        'Read this back and ask. Call again with confirmed: true to add them; undo_last removes them all.',
       ].join('\n');
     }
     addPreps(plans, minutes);

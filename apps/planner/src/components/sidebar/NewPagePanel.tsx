@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 import { PANEL_KINDS } from './kinds';
 import type { NewPagePanel as Panel } from './panel';
 
-/** The templates, one of them picked. */
+/** Renders the kinds of page (and folder) to choose from, with the chosen one marked. */
 function PanelKinds({ panel }: { panel: Panel }) {
   return (
     <div className="panel-kinds">
@@ -32,7 +32,7 @@ export function NewPagePanel({ panel }: { panel: Panel }) {
     >
       <div className="panel-title">New page</div>
       <PanelKinds panel={panel} />
-      {/* The template is picked first; the name closes it out, and typing works straight away. */}
+      {/* The kind is chosen first, then the name. The name field is focused so typing works at once. */}
       <label className="panel-name">
         <span className="panel-name-hint">…let's give it a name</span>
         <input

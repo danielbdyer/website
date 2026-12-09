@@ -30,7 +30,7 @@ export function describe(b: Block): string {
   return `${markOf(b)} ${t}${minutes ? ` (${assumed ? '~' : ''}${formatMinutes(minutes)})` : ''}${goal ? ` [goal: ${goal.label}]` : ''}`;
 }
 
-/** An item listed under its goal, without the goal tag that would only repeat it. */
+/** Describes an item listed under its goal, without the repeated goal tag. */
 export const describeUnderGoal = (b: Block) => describe(b).replace(/ \[goal:[^\]]*\]$/, '');
 
 /** " (5h of 8h, over by 1h: 3h meetings, 2h to-dos)" for a day with hours on it. */

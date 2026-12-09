@@ -5,7 +5,7 @@ import { formatWeekShort } from '../../week';
 import { Caret } from './Caret';
 import { NavItem } from './NavItem';
 
-/** The weeks gone by, folded under one row. */
+/** Lists the archived weeks under one row that opens and closes. */
 export function ArchiveNav() {
   const archive = useStore((s) => s.data.archive);
   const [open, setOpen] = useState(false);

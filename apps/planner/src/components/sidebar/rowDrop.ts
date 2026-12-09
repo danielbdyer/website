@@ -3,7 +3,7 @@ import { useState, type DragEvent } from 'react';
 import { useStore } from '../../store';
 import { FOLDER_DRAG, PAGE_DRAG, rowSlot, type RowSlot } from './drag';
 
-/** The slot a drag over this container points at, among the rows the selector finds in it. */
+/** Returns the drop slot under the pointer among the container's rows that match `rowSelector`. */
 const slotIn = (e: DragEvent<HTMLElement>, rowSelector: string) =>
   rowSlot(
     e.currentTarget,
@@ -11,7 +11,7 @@ const slotIn = (e: DragEvent<HTMLElement>, rowSelector: string) =>
     e.clientY,
   );
 
-/** Drop handling for a list of sidebar rows: pages (and, at the top level, folders) land at the slot. */
+/** Handles drops on a list of sidebar rows. Pages, and folders at the top level, move to the slot. */
 export function useRowDrop(folderId: string | undefined, rowSelector: string) {
   const [slot, setSlot] = useState<RowSlot>();
   const accepts = (types: readonly string[]) =>
@@ -27,7 +27,7 @@ export function useRowDrop(folderId: string | undefined, rowSelector: string) {
       }
       e.preventDefault();
       e.stopPropagation();
-      // eslint-disable-next-line no-param-reassign -- a drop target says what it accepts by writing it on the event's dataTransfer
+      // eslint-disable-next-line no-param-reassign -- the drag API takes the drop effect as a property of dataTransfer
       e.dataTransfer.dropEffect = 'move';
       const next = slotIn(e, rowSelector);
       setSlot((prev) => (prev?.index === next?.index && prev?.top === next?.top ? prev : next));

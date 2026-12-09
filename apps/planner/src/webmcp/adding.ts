@@ -18,24 +18,24 @@ export interface PreparedBlock {
   goalName?: string;
   /** Filed under its goal on the goals page rather than on a day or page. */
   underGoal: boolean;
-  /** The page it lands on, when it is a page. */
+  /** The page it is added to, if it is added to a page. */
   list?: List;
-  /** A journal day with no entry yet: `landing` starts it once everything in the call has been checked. */
+  /** A journal date with no entry yet. `landing` creates the entry once every item in the call is valid. */
   entryDay?: string;
 }
 
-/** Where a prepared item goes, starting the journal entry it was waiting on. Call only once nothing can fail any more. */
+/** Returns where a prepared item goes, creating its journal entry if needed. Call only once all are valid. */
 export function landing(p: PreparedBlock): Loc {
   return p.entryDay && p.list ? openEntry(p.list.id, p.entryDay) : p.loc;
 }
 
-/** Whether a place reads as a document: a page that can hold goals and a calendar. */
+/** Whether a place is a doc or list page, which can hold goals and a calendar. */
 const isDocPage = (place: Place, loc: Loc): place is Place & { list: List } =>
   loc.kind === 'list' && !!place.list && canHoldCalendar(place.list);
 
-/** The place an item of this kind is going, refused when the kind does not belong there. */
+/** Returns the location for an item of this type, or throws if the type is not allowed there. */
 function checkPlace(place: Place, kind: Block['type']): Loc {
-  // A journal day with no entry yet: its entry is started only once the whole call checks out.
+  // For a journal date with no entry yet, the entry is created only after every item in the call is valid.
   const loc: Loc | undefined =
     place.missingEntry && place.list
       ? { kind: 'entry', listId: place.list.id, entryId: '' }
@@ -47,23 +47,23 @@ function checkPlace(place: Place, kind: Block['type']): Loc {
     );
   if (kind === 'goal' && !isDocPage(place, loc)) {
     throw toolError(
-      'A goal goes on a page that reads as a document, not on a day of the week, a board or a journal. Name the page with where.',
+      'A goal goes on a doc or list page, not on a day of the week, a board or a journal. Name the page with where.',
     );
   }
   if (kind === 'calendar') {
     if (!isDocPage(place, loc))
       throw toolError(
-        'A calendar goes on a page that reads as a document, not on a day of the week, a board or a journal.',
+        'A calendar goes on a doc or list page, not on a day of the week, a board or a journal.',
       );
     if (holdsCalendar(place.list.items))
       throw toolError(
-        `"${place.list.name}" already has a calendar; items given a date land on it.`,
+        `"${place.list.name}" already has a calendar; items given a date are added to it.`,
       );
   }
   return loc;
 }
 
-/** Check one item's fields and work out where it goes; nothing is added yet. */
+/** Validates one item's fields and finds where it goes. Nothing is added yet. */
 export function prepareAdd(a: Args, fallbackWhere = ''): PreparedBlock {
   const t = str(a.text).trim();
   const kind = BLOCK_TYPE[str(a.type).trim().toLowerCase() || 'todo'];
@@ -74,7 +74,7 @@ export function prepareAdd(a: Args, fallbackWhere = ''): PreparedBlock {
   if (!t && kind !== 'rule' && kind !== 'calendar') throw toolError('Give the item some text.');
   if (kind === 'calendar' && str(a.date).trim())
     throw toolError(
-      'A calendar goes on the page itself, not on a day: leave date out. Items given a date then land on it.',
+      'A calendar goes on the page itself, not on a day: leave date out. Items given a date are then added to it.',
     );
   const place = resolvePlace(
     str(a.where).trim() || fallbackWhere,
@@ -87,7 +87,7 @@ export function prepareAdd(a: Args, fallbackWhere = ''): PreparedBlock {
   if (est && !minutes)
     throw toolError('estimate should be a length of time, such as 30m, 2h, or 1h30.');
   const g = str(a.goal).trim() ? resolveGoal(str(a.goal)) : undefined;
-  // On the goal's own page, an item for it goes under that goal; it reaches the week only when moved there.
+  // On the goal's own page, an item for the goal is added under it; it goes into the week only when moved.
   const underGoal = !!g && loc.kind === 'list' && loc.listId === g.pageId;
   const block: Block = {
     ...newBlock(kind, esc(t)),
@@ -106,7 +106,7 @@ export function prepareAdd(a: Args, fallbackWhere = ''): PreparedBlock {
   };
 }
 
-/** The page a prepared item's calendar day belongs to, when it lands on one. */
+/** The page whose calendar a prepared item is added to, if any. */
 export const calendarPageOf = (p: PreparedBlock): List | undefined =>
   p.loc.kind === 'schedule' && p.list && canHoldCalendar(p.list) ? p.list : undefined;
 
@@ -114,9 +114,9 @@ export const describeAdded = (p: PreparedBlock) =>
   `"${plain(p.block.text)}"${p.block.minutes ? ` (${formatMinutes(p.block.minutes)})` : ''}${p.goalName && !p.underGoal ? ` [goal: ${p.goalName}]` : ''} (id ${shortId(p.block.id)})`;
 
 /**
- * Where `count` items land when no day or page was named: weekdays still ahead this week,
- * picked at random and spread evenly, so a brain dump fills the week instead of piling up
- * in Notes. On a weekend, once the week is the one ending, they wait in Notes for Monday.
+ * Picks days for `count` items given no day or page: the weekdays left this week, chosen at random
+ * and spread evenly, so a brain dump fills the week instead of Notes. With no weekday left, they go
+ * to Notes.
  */
 export function unplacedDays(
   count: number,

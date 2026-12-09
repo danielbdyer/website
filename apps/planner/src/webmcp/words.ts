@@ -24,7 +24,7 @@ export const BLOCK_TYPE: Record<string, BlockType> = {
   calendar: 'calendar',
 };
 
-/** What edit_item can turn an item into, and from: the kinds that are a line of text. */
+/** The block types edit_item can convert an item to and from: the ones that are one line of text. */
 export const EDITABLE_KINDS = new Set<BlockType>(['todo', 'bullet', 'number', 'h2', 'h1', 'text']);
 
 export const MAX_OUTPUT = 1400;
@@ -37,13 +37,15 @@ export { plainText as plain } from '../text';
 
 export const shortId = (id: string) => id.slice(0, 6);
 
-/** The ids get_items shows are six characters; anything shorter is read as text, so "ad" finds "Ad copy", not an id that starts that way. */
+/**
+ * get_items shows six-character ids. A query shorter than this is matched as text only, so "ad" finds
+ * "Ad copy", not an id that starts with "ad".
+ */
 export const ID_PREFIX_MIN = 4;
 
 /**
- * Keep any output inside the size agents handle comfortably. What does not fit is cut at the end of
- * a line, and the answer says how much is missing and how to get it, so a cut is never read as "that
- * was all".
+ * Clips output to MAX_OUTPUT characters. It cuts at the end of a line and says how much was left out
+ * and how to get it, so the agent does not take a clipped answer as complete.
  */
 export function clipOutput(s: string): string {
   if (s.length <= MAX_OUTPUT) return s;
@@ -61,7 +63,7 @@ export function clipOutput(s: string): string {
     // One long line: cut between its items when it has them, else between words.
     const head = s.slice(0, room);
     const at = head.lastIndexOf(' · ');
-    return `${at > room / 2 ? head.slice(0, at) : head.replace(/\s+\S*$/, '')}\n… cut here: the answer was too long to show whole. ${how}`;
+    return `${at > room / 2 ? head.slice(0, at) : head.replace(/\s+\S*$/, '')}\n… cut here: the answer was too long to show in full. ${how}`;
   }
   const left = lines.length - kept.length;
   return `${kept.join('\n')}\n… cut here: ${left} more line${left === 1 ? '' : 's'} not shown. ${how}`;

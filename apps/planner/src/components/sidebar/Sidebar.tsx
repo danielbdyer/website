@@ -22,7 +22,7 @@ function SettingsButton({ sidebar: { drawer } }: { sidebar: SidebarState }) {
   );
 }
 
-/** Everything under the mark, which a small screen folds away behind the menu button. */
+/** Renders everything under the mark. On a small screen it is hidden behind the menu button. */
 function SidebarMenu({ sidebar }: { sidebar: SidebarState }) {
   const closeMenu = () => sidebar.setMenuOpen(false);
   const onClick = (e: MouseEvent) => {
@@ -32,7 +32,7 @@ function SidebarMenu({ sidebar }: { sidebar: SidebarState }) {
       closeMenu();
   };
   return (
-    // role="presentation": the menu only hears clicks bubbling up from its rows, each its own control.
+    // role="presentation": the menu only handles clicks that bubble up from its rows, which are controls.
     <div className="sidebar-menu" role="presentation" onClick={onClick}>
       <div className="sidebar-menu-inner">
         <Nav closeMenu={closeMenu} />

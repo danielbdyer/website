@@ -11,7 +11,7 @@ import { esc, plain, shortId } from '../words';
 
 type RoutinePatch = Partial<Pick<Routine, 'text' | 'minutes' | 'goalId' | 'days'>>;
 
-/** One part of an edit to a routine: what it sets, and what it says back. */
+/** One part of a routine edit: the patch it applies, and its description for the reply. */
 interface RoutineChange {
   patch: RoutinePatch;
   change: string;
@@ -40,7 +40,7 @@ function goalChange(gq: string): RoutineChange | undefined {
   if (/^(none|no goal|clear|off)$/i.test(gq))
     return { patch: { goalId: undefined }, change: 'it is off its goal' };
   const g = resolveGoal(gq);
-  return { patch: { goalId: g.id }, change: `it serves "${g.label}"` };
+  return { patch: { goalId: g.id }, change: `it is linked to "${g.label}"` };
 }
 
 export const getRoutinesTool: ToolSpec = {
@@ -69,7 +69,7 @@ export const getRoutinesTool: ToolSpec = {
 export const addRoutineTool: ToolSpec = {
   name: 'add_routine',
   description:
-    "Make a to-do that comes back every weekday, or on the days given, with an instance on each of those days this week and of every week after. Give it an estimate so it counts toward each day's hours, and a goal if it serves one.",
+    "Make a to-do that comes back every weekday, or on the days given, with an instance on each of those days this week and of every week after. Give it an estimate so it counts toward each day's hours, and a goal to link it to, if any.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -84,7 +84,7 @@ export const addRoutineTool: ToolSpec = {
         type: 'string',
         description: 'How long it takes each day, such as 20m or 1h. Optional.',
       },
-      goal: { type: 'string', description: 'A goal it serves, by name. Optional.' },
+      goal: { type: 'string', description: 'The goal to link it to, by name. Optional.' },
     },
     required: ['text'],
   },
@@ -154,7 +154,7 @@ export const editRoutineTool: ToolSpec = {
 export const removeRoutineTool: ToolSpec = {
   name: 'remove_routine',
   description:
-    'Stop a routine. Its open instances this week go; any already done stay as ordinary to-dos.',
+    'Stop a routine. Its open instances this week are removed; any already done stay as ordinary to-dos.',
   inputSchema: {
     type: 'object',
     properties: { routine: { type: 'string', description: 'The routine, by text or id.' } },

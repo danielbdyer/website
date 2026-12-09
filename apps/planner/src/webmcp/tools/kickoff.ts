@@ -30,7 +30,7 @@ function campaignPage(data: AppData, named: string): List | undefined {
   return socials.at(0);
 }
 
-/** A kickoff as asked, checked and planned; nothing is made yet. */
+/** Validates and plans a kickoff. Nothing is created yet. */
 function planLaunch({ name, date, tasks, platforms, social, goals_page }: Args) {
   const what = str(name).trim();
   if (!what) throw toolError('Say what is launching, such as "WebMCP talk".');
@@ -44,17 +44,17 @@ function planLaunch({ name, date, tasks, platforms, social, goals_page }: Args) 
     if (data.lists.some((l) => l.name.toLowerCase() === n.toLowerCase()))
       throw toolError(`A page called "${n}" already exists. Pick another name for the launch.`);
 
-  // The work: the tasks as given, or the starter set.
+  // Use the given tasks, or the starter set.
   const given = Array.isArray(tasks) ? tasks.length > 0 : !!str(tasks).trim();
   const parsed = asToolError(() =>
     parseKickoffTasks(given ? tasks : STARTER_TASKS, () => crypto.randomUUID()),
   );
 
-  // The goal: one of that name already there is reused; otherwise it goes on a goals page.
+  // Reuse an existing goal with this name; otherwise add one to a goals page.
   const existingGoal = goalsOf(data).find((g) => g.name.toLowerCase() === what.toLowerCase());
   const goalsPage = existingGoal ? undefined : goalsPageFor(data, str(goals_page).trim());
 
-  // The campaign: on the social page, when there is one and it has platforms.
+  // Campaign posts go on the social page, if there is one with platforms.
   const wantNone = /^(none|no|skip)$/i.test(str(platforms).trim());
   const socialList = wantNone ? undefined : campaignPage(data, str(social).trim());
   const named = wantNone ? [] : csv(str(platforms));
@@ -95,7 +95,7 @@ function lateLine({ plan }: Launch['kick']): string {
 function goalLine(l: Launch): string {
   if (l.existingGoal)
     return `Goal ${q(l.existingGoal.label)} is already on ${l.existingGoal.page}, so it is reused.`;
-  return `Goal ${q(l.what)} on ${l.goalsPage ? l.goalsPage.name : 'a new page called "Goals"'}, for the week's items to point at.`;
+  return `Goal ${q(l.what)} on ${l.goalsPage ? l.goalsPage.name : 'a new page called "Goals"'}, for the week's items to link to.`;
 }
 
 function campaignHead(l: Launch): string {
@@ -109,7 +109,7 @@ function campaignHead(l: Launch): string {
     : 'No campaign: there is no social media page. Create one with create_page (kind social) to plan the posts.';
 }
 
-/** What a kickoff would make, read back before anything is. */
+/** Describes what a kickoff would create, before anything is created. */
 function launchPreview(l: Launch): string {
   const { plan, campaign, cards } = l.kick;
   const n = l.parsed.length;
@@ -129,11 +129,11 @@ function launchPreview(l: Launch): string {
     ...(campaign && campaign.skipped.length > 0
       ? [`   Left out: ${campaign.skipped.join('; ')}.`]
       : []),
-    'Nothing is made yet. Read this back, adjust the name, day, tasks or platforms if needed, then call again with confirmed: true.',
+    'Nothing is created yet. Read this back, adjust the name, day, tasks or platforms if needed, then call again with confirmed: true.',
   ].join('\n');
 }
 
-/** The launch's board: its cards in To do, with the fields a plan reads. Its id. */
+/** Creates the launch's board, with its cards in To do and the fields a plan reads. Returns its id. */
 function makeBoard(what: string, parsed: KickoffTask[]): string {
   const estimate = { id: crypto.randomUUID(), name: 'Estimate', type: 'estimate' as const };
   const depends = { id: crypto.randomUUID(), name: 'Depends on', type: 'depends' as const };
@@ -164,7 +164,7 @@ function makeBoard(what: string, parsed: KickoffTask[]): string {
   });
 }
 
-/** The launch's goal, unless one of its name is there already; the page it is on. */
+/** Adds the launch's goal unless one with its name exists. Returns the name of the goal's page. */
 function makeGoal(l: Launch): string {
   if (l.existingGoal) return l.existingGoal.page;
   const goal = newBlock('goal', esc(l.what));
@@ -176,7 +176,7 @@ function makeGoal(l: Launch): string {
   return l.goalsPage?.name ?? 'Goals';
 }
 
-/** Make it all. Every step lands on the undo stack of this one call, so undo_last takes it back together. */
+/** Creates everything. All steps are recorded under this one call, so undo_last undoes them together. */
 function makeLaunch(l: Launch): string {
   const { plan, campaign, cards } = l.kick;
   const boardId = makeBoard(l.what, l.parsed);
@@ -190,7 +190,7 @@ function makeLaunch(l: Launch): string {
   const n = l.parsed.length;
   const late = lateLine(l.kick);
   return [
-    `Set up ${q(l.what)} for ${fmtPostDay(l.d)}: board ${q(l.what)} with ${n} card${n === 1 ? '' : 's'} in To do; goal ${q(l.what)} on ${goalWhere}${l.existingGoal ? ' (already there)' : ''}; timeline ${q(page.name)} with ${n} task${n === 1 ? '' : 's'} working back from ${plan.due}, starting ${plan.tasks[0].start}; ${added.length > 0 ? `${added.length} campaign drafts on ${l.socialList?.name}: ${added.join('; ')}` : 'no campaign posts'}. undo_last takes it all back.`,
+    `Set up ${q(l.what)} for ${fmtPostDay(l.d)}: board ${q(l.what)} with ${n} card${n === 1 ? '' : 's'} in To do; goal ${q(l.what)} on ${goalWhere}${l.existingGoal ? ' (already there)' : ''}; timeline ${q(page.name)} with ${n} task${n === 1 ? '' : 's'} working back from ${plan.due}, starting ${plan.tasks[0].start}; ${added.length > 0 ? `${added.length} campaign drafts on ${l.socialList?.name}: ${added.join('; ')}` : 'no campaign posts'}. undo_last undoes all of it.`,
     ...(late ? [late] : []),
     ...taskLines(cards, plan.tasks),
   ].join('\n');
@@ -199,7 +199,7 @@ function makeLaunch(l: Launch): string {
 export const kickoffTool: ToolSpec = {
   name: 'kickoff',
   description:
-    "Set up a launch, a talk or any dated project in one go: a board of cards with estimates and what each waits for, a goal the week's items can point at, a timeline worked back from the day, and, when there is a social media page, the campaign posts around it. Pass the pieces of work as tasks, or leave them out for a starter set to edit. Without confirmed it only describes what it would make: read it back, ask, then call again with confirmed: true. One undo_last takes the whole thing back.",
+    "Set up a launch, a talk or any dated project in one go: a board of cards with estimates and what each waits for, a goal the week's items can link to, a timeline worked back from the day, and, when there is a social media page, the campaign posts around it. Pass the pieces of work as tasks, or leave them out for a starter set to edit. Without confirmed it only describes what it would make: read it back, ask, then call again with confirmed: true. One undo_last undoes all of it.",
   inputSchema: {
     type: 'object',
     properties: {

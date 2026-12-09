@@ -23,7 +23,7 @@ import {
   resolvePlatforms,
   socialPage,
 } from '../posts';
-import { csv, isSaid, str, toolError, type ToolSpec } from '../spec';
+import { csv, isDefined, str, toolError, type ToolSpec } from '../spec';
 import { esc, plain, shortId } from '../words';
 
 const isStage = (s: string) => (STAGES as readonly string[]).includes(s);
@@ -34,13 +34,15 @@ function asStage(stage: Stage): string {
   return stage === 'draft' ? 'a draft' : stage;
 }
 
-/** Moves a post onto a day or off the calendar, or changes its stage where it stands; what it did, in words. */
+/** Moves a post onto a date or off the calendar, or changes its stage in place. Returns what it did. */
 function placePost(list: List, p: Placed, s: string, d: string): string | undefined {
   const store = useStore.getState();
   const ref: BlockRef = { id: p.block.id, loc: p.loc };
   if (d && OFF_CALENDAR.test(d)) {
     if (s === 'scheduled' || s === 'posted')
-      throw toolError(`A ${s} post lives on a day. Give it a date, or make it an idea or a draft.`);
+      throw toolError(
+        `A ${s} post must be on a day. Give it a date, or make it an idea or a draft.`,
+      );
     const lane = (s || stageOf(p.block, false)) as Stage;
     if (p.date)
       store.moveMany([ref], { kind: 'list', listId: list.id }, undefined, undefined, (b) =>
@@ -72,7 +74,7 @@ function placePost(list: List, p: Placed, s: string, d: string): string | undefi
   return s;
 }
 
-/** Gives a post the platforms named, in place of the ones it had; what it is for now, in words. */
+/** Replaces a post's platforms with the ones named. Returns a description of the new platforms. */
 function platformsChange(list: List, p: Placed, platforms: unknown): string {
   const ids = resolvePlatforms(list, str(platforms));
   const now = findPost(currentList(list.id), p.block.id);
@@ -85,7 +87,7 @@ function platformsChange(list: List, p: Placed, platforms: unknown): string {
 export const addPostTool: ToolSpec = {
   name: 'add_post',
   description:
-    'Add a post to a social media page. Without a date it goes into the Ideas or Drafts lane; with a date it sits on that day at its stage, so an idea or a draft can be pencilled onto a day while a scheduled post is one meant to go out. Platforms are named the way the page shows them (X, LinkedIn…); new names are added. Notes go under the post.',
+    'Add a post to a social media page. Without a date it goes into the Ideas or Drafts lane; with a date it goes on that day at its stage. An idea or a draft can be put on a day as a tentative plan; a scheduled post is one meant to go out. Platforms are named the way the page shows them (X, LinkedIn…); new names are added. Notes go under the post.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -154,7 +156,7 @@ export const addPostTool: ToolSpec = {
 export const editPostTool: ToolSpec = {
   name: 'edit_post',
   description:
-    'Change a post on a social media page: its stage (idea, draft, scheduled, posted), its platforms, or the day it sits on; a date of "none" takes it off the calendar back to its lane. A past post asking "did it go out?" is answered with stage posted, or given a new day when it did not. The words themselves change with edit_item.',
+    'Change a post on a social media page: its stage (idea, draft, scheduled, posted), its platforms, or its day; a date of "none" takes it off the calendar back to its lane. For a post whose day has passed and is not confirmed: set stage posted if it went out, or give it a new day if it did not. Change the text of a post with edit_item.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -191,11 +193,11 @@ export const editPostTool: ToolSpec = {
     const hasPlatforms = platforms !== undefined && platforms !== null;
     if (!s && !d && !hasPlatforms)
       throw toolError('Say what to change: stage, date, or platforms.');
-    // In this order: the post is placed first, then given its platforms where it now stands.
+    // The post is moved first, then its platforms are set at its new location.
     const changes = [
       placePost(list, p, s, d),
       hasPlatforms ? platformsChange(list, p, platforms) : undefined,
-    ].filter(isSaid);
+    ].filter(isDefined);
     return `"${text}" is now ${changes.join(', ')}.`;
   },
 };
@@ -203,7 +205,7 @@ export const editPostTool: ToolSpec = {
 export const confirmPostsTool: ToolSpec = {
   name: 'confirm_posts',
   description:
-    'Mark posts whose day has passed as posted, answering the "did it go out?" they ask on a social media page: scheduled posts and drafts that were pencilled onto a day alike. Every one of them, only the ones named, or all but the ones named. A post that did not go out keeps asking until edit_post gives it a new day or takes it back to a lane.',
+    'Mark posts whose day has passed as posted on a social media page, both scheduled posts and drafts put on a day. Confirm all of them, only the ones named, or all but the ones named. A post that did not go out stays unconfirmed until edit_post gives it a new day or moves it back to a lane.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -249,7 +251,7 @@ export const confirmPostsTool: ToolSpec = {
           `"${plain(p.block.text)}" (${p.date}${stateOf(p.block, p.date!, today) === 'lapsed' ? ', was a draft' : ''})`,
       )
       .join(', ');
-    return `Marked ${chosen.length === 1 ? '' : `${chosen.length} `}as posted: ${done}.${left.length > 0 ? ` Still asking: ${left.map((p) => `"${plain(p.block.text)}" (${p.date})`).join(', ')}.` : ''}`;
+    return `Marked ${chosen.length === 1 ? '' : `${chosen.length} `}as posted: ${done}.${left.length > 0 ? ` Still unconfirmed: ${left.map((p) => `"${plain(p.block.text)}" (${p.date})`).join(', ')}.` : ''}`;
   },
 };
 

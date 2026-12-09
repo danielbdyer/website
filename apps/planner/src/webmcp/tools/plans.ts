@@ -21,7 +21,7 @@ function weekAfter(start: string): string {
   return toISODate(d);
 }
 
-/** The timeline asked for, or the only one there is. */
+/** Finds the named Gantt page, or the only one. */
 function ganttNamed(page: string): List {
   const gantts = useStore.getState().data.lists.filter((l) => l.kind === 'gantt');
   const p = page.trim().toLowerCase();
@@ -39,7 +39,7 @@ function ganttNamed(page: string): List {
   return list;
 }
 
-/** A plan of the board's cards; a loop in what waits for what comes back as what to change. */
+/** Runs a plan of the board's cards. A dependency loop becomes a tool error that says what to change. */
 const runPlan = <T>(plan: () => T): T =>
   asToolError(plan, ' Change a "Depends on" with set_card_field, then try again.');
 
@@ -65,7 +65,7 @@ function workbackNotes(plan: ReturnType<typeof planWorkback>): string[] {
   ];
 }
 
-/** What a forward plan starts with, and what runs beside it unlinked. */
+/** Lists the cards a forward plan starts with, and the unlinked cards that run alongside. */
 function startLines(plan: ReturnType<typeof planForward>, n: number): string[] {
   if (plan.unlinked.length === n && n > 1) {
     return [
@@ -83,7 +83,7 @@ function startLines(plan: ReturnType<typeof planForward>, n: number): string[] {
   ];
 }
 
-/** How a forward plan's finish sits against a due date. */
+/** Compares a forward plan's finish day with a due date. */
 function dueLine(due: string, finish: string): string {
   const dueDay = toISODate(prevWorkingDay(parseISODate(due)));
   const dueText =
@@ -92,7 +92,7 @@ function dueLine(due: string, finish: string): string {
   const days = (k: number) => `${k} working day${k === 1 ? '' : 's'}`;
   if (over > 0)
     return `That runs ${days(over)} past ${dueText}. Cut estimates, drop a "Depends on" so more runs side by side, or start earlier.`;
-  if (over === 0) return `That lands right on ${dueText}.`;
+  if (over === 0) return `That finishes exactly on ${dueText}.`;
   return `That fits, with ${days(-over)} to spare before ${dueText}.`;
 }
 

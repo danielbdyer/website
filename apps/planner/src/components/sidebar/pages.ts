@@ -18,7 +18,7 @@ const PAGE_ICONS: Partial<Record<PageKind, IconName>> = {
 export const pageIcon = (kind: PageKind | undefined): IconName =>
   (kind && PAGE_ICONS[kind]) ?? 'doc';
 
-/** Where a to-do dropped on a page's row lands: a board's first column, or the page itself. */
+/** Returns where a to-do dropped on a page's row goes: a board's first column, or the page itself. */
 export function pageDropLoc(page: List): Loc | undefined {
   const kind = page.kind ?? 'doc';
   if (kind === 'journal' || kind === 'gantt') return;

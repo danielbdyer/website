@@ -26,16 +26,16 @@ export function useSidebarState(): SidebarState {
   const showPanel = (panel: Panel) => setPanels((p) => ({ ...p, [panel]: true }));
   const hidePanel = (panel: Panel) => setPanels((p) => ({ ...p, [panel]: false }));
 
-  // A tool asked for Settings or one of its panels: open it the way the gear would, then clear the request.
+  // When a tool requests Settings or one of its panels, open it as the gear would, then clear the request.
   const answer = useEffectEvent((request: PanelRequest) => {
     setMenuOpen(true);
     drawer.show();
     if (request === 'calendar') showPanel('calendar');
-    // "sync" is the drawer itself, where how the planner is kept is the first thing it says.
+    // "sync" opens only the drawer, whose first group shows the sync status.
     if (request === 'voice') showPanel('assistant');
     useStore.getState().requestPanel();
   });
-  // The request is a one-off command from outside React, heard as the store changes.
+  // The request comes from outside React, so it is read from a store subscription.
   useEffect(
     () =>
       useStore.subscribe((s) => {

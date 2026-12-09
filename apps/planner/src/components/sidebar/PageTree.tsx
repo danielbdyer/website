@@ -7,13 +7,13 @@ import { FolderRow } from './FolderRow';
 import { PageRow } from './PageRow';
 import { useRowDrop } from './rowDrop';
 
-/** The "Pages" heading, which takes a page dropped on it. */
+/** Renders the "Pages" heading, which accepts a dropped page. */
 export function PagesLabel() {
   const onDragOver = (e: DragEvent) => {
     if (e.dataTransfer.types.includes(PAGE_DRAG)) e.preventDefault();
   };
   const onDrop = (e: DragEvent) => {
-    // Dropped on the heading: a page goes to the top of the list, out of any folder.
+    // A page dropped on the heading moves to the top of the list, out of any folder.
     const id = e.dataTransfer.getData(PAGE_DRAG);
     if (id) useStore.getState().moveSidebarItem(id, undefined, 0);
   };
@@ -24,7 +24,7 @@ export function PagesLabel() {
   );
 }
 
-/** The pages and folders, in the order they were put in. */
+/** Renders the pages and folders in the sidebar's order. */
 export function PageTree() {
   const lists = useStore((s) => s.data.lists);
   const folders = useStore((s) => s.data.folders);

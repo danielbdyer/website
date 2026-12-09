@@ -20,7 +20,7 @@ import { esc, ID_PREFIX_MIN, shortId } from '../words';
 
 type Suggest = (c: Candidate) => string | undefined;
 
-/** What could be posted about, numbered, each with the platform suggested for it. */
+/** Lists the mined candidates, numbered, each with its suggested platform. */
 function minedList(shown: Candidate[], all: Candidate[], span: string, suggest: Suggest): string {
   return [
     `${shown.length} things you could post about, from ${span}:`,
@@ -35,7 +35,7 @@ function minedList(shown: Candidate[], all: Candidate[], span: string, suggest: 
   ].join('\n');
 }
 
-/** The thing a pick names: its number in the list, its id, or the start of its id. */
+/** Finds the candidate a pick names: by its number in the list, its id, or the start of its id. */
 function resolvePick(key: string, shown: Candidate[], all: Candidate[]): Candidate {
   const n = Number(key);
   if (key && Number.isInteger(n) && n >= 1 && n <= shown.length) return shown[n - 1];
@@ -49,7 +49,7 @@ function resolvePick(key: string, shown: Candidate[], all: Candidate[]): Candida
   return c;
 }
 
-/** Files one picked thing into Ideas, with a note on where it came from; how it was filed, in words. */
+/** Adds one picked candidate to Ideas, with a note on where it came from. Returns a description of it. */
 function fileIdea(list: List, c: Candidate, w: Args, suggest: Suggest): string {
   const text = str(w.text).trim() || c.text;
   const platform = (str(w.platforms).trim() || suggest(c)) ?? '';
@@ -135,21 +135,21 @@ export const mineIdeasTool: ToolSpec = {
       throw toolError(
         'With confirmed, say which to file: picks: [{ pick: "1" }, …], using the numbers or ids from the list.',
       );
-    // Every pick is matched to the list before the first is filed, so they all land or none do.
+    // Every pick is matched before any is filed, so either all are filed or none are.
     const chosen = new Map<string, { c: Candidate; w: Args }>();
     for (const w of wanted) {
       const c = resolvePick(str(w.pick).trim(), shown, all);
       if (!chosen.has(c.id)) chosen.set(c.id, { c, w });
     }
     const filed = [...chosen.values()].map(({ c, w }) => fileIdea(list, c, w, suggest));
-    return `Filed ${filed.length} into Ideas on ${list.name}: ${filed.join('; ')}. Each carries a note on where it came from.`;
+    return `Filed ${filed.length} into Ideas on ${list.name}: ${filed.join('; ')}. Each has a note on where it came from.`;
   },
 };
 
 export const planCampaignTool: ToolSpec = {
   name: 'plan_campaign',
   description:
-    'Plan the posts around an event on a social media page, such as a talk or a launch: an announcement two weeks before, a teaser a week before, a post on the day, a recap two days after, and a write-up a week after on a newsletter platform. Each lands as a draft on a working day with a note on its role. Without confirmed it only describes the plan: read it back, ask, then call again with confirmed: true.',
+    'Plan the posts around an event on a social media page, such as a talk or a launch: an announcement two weeks before, a teaser a week before, a post on the day, a recap two days after, and a write-up a week after on a newsletter platform. Each is added as a draft on a working day with a note on its role. Without confirmed it only describes the plan: read it back, ask, then call again with confirmed: true.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -231,7 +231,7 @@ export const planCampaignTool: ToolSpec = {
         ...(plan.skipped.length > 0 ? [`Left out: ${plan.skipped.join('; ')}.`] : []),
         ...(busy.length > 0
           ? [
-              `Already posting those days: ${busy.map((p) => fmtPostDay(p.date)).join(', ')}; the drafts would sit beside what is there.`,
+              `Already posting those days: ${busy.map((p) => fmtPostDay(p.date)).join(', ')}; the drafts would be added alongside the posts already there.`,
             ]
           : []),
         'Nothing is added yet. Read this back, adjust the date, platforms or beats if needed, then call again with confirmed: true.',
@@ -239,6 +239,6 @@ export const planCampaignTool: ToolSpec = {
     }
 
     const added = placeCampaign(list, what, plan, names, str(details).trim());
-    return `Added ${added.length} drafts for "${what}" on ${list.name}: ${added.join('; ')}. Each carries a note on its role; write the words with edit_item, and edit_post marks one scheduled or moves it.`;
+    return `Added ${added.length} drafts for "${what}" on ${list.name}: ${added.join('; ')}. Each has a note on its role. Write the text with edit_item; edit_post marks a post scheduled or moves it.`;
   },
 };

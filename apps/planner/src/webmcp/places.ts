@@ -11,16 +11,16 @@ export interface Place {
   label: string;
   loc?: Loc;
   list?: List;
-  /** Boards named without a column: every column, so lookups cover the whole board. */
+  /** For a board named without a column: every column, so lookups search the whole board. */
   searchLocs?: { loc: Loc; label: string }[];
-  /** Journals: the day asked for has no entry yet. Looking a place up never makes one; `openEntry` does, when something is about to be written. */
+  /** A journal date that has no entry yet. Looking up a place never creates one; `openEntry` does. */
   missingEntry?: string;
 }
 
 const entriesOf = (listId: string): JournalEntry[] =>
   useStore.getState().data.lists.find((l) => l.id === listId)?.entries ?? [];
 
-/** A new entry from the page's template, dated the day asked for. */
+/** Creates an entry from the page's template, dated `day`. */
 function startEntry(listId: string, day: string): JournalEntry | undefined {
   useStore.getState().addJournalEntry(listId);
   const entry = entriesOf(listId).at(0);
@@ -28,7 +28,7 @@ function startEntry(listId: string, day: string): JournalEntry | undefined {
   return entry;
 }
 
-/** The journal's entry for a day, started from the page's template when there is none yet. */
+/** Returns the journal's entry for `day`, creating it from the page's template if there is none. */
 export function openEntry(listId: string, day: string): Loc {
   const entry = entriesOf(listId).find((e) => e.date === day) ?? startEntry(listId, day);
   if (!entry) throw toolError(`Couldn't open the ${day} entry.`);
@@ -52,7 +52,7 @@ function placeNames(): string {
 
 const scheduleLoc = (listId: string, date: string): Loc => ({ kind: 'schedule', listId, date });
 
-/** The days of a page's calendar that hold something, in date order, as places to look. */
+/** The dates on a page's calendar that hold items, in date order, as places to search. */
 const calendarDays = (list: List) =>
   Object.keys(list.schedule ?? {})
     .toSorted()
@@ -91,13 +91,13 @@ function journalPlace(list: List, date?: string): Place {
   const entryLoc = (id: string): Loc => ({ kind: 'entry', listId: list.id, entryId: id });
   const entry = entries.find((e) => e.date === day);
   const when = day === toISODate(new Date()) ? "today's entry" : day;
-  // A day named: lookups cover its entry, and nothing when it has none yet.
+  // With a date named, lookups search that date's entry, or nothing if it has none yet.
   const onlyThatDay = entry ? undefined : [];
   return {
     label: `${list.name} (${when})`,
     list,
     ...(entry ? { loc: entryLoc(entry.id) } : { missingEntry: day }),
-    // With no day named, lookups cover every entry; additions still go to today's.
+    // With no date named, lookups search every entry; new items still go to today's.
     searchLocs: named
       ? onlyThatDay
       : entries.map((e) => ({ loc: entryLoc(e.id), label: `${list.name} (${e.date})` })),
@@ -105,8 +105,8 @@ function journalPlace(list: List, date?: string): Place {
 }
 
 /**
- * A page that reads as a document. With a date, one day of its calendar; without, its lines, and
- * its days too for lookups, so an item on the calendar is found by name like any other.
+ * Resolves a doc or list page. With a date, the place is that date on its calendar. Without one, it is
+ * the page's items, and lookups also search its calendar, so a calendar item can be found by name.
  */
 function docPlace(list: List, date?: string): Place {
   const own: Loc = { kind: 'list', listId: list.id };
@@ -124,7 +124,7 @@ function docPlace(list: List, date?: string): Place {
   };
 }
 
-/** A page by what the user called it: its whole name, else part of it. */
+/** Finds a page by its full name, else by part of it. */
 function pageNamed(where: string, q: string): List {
   const { data } = useStore.getState();
   const exact = data.lists.filter((l) => l.name.toLowerCase() === q);
@@ -146,7 +146,7 @@ function dayNamed(q: string): DayKey | undefined {
   return DAY_BY_NAME[q];
 }
 
-/** Turn what the user said ("Tuesday", "today", "Icebox") into a place items live. Reads only: nothing is created. */
+/** Resolves a `where` such as "Tuesday", "today" or "Icebox" to a place. Nothing is created. */
 export function resolvePlace(where: string, column?: string, date?: string): Place {
   const q = where.trim().toLowerCase();
   if (!q) throw toolError(`Say where: ${placeNames()}.`);
@@ -160,7 +160,7 @@ export function resolvePlace(where: string, column?: string, date?: string): Pla
   if (kind === 'board') return boardPlace(list, column);
   if (kind === 'journal') return journalPlace(list, date);
   if (kind === 'social') {
-    // Posts live in the lanes or on days; lookups cover both, additions go to the lanes.
+    // Posts are in the lanes or on dates. Lookups search both; new posts go to the lanes.
     const lanes: Loc = { kind: 'list', listId: list.id };
     return {
       label: list.name,
@@ -173,9 +173,9 @@ export function resolvePlace(where: string, column?: string, date?: string): Pla
 }
 
 /**
- * An item on a day of a page shows on the page's calendar, so a page without one gets a calendar at
- * its end when the first dated item lands. True when one was added; reads the page afresh, so several
- * items in one call add it once.
+ * Adds a calendar block at the end of a page that has none, since dated items show on the page's
+ * calendar. Returns true if one was added. It reads the current page, so several items in one call add
+ * only one calendar.
  */
 export function ensureCalendar(listId: string): boolean {
   const list = useStore.getState().data.lists.find((l) => l.id === listId);
@@ -188,7 +188,7 @@ export function ensureCalendar(listId: string): boolean {
 
 export const calendarNote = (names: string[]): string =>
   names.length > 0
-    ? ` ${names.join(', ')} had no calendar, so one went in at the end of the page.`
+    ? ` ${names.join(', ')} had no calendar, so one was added at the end of the page.`
     : '';
 
 /** Same container, compared by value. */
@@ -232,7 +232,7 @@ export function allItems(place?: Place): FoundBlock[] {
   });
 }
 
-/** Find one item by text (or short id); ambiguity and misses come back as instructions. */
+/** Finds one item by text or short id. If none or several match, the error says what to do. */
 export function findItem(item: string, where?: string): FoundBlock {
   const place = where ? resolvePlace(where) : undefined;
   return pickItem(
