@@ -7,7 +7,7 @@ import type { EditableItem } from './item';
 import { DAY_CHIPS } from './options';
 import { useRoutine } from './page';
 
-/** The days a custom repeat comes back on; the block's own day is always one of them. */
+/** Renders the day chips for a custom repeat; the block's own day is always included. */
 function CustomDays({ item, routine }: { item: EditableItem; routine: Routine }) {
   const { block, loc } = item;
   const customDays = routineDays(routine);
@@ -57,7 +57,7 @@ export function RepeatFold({ item }: { item: EditableItem }) {
       <button
         className={routine?.repeat === 'custom' ? 'sel' : ''}
         onClick={() => {
-          // Custom starts from what repeats already: the weekdays, or just this day.
+          // Switching to custom starts from the current repeat: the weekdays, or only this day.
           if (routine?.repeat !== 'custom') setRepeat(routine ? [...WEEKDAY_KEYS] : [], false);
         }}
       >

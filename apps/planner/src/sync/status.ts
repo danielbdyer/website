@@ -1,11 +1,10 @@
-// What the sync is doing, for the page to show: a small store of its own, so a status change never
-// touches the planner's store or anything drawn from it. Written here, so it meets the house's bar
-// from birth.
+// The sync status shown on the page. It has its own small store, so a status change never updates
+// the planner's store or anything derived from it.
 
 import { create } from 'zustand';
 import type { SyncStatus } from './client';
 
-/** `off`: this build has no server to share with, so the planner is this device's alone. */
+/** `off` means this build has no sync server, so the planner stays on this device. */
 export type SyncView = SyncStatus | { readonly state: 'off'; readonly unsent: 0 };
 
 export const useSyncStatus = create<SyncView>(() => ({ state: 'off', unsent: 0 }));
@@ -14,7 +13,7 @@ export const showStatus = (status: SyncStatus): void => {
   useSyncStatus.setState(status, true);
 };
 
-/** The status in a few plain words, for Settings and for an agent asking. */
+/** Describes the status in a few words, for Settings and for agents. */
 export const describeSync = (status: SyncView): string => {
   const waiting = status.unsent === 1 ? '1 change' : `${String(status.unsent)} changes`;
   switch (status.state) {
@@ -25,10 +24,10 @@ export const describeSync = (status: SyncView): string => {
       return 'connecting';
     }
     case 'offline': {
-      return status.unsent > 0 ? `offline, ${waiting} kept here to send` : 'offline';
+      return status.unsent > 0 ? `offline, ${waiting} waiting to send` : 'offline';
     }
     case 'on': {
-      return status.unsent > 0 ? `on, sending ${waiting}` : 'on, in step';
+      return status.unsent > 0 ? `on, sending ${waiting}` : 'on, up to date';
     }
   }
 };

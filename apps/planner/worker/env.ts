@@ -1,6 +1,5 @@
-// What the planner's Worker is given (wrangler.jsonc): the people's Durable Objects, the bucket of
-// images, the built planner, Cloudflare Access settings, and the KV namespace for OAuth. Written here, so it meets the house's
-// bar from birth.
+// The planner Worker's bindings (wrangler.jsonc): the PlannerRoom Durable Objects, the R2 bucket for
+// images, the built planner's assets, the Cloudflare Access settings, and the KV namespace for OAuth.
 
 import type { AccessEnv } from './auth';
 import type { PlannerRoom } from './room';

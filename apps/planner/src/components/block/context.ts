@@ -2,7 +2,7 @@
 import { createContext } from 'react';
 
 /**
- * True inside a page that reads as a document: new lines are paragraphs, Enter on an empty list
- * item leaves the list, Backspace at the start of a line joins it to the one above.
+ * True inside a page shown as a document (a doc or list page): new blocks are text, Enter on an empty
+ * list item leaves the list, and Backspace at the start of a block merges it into the one above.
  */
 export const DocContext = createContext(false);

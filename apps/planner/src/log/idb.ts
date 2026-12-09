@@ -1,29 +1,28 @@
-// The planner's log on this device: IndexedDB, the one place in src/log that performs an
-// effect. Events are appended, never changed; each one's step is the key IndexedDB gives it, so
-// two tabs appending at once still make one order. A checkpoint is a projection kept beside the
-// log so loading starts there. Once the planner is shared (src/sync), the shared log is kept here too,
-// in the server's order, with a checkpoint of its own, and the little this device knows about itself
-// (meta). Written here, so it meets the house's bar from birth.
+// The planner's log on this device, in IndexedDB; the only module in src/log with side effects.
+// Events are appended, never changed. Each event's step is the key IndexedDB assigns, so two tabs
+// appending at once still get one order. A checkpoint is a stored projection, so loading starts from
+// it. Once the planner is shared (src/sync), this database also stores the shared log in seq order,
+// its own checkpoint, and the device's metadata (meta).
 
 import type { SharedEvent } from '../sync/protocol';
 import type { PlannerEvent, NewEvent } from './events';
 import type { Projection } from './project';
 
-/** Which checkpoint: of this device's own log, or of the shared log. */
+/** Which checkpoint: this device's own log, or the shared log. */
 export type CheckpointKey = 'latest' | 'shared';
 
 export interface LogStore {
-  /** Append one event; resolves with its step once it is committed. */
+  /** Appends one event; resolves with its step once it is committed. */
   readonly append: (event: NewEvent) => Promise<number>;
-  /** Every event after `step`, in order. */
+  /** Returns every event after `step`, in order. */
   readonly readAfter: (step: number) => Promise<readonly PlannerEvent[]>;
   readonly readCheckpoint: (key?: CheckpointKey) => Promise<Projection | undefined>;
   readonly writeCheckpoint: (projection: Projection, key?: CheckpointKey) => Promise<void>;
-  /** Keep events of the shared log; one already kept stays as it was. */
+  /** Stores events from the shared log by seq; storing one again leaves it unchanged. */
   readonly appendShared: (shared: readonly SharedEvent[]) => Promise<void>;
-  /** Every shared event after place `seq`, in order, each stepped by its place. */
+  /** Returns every shared event after `seq`, in order, with its seq as its step. */
   readonly readSharedAfter: (seq: number) => Promise<readonly PlannerEvent[]>;
-  /** The steps after `after` of `origin`'s events the shared log holds. */
+  /** Returns the origin steps after `after` of the events from `origin` in the shared log. */
   readonly sharedSteps: (origin: string, after: number) => Promise<readonly number[]>;
   readonly readMeta: (key: string) => Promise<unknown>;
   readonly writeMeta: (key: string, value: unknown) => Promise<void>;
@@ -58,7 +57,7 @@ const awaitTransaction = (tx: IDBTransaction): Promise<void> =>
     });
   });
 
-/** Version 1 held this device's log; version 2 adds the shared log and what the device knows of itself. */
+/** Version 1 holds this device's log; version 2 adds the shared log and the device's metadata. */
 const upgrade = (db: IDBDatabase, from: number): void => {
   if (from < 1) {
     db.createObjectStore(EVENTS, { autoIncrement: true });
@@ -140,7 +139,7 @@ const storeOf = (db: IDBDatabase): LogStore => ({
   writeMeta: (key, value) => writeStore(db, META, (store) => store.put(value, key)),
 });
 
-/** The log named `name`, opened on this device. */
+/** Opens the log named `name` on this device. */
 export const openLog = async (
   name = 'planner',
   factory: IDBFactory = indexedDB,

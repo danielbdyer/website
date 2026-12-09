@@ -14,7 +14,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { authored, seeded } from '../src/log/events.ts';
+import { authored, seededEvent } from '../src/log/events.ts';
 import { assemble, toPieces } from '../src/sync/protocol.ts';
 
 const PLANNER = path.join(import.meta.dirname, '..');
@@ -108,7 +108,7 @@ const connectDevice = (base) =>
     socket.addEventListener('error', () => reject(new Error('device could not connect')));
     socket.addEventListener('open', () => {
       socket.send(JSON.stringify({ type: 'hello', device: 'laptop', after: 0 }));
-      const event = seeded(authored, '2026-12-08T09:00:00.000Z', SEED_DOCUMENT);
+      const event = seededEvent(authored, '2026-12-08T09:00:00.000Z', SEED_DOCUMENT);
       socket.send(JSON.stringify({ type: 'append', pieces: toPieces('laptop', 1, event) }));
       resolve({ state, close: () => socket.close() });
     });

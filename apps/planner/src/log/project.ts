@@ -1,6 +1,6 @@
-// The planner, as a projection of its log: a pure fold, one event at a time. The same log always
-// projects the same planner (INV-PLN-003). A checkpoint is a projection kept so loading starts
-// from it, not from the first event. Written here, so it meets the house's bar from birth.
+// Computes the planner as a projection of its log: a pure fold over the events, one at a time. The
+// same log always gives the same planner (INV-PLN-003). A checkpoint is a stored projection, so
+// loading starts from it instead of from the first event.
 
 import type { PlannerEvent } from './events';
 import { applyOps } from './ops';
@@ -8,9 +8,9 @@ import { applyOps } from './ops';
 export interface Projection {
   /** The planner document, or undefined before the log's first seed. */
   readonly document: Readonly<Record<string, unknown>> | undefined;
-  /** What sits on each "+ Add" line, by place, not yet entered. */
+  /** Drafts, by place. */
   readonly drafts: Readonly<Record<string, string>>;
-  /** The step of the last event folded in; 0 before any. */
+  /** The step of the last event applied; 0 before any. */
   readonly step: number;
 }
 
@@ -26,7 +26,7 @@ const withDraft = (drafts: Readonly<Record<string, string>>, place: string, text
   return text === '' ? rest : { ...rest, [place]: text };
 };
 
-/** One event, folded into a projection. */
+/** Applies one event to a projection. */
 export const fold = (state: Projection, event: PlannerEvent): Projection => {
   const step = Math.max(state.step, event.step);
   switch (event.kind) {
@@ -46,6 +46,6 @@ export const fold = (state: Projection, event: PlannerEvent): Projection => {
   }
 };
 
-/** Events, folded in order from a starting projection. */
+/** Applies events in order, starting from `from`. */
 export const project = (events: readonly PlannerEvent[], from: Projection = EMPTY): Projection =>
   events.reduce(fold, from);

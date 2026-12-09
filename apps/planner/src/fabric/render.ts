@@ -1,7 +1,6 @@
-// The planner as a folder the fabric reads (DECISIONS.md D-009): one markdown file per week and one
-// per page, each with frontmatter saying when it was first and last written and by whom. Made from
-// the log alone, so the same log always gives the same folder, byte for byte. Pure. Written here,
-// so it meets the house's bar from birth.
+// Renders the planner as a folder the fabric reads (DECISIONS.md D-009): one markdown file per week and
+// one per page, each with frontmatter saying when it was first and last written and by whom. Built from
+// the log alone, so the same log always gives the same folder, byte for byte. Pure.
 
 import { isAgent } from '@dbd/fabric/schema';
 import type { PlannerEvent } from '../log/events';
@@ -10,7 +9,7 @@ import { plannerOf, type Block, type DayKey, type List, type Planner, type Week 
 import { provenanceOf, type Provenance, type Authorship } from './provenance';
 import { markdownOf, plainOf } from './text';
 
-/** The folder: a path under the source's root, and what the file holds. In order of path. */
+/** Each file's path under the source's root, mapped to its content, sorted by path. */
 export type Folder = ReadonlyMap<string, string>;
 
 const DAYS: readonly (readonly [DayKey, string])[] = [
@@ -38,7 +37,7 @@ const MONTHS = [
   'December',
 ] as const;
 
-/** 2026-12-07 → 7 December 2026, the same on every machine. */
+/** Formats 2026-12-07 as 7 December 2026, the same on every machine. */
 export const dayName = (iso: string): string => {
   const [year, month, day] = iso.split('-').map(Number);
   const name = MONTHS[(month ?? 1) - 1];
@@ -62,7 +61,7 @@ const tableOf = (rows: readonly (readonly string[])[]): readonly string[] => {
   return cells.length === 0 ? [] : [cells[0] ?? '', rule, ...cells.slice(1)];
 };
 
-/** A picture kept inline is a data URL, megabytes of base64: its caption carries across, not its bytes. */
+/** An image stored inline is a data URL of megabytes of base64, so only its caption is rendered. */
 const imageOf = (block: Block): string => {
   const caption = plainOf(block.text);
   return block.src === undefined || block.src.startsWith('data:')
@@ -105,7 +104,7 @@ const lineOf = (block: Block, text: string): string | undefined => {
   }
 };
 
-/** The lines a block makes of itself, before what it holds. */
+/** Returns a block's own lines, without its children. */
 const ownLines = (block: Block, text: string): readonly string[] => {
   if (block.type === 'image') return [imageOf(block)];
   if (block.type === 'table') return tableOf(block.rows ?? []);
@@ -113,7 +112,7 @@ const ownLines = (block: Block, text: string): readonly string[] => {
   return line === undefined ? [] : [line];
 };
 
-/** A block, and what it holds, as markdown lines; a toggle's children sit indented under it. */
+/** Renders a block and its children as markdown lines; children are indented under it. */
 const blockLines = (provenance: Provenance, block: Block, depth = 0): readonly string[] => {
   const indent = '  '.repeat(depth);
   const text = markdownOf(block.text);
@@ -134,11 +133,11 @@ const blockLines = (provenance: Provenance, block: Block, depth = 0): readonly s
 const linesOf = (provenance: Provenance, blocks: readonly Block[]): readonly string[] =>
   blocks.flatMap((block) => blockLines(provenance, block));
 
-/** A heading and what sits under it; nothing at all when nothing does. */
+/** Renders a heading and its lines; nothing when there are no lines. */
 const sectionLines = (heading: string, lines: readonly string[]): readonly string[] =>
   lines.length === 0 ? [] : [`## ${heading}`, '', ...lines, ''];
 
-/** Every id inside some blocks, nested ones too. */
+/** Returns every id in `blocks`, including nested blocks. */
 const idsOf = (blocks: readonly Block[]): readonly string[] =>
   blocks.flatMap((block) => [block.id, ...idsOf(block.children ?? [])]);
 
@@ -153,7 +152,7 @@ interface Meta {
 
 const yamlString = (value: string): string => JSON.stringify(value);
 
-/** When anything in a file was first and last written, and by whom, from the ids it holds. */
+/** Returns frontmatter lines for when a file's content was first and last written, and by whom. */
 const spanOf = (provenance: Provenance, ids: readonly string[]): readonly string[] => {
   const known = ids.flatMap((id): readonly Authorship[] => {
     const written = provenance.get(id);
@@ -204,8 +203,8 @@ const weekFile = (provenance: Provenance, week: Week): string | undefined => {
   return fileOf(meta, spanOf(provenance, [week.id, ...idsOf(blocks)]), [...opening, ...body]);
 };
 
-/** What a page holds, in the order it shows it: its items, then its entries, columns, days or tasks.
- *  A page with nothing written in it has no file: a name alone tells a session nothing. */
+/** Renders a page's content in the order the page shows it: items, then entries, columns, scheduled
+ *  dates or tasks. A page with no content gets no file, since a name alone tells a session nothing. */
 const pageBody = (provenance: Provenance, list: List): readonly string[] => [
   ...linesOf(provenance, list.items),
   ...(list.items.length > 0 ? [''] : []),
@@ -246,10 +245,10 @@ const pageFile = (provenance: Provenance, list: List): string | undefined => {
   return fileOf(meta, spanOf(provenance, pageIds(list)), pageBody(provenance, list));
 };
 
-/** A file's name from an id: the id's own characters where they are safe in a path, never a slash. */
+/** Makes a file name from an id, replacing every character that is unsafe in a path, including `/`. */
 const safeFileName = (id: string): string => id.replaceAll(/[^\w.-]/g, '_');
 
-/** The folder for a planner document, with what the log says of who wrote what, and when. */
+/** Renders the folder for a planner document, with the log's provenance for who wrote what, and when. */
 export const folderOfDocument = (document: Planner, provenance: Provenance): Folder => {
   const weeks = [document.week, ...document.archive].flatMap((week) => {
     const file = weekFile(provenance, week);
@@ -262,7 +261,7 @@ export const folderOfDocument = (document: Planner, provenance: Provenance): Fol
   return new Map([...weeks, ...pages].toSorted(([a], [b]) => a.localeCompare(b)));
 };
 
-/** The folder for a planner's log: folded, then rendered. Empty when the log holds no planner yet. */
+/** Renders the folder for a planner's log: projected, then rendered. Empty if the log has no planner yet. */
 export const folderOf = (events: readonly PlannerEvent[]): Folder => {
   const { document } = project(events);
   return document === undefined

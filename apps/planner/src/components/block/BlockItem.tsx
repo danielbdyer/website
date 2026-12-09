@@ -11,12 +11,12 @@ import { Lead } from './Lead';
 import { Tail } from './Tail';
 import { GoalPick, SlashMenu, TypeMenu } from './TypeMenu';
 
-/** The row: its handle, its marks, its text or contents, and whatever it has open. */
+/** Renders a block's row: its handle, markers, text or content, and any open menu or picker. */
 function Row({ item }: { item: Item }) {
   const { selection, menu, goalPick, slash } = item;
   const here = editableItem(item);
   return (
-    // role="presentation": the row only hears ⇧/⌘-clicks bubbling up from its parts, each its own control.
+    // role="presentation": the row only handles ⇧/⌘-clicks that bubble up from its controls.
     <div
       className={'block-row' + (selection.isSelected ? ' selected' : '')}
       role="presentation"
@@ -38,7 +38,7 @@ const NEST_CLASS: Partial<Record<BlockType, string>> = {
   goal: 'nest-children goal-children',
 };
 
-/** The lines nested under this one, and, under a toggle or a goal, the line for adding more. */
+/** Renders the child blocks and, under a toggle or a goal, the field for adding more. */
 function ChildBlocks({ item }: { item: Item }) {
   const { block, loc, doc } = item;
   const children = block.children ?? [];
@@ -71,8 +71,8 @@ function ChildBlocks({ item }: { item: Item }) {
 }
 
 /**
- * The row's classes: its kind and state, then any the host adds. Built here rather than in the
- * attribute, where the formatter's class sorting would take "block" for a utility and move it.
+ * Returns the row's classes: type and state, then any the host adds. Built here rather than in the
+ * attribute, because the formatter's class sorting would treat "block" as a utility and move it.
  */
 function rowClass(block: Block, extra: string | undefined): string {
   return (
@@ -94,7 +94,7 @@ export function BlockItem(props: BlockItemProps) {
       className={rowClass(block, className)}
       data-block-id={block.id}
       data-ref={loc ? JSON.stringify({ id: block.id, loc, parentId }) : undefined}
-      // A selected row can be picked up anywhere, not only by its handle.
+      // A selected row can be dragged from anywhere, not only by its handle.
       draggable={item.held || selection.isSelected}
       onDragStart={(e) => startDrag(e, item)}
       onDragEnd={() => item.hold(false)}

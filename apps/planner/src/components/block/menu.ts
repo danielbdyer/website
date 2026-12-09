@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 /** The parts of the handle menu that unfold in place. */
 export type FoldName = 'goal' | 'move' | 'duration' | 'repeat';
 
-/** The handle menu: open or not, and which of its rows is unfolded. */
+/** The handle menu's state: whether it is open, and which row is unfolded. */
 export interface TypeMenu {
   readonly open: boolean;
   readonly fold: FoldName | null;

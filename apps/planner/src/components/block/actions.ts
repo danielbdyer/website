@@ -8,19 +8,19 @@ import { focusEnd } from './html';
 import type { Item, EditableItem } from './item';
 import type { Shape } from './kinds';
 
-/** A block on a page whose editor is on screen: the line being typed in. */
+/** An editable block whose editor is mounted, with its editor element. */
 export type Line = EditableItem & { readonly el: HTMLDivElement };
 
-/** The line, if the block is on a page and its editor is on screen. */
+/** Returns the block as a `Line`, if it is editable and its editor is mounted. */
 export function lineOf(item: Item): Line | undefined {
   const el = item.editorRef.current;
   return item.loc && el ? { ...item, loc: item.loc, el } : undefined;
 }
 
-/** The "#query" sits just before the caret; it goes, and the caret stays where it was. */
+/** Removes the "#query" just before the caret. Returns the new HTML and the caret offset. */
 function cutGoalQuery(el: HTMLDivElement): { html: string; caret: number } {
   const { before, after } = splitAtCaret(el);
-  // The space before it goes too, unless it is the only thing keeping two words apart.
+  // Also remove the space before it, unless it is the only space between two words.
   const bare = before.replace(/#[^\s#<&]*$/, '');
   const head =
     isBlankHtml(after) || /^(?:\s|&nbsp;|<)/.test(after)
@@ -29,7 +29,7 @@ function cutGoalQuery(el: HTMLDivElement): { html: string; caret: number } {
   return { html: head + after, caret: textLength(head) };
 }
 
-/** Point this item at a goal (or at none). From the picker under the text, the "#query" typed for it goes. */
+/** Links this block to a goal, or unlinks it with null. From the goal picker, also removes the "#query". */
 export function linkGoal(item: Item, g: Goal | null, typed = false) {
   const { loc, block, parentId } = item;
   if (!loc) return;
@@ -44,9 +44,8 @@ export function linkGoal(item: Item, g: Goal | null, typed = false) {
 }
 
 /**
- * This line becomes a divider or a calendar (its text, "---" or "/divider", goes), and the caret
- * moves on to a fresh line under it. Anything nested under the line follows the new block rather
- * than vanishing inside it.
+ * Turns this block into a divider or a calendar, clears its text ("---" or "/divider"), and moves
+ * the caret to a new text block after it. Its child blocks are moved after it so they stay visible.
  */
 export function becomeShape(line: Line, type: Shape) {
   const { el, loc, block, parentId } = line;
@@ -106,7 +105,7 @@ export function turnInto(item: EditableItem, type: BlockType) {
   item.menu.close();
 }
 
-/** ⇧-click selects the run up to this line; ⌘/Ctrl-click adds it to the selection or takes it out. */
+/** ⇧-click selects the range up to this block; ⌘/Ctrl-click adds it to or removes it from the selection. */
 export function clickSelect({ block, loc, parentId }: EditableItem, range: boolean) {
   const ref = { id: block.id, loc, parentId };
   const s = useStore.getState();

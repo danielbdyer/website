@@ -11,8 +11,8 @@ import { linkHtml } from './html';
 import { imageBlocks, toBlock } from './pasted';
 
 /**
- * The line under a page's last block, where a document keeps going: whatever is typed or pasted
- * into it becomes real blocks, and the caret carries on in them.
+ * Renders the editable line under a document page's last block. Text typed or pasted into it is
+ * added as blocks, and the caret moves into them.
  */
 export function AddLine({
   loc,

@@ -7,12 +7,12 @@ import type { Item } from './item';
 import { onLineKeyDown } from './keys';
 import { onLinePaste } from './linePaste';
 
-/** The line's text, where it is typed: uncontrolled, so React never writes its contents. */
+/** Renders the block's editable text. It is uncontrolled, so React never writes its contents. */
 export function Editor({ item }: { item: Item }) {
   const { block, editorRef, readOnly } = item;
   const alignClass = block.align ? ' align-' + block.align : '';
   return (
-    // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- contentEditable puts an editable line in the tab order already; a read-only one (the archive) stays out of it, as before
+    // eslint-disable-next-line jsx-a11y/interactive-supports-focus -- contentEditable already puts an editable block in the tab order; a read-only one (the archive) is left out
     <div
       ref={editorRef}
       role="textbox"

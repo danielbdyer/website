@@ -1,7 +1,7 @@
-// Who is asking (EPIC.md Phase 2): the person Cloudflare Access let in, by the email it verified. Access
-// signs a token for every request it lets through; the Worker checks that signature against the team's
-// keys and this application's audience, and takes the email from inside it. A plain email header is
-// never trusted on its own. Written here, so it meets the house's bar from birth.
+// Identifies a request's tenant by the email Cloudflare Access verified (EPIC.md Phase 2). Access signs
+// a token for every request it lets through. The Worker checks the signature against the team's keys and
+// this application's audience, and reads the email from the token. A plain email header is never trusted
+// on its own.
 
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 
@@ -10,7 +10,7 @@ export interface AccessEnv {
   readonly ACCESS_TEAM_DOMAIN?: string;
   /** The Access application's audience tag; empty until Access is set up. */
   readonly ACCESS_AUD?: string;
-  /** Local runs only (.dev.vars), and only while Access is not set up: the person every request is. */
+  /** For local runs only (.dev.vars), while Access is not set up: the tenant of every request. */
   readonly DEV_TENANT?: string;
 }
 
@@ -32,7 +32,7 @@ const cookie = (header: string, name: string): string | undefined =>
     .find((part) => part.startsWith(`${name}=`))
     ?.slice(name.length + 1);
 
-/** The token Access attached to the request: its header, or the cookie it sets in the browser. */
+/** Returns the Access token from the request header, or from the cookie Access sets in the browser. */
 const tokenOf = (request: Request): string | undefined =>
   request.headers.get('Cf-Access-Jwt-Assertion') ??
   cookie(request.headers.get('Cookie') ?? '', 'CF_Authorization');
@@ -53,8 +53,8 @@ const verifiedEmail = async (
   }
 };
 
-/** The person a request is from, or nothing. With Access set up, only a token it signed names them;
- *  with Access not set up at all, a local run names them in DEV_TENANT; otherwise no one. */
+/** Returns the request's tenant, or undefined. With Access set up, the tenant comes only from a token
+ *  Access signed. With Access not set up, a local run sets the tenant in DEV_TENANT. */
 export const tenantOf = async (
   request: Request,
   env: AccessEnv,

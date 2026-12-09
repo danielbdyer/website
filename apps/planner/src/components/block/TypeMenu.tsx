@@ -5,7 +5,7 @@ import type { Item, EditableItem } from './item';
 import { DAY_CHIPS } from './options';
 import { RepeatFold } from './RepeatFold';
 
-/** The handle's menu: send the block to a day, turn it into another kind, and its folds. */
+/** Renders the handle menu: move the block to a day, change its type, and the expandable rows. */
 export function TypeMenu({ item }: { item: EditableItem }) {
   const { block, loc, parentId, selection, typeOptions, goals } = item;
   // Only a day's own top-level to-dos can repeat; events and Notes items can't.
@@ -16,13 +16,13 @@ export function TypeMenu({ item }: { item: EditableItem }) {
     !parentId &&
     !block.eventId;
   return (
-    // An event fence, not a control: presses inside the menu are not the row's to drag or select.
+    // Not a control: stops presses inside the menu from reaching the row, so they don't drag or select it.
     <div
       className="slash-menu type-menu"
       role="presentation"
       onMouseDown={(e) => e.stopPropagation()}
     >
-      {/* The days first: sending something to one is what the menu is opened for most. */}
+      {/* Days come first, because moving a block to a day is the menu's most common use. */}
       <div className="menu-row menu-days">
         {DAY_CHIPS.flatMap((c) =>
           loc.kind === 'day' && loc.day === c.day

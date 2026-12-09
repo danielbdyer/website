@@ -1,12 +1,11 @@
-// What stays on this device: the keys the person gives the planner for other services. They are
-// written into this device's own log like any change, and never into the shared log, so the server
-// never holds them; what the person sees is the shared planner with this device's keys laid back on.
-// Written here, so it meets the house's bar from birth.
+// API keys the person enters in settings (secrets). They are written to this device's log like any
+// other change but are removed before an event is shared, so the server never stores them. The planner
+// shown on this device is the shared planner with this device's keys added back.
 
 import type { NewEvent } from '../log/events';
 import type { Op } from '../log/ops';
 
-/** The settings that are this device's alone (types.ts: "stored locally only"). */
+/** The settings that stay on this device (types.ts: "stored locally only"). */
 export const SECRETS = ['anthropicKey', 'unsplashKey', 'geminiKey'] as const;
 
 export type Secrets = Readonly<Partial<Record<(typeof SECRETS)[number], unknown>>>;
@@ -24,13 +23,13 @@ const withoutSecrets = (settings: unknown): unknown =>
     ? Object.fromEntries(Object.entries(settings).filter(([key]) => !isSecret(key)))
     : settings;
 
-/** A document with its keys taken out. */
+/** Removes the secrets from a document's settings. */
 const withoutKeys = (document: unknown): unknown =>
   isRecord(document) && 'settings' in document
     ? { ...document, settings: withoutSecrets(document.settings) }
     : document;
 
-/** An op as it may be shared: one that sets a key is dropped; one that sets what holds keys sets it without them. */
+/** Removes secrets from an op: an op on a secret is dropped; a set of the document or settings drops them. */
 const shareableOp = (op: Op): readonly Op[] => {
   const [first, second] = op.path;
   if (first === 'settings' && isSecret(second)) return [];
@@ -42,7 +41,7 @@ const shareableOp = (op: Op): readonly Op[] => {
   return [op];
 };
 
-/** An event as it may be shared, or nothing when all it changed was a key. */
+/** Removes secrets from an event before it is shared; returns undefined if it only changed secrets. */
 export const toShareable = (event: NewEvent): NewEvent | undefined => {
   switch (event.kind) {
     case 'planner.seeded': {
@@ -59,7 +58,7 @@ export const toShareable = (event: NewEvent): NewEvent | undefined => {
   }
 };
 
-/** This device's keys, as they stand in a document. */
+/** Returns the secrets in a document's settings. */
 export const secretsOf = (document: unknown): Secrets => {
   const settings = isRecord(document) && isRecord(document.settings) ? document.settings : {};
   return Object.fromEntries(
@@ -67,7 +66,7 @@ export const secretsOf = (document: unknown): Secrets => {
   );
 };
 
-/** A shared document with this device's keys laid back on. */
+/** Adds this device's secrets back into a shared document. */
 export const withSecrets = (document: Doc | undefined, secrets: Secrets): Doc | undefined =>
   document === undefined || Object.keys(secrets).length === 0
     ? document

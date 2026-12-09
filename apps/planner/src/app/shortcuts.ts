@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 import { useStore } from '../store';
 
-/** A focused element whose own undo stack should handle ⌘Z: text fields and editable blocks. */
+/** True when the focused element's own undo stack should handle ⌘Z: text fields and editable blocks. */
 function isTypingTarget(el: Element | null): boolean {
   if (!el) return false;
   const h = el as HTMLElement;
@@ -11,13 +11,13 @@ function isTypingTarget(el: Element | null): boolean {
   return !/^(checkbox|radio|button|submit|range|color)$/.test((h as HTMLInputElement).type);
 }
 
-/** ⌘ or Ctrl with this letter, and no ⌥. Shift is the caller's to read. */
+/** True for ⌘ or Ctrl with this letter and without ⌥. The caller checks Shift. */
 const chord = (e: KeyboardEvent, letter: string) =>
   (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === letter;
 
 /**
- * ⌘K opens search, unless text is selected in an editor: then the format toolbar (or a page's
- * toolbar) makes a link, and the palette must not swallow the URL as a search.
+ * ⌘K toggles search, unless text is selected in an editor. Then the format toolbar (or a page's
+ * toolbar) uses ⌘K to add a link, so the palette stays closed.
  */
 function search(e: KeyboardEvent) {
   if (document.querySelector('.fmt-bar')) return;

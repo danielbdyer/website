@@ -1,12 +1,12 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
-/** The orange of the app icon; the tab icon uses it too. The in-app mark keeps following the accent. */
+/** The app icon's orange, also used for the tab icon. The in-app mark uses the theme's accent instead. */
 const BRAND = '#f97316';
 
 /** One diamond of the mark, as SVG markup. */
 const diamond = (cx: number, cy: number, s: number, extra = '') =>
   `<rect x="${cx - s / 2}" y="${cy - s / 2}" width="${s}" height="${s}" rx="${s * 0.12}" transform="rotate(45 ${cx} ${cy})"${extra}/>`;
 
-/** The app icon as an SVG data URL for the tab: the orange mark on its dark tile, whatever the theme. */
+/** Returns the tab icon as an SVG data URL: the orange mark on a dark tile, in every theme. */
 export function favicon(): string {
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">` +

@@ -1,8 +1,7 @@
 // OAuth consent page for the MCP server (EPIC.md Milestone 5, DECISIONS.md D-010). Cloudflare Access
 // protects this path; the handler re-verifies the Access token (auth.ts) before showing the page. The
 // OAuth library stores the pending request server-side and binds the form to this browser with a
-// cookie. All client-supplied strings are HTML-escaped. Written here, so it meets the house's bar from
-// birth.
+// cookie. All client-supplied strings are HTML-escaped.
 
 import {
   AuthorizationError,
@@ -32,14 +31,14 @@ const consentPage = (details: ConsentDescription, handle: string): string => {
       ? 'The app’s name is self-reported and not verified.'
       : `Published by <strong>${escapeHtml(details.clientDomain)}</strong>.`;
   const loopbackWarning = details.redirectIsLoopback
-    ? '<p><strong>Access will be sent to an app on this computer.</strong> Allow only if you just started connecting from it.</p>'
+    ? '<p><strong>The authorization will be sent to an app on this computer.</strong> Allow only if you just started connecting from it.</p>'
     : '';
   return `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Allow ${name} to access the planner?</title><style>${STYLE}</style>
 <h1>Allow ${name} to read and edit your planner?</h1>
-<p>${publisher} Access will be sent to <strong>${escapeHtml(details.redirectHost)}</strong>.</p>${loopbackWarning}
-<p class="note">Its edits are recorded under its name, with the reason it gives.</p>
+<p>${publisher} The authorization will be sent to <strong>${escapeHtml(details.redirectHost)}</strong>.</p>${loopbackWarning}
+<p class="note">Each edit it makes is recorded in the planner’s log with the reason it gives.</p>
 <form method="post"><input type="hidden" name="handle" value="${escapeHtml(handle)}">
 <button name="decision" value="approve">Allow</button><button name="decision" value="deny">Deny</button>
 </form></html>`;

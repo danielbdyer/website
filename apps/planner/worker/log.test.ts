@@ -23,12 +23,12 @@ import {
 
 const AT = '2026-12-08T09:00:00.000Z';
 
-/** The store, kept in memory: what the room keeps in SQLite, for a test. */
+/** An in-memory Store for tests. The PlannerRoom keeps the same data in SQLite. */
 const memoryStore = (): Store => {
   const pieces = new Map<string, Piece>();
   const events: { seq: number; origin: string; originStep: number }[] = [];
   const key = (origin: string, originStep: number) => `${origin}|${String(originStep)}`;
-  const heldOf = (origin: string, originStep: number) => {
+  const piecesOfEvent = (origin: string, originStep: number) => {
     const seq = events.find((e) => e.origin === origin && e.originStep === originStep)?.seq;
     return [...pieces.values()]
       .filter((p) => p.origin === origin && p.originStep === originStep)
@@ -40,18 +40,18 @@ const memoryStore = (): Store => {
     sharedAfter: (after) =>
       events
         .filter((e) => e.seq > after)
-        .flatMap((e) => heldOf(e.origin, e.originStep) as SharedPiece[]),
-    heldOf,
-    keep: (piece) => {
+        .flatMap((e) => piecesOfEvent(e.origin, e.originStep) as SharedPiece[]),
+    piecesOfEvent: piecesOfEvent,
+    storePiece: (piece) => {
       const at = `${key(piece.origin, piece.originStep)}|${String(piece.index)}`;
       if (!pieces.has(at)) pieces.set(at, piece);
     },
-    share: (origin, originStep) => {
+    assignSeq: (origin, originStep) => {
       const seq = (events.at(-1)?.seq ?? 0) + 1;
       events.push({ seq, origin, originStep });
       return seq;
     },
-    forget: (origin, originStep) => {
+    deleteEvent: (origin, originStep) => {
       [...pieces.entries()]
         .filter(([, p]) => p.origin === origin && p.originStep === originStep)
         .forEach(([at]) => pieces.delete(at));
@@ -62,7 +62,7 @@ const memoryStore = (): Store => {
 const note = (text: string) =>
   changedEvent(authored, AT, [{ op: 'set', path: ['days', 'mon', 'note'], value: text }]);
 
-const sharedOf = (replies: readonly Reply[], to?: Reply['to']): readonly SharedPiece[] =>
+const sharedPiecesIn = (replies: readonly Reply[], to?: Reply['to']): readonly SharedPiece[] =>
   replies.flatMap((r) =>
     r.message.type === 'shared' && (to === undefined || r.to === to) ? r.message.pieces : [],
   );
@@ -75,7 +75,7 @@ describe('the shared log, as the server keeps it', () => {
     const store = memoryStore();
     const replies = append(store, toPieces('phone', 1, note('a')));
     expect(replies.map((r) => r.to)).toEqual(['everyone']);
-    const pieces = sharedOf(replies);
+    const pieces = sharedPiecesIn(replies);
     expect(pieces.map((p) => p.seq)).toEqual([1]);
     expect(assemble([], pieces).whole[0]?.event.kind).toBe('planner.changed');
     expect(store.head()).toBe(1);
@@ -101,9 +101,9 @@ describe('the shared log, as the server keeps it', () => {
     );
     const replies = welcome(store, 2);
     expect(replies[0]).toEqual({ to: 'sender', message: { type: 'welcome', head: 4 } });
-    expect(sharedOf(replies).map((p) => p.seq)).toEqual([3, 4]);
+    expect(sharedPiecesIn(replies).map((p) => p.seq)).toEqual([3, 4]);
     expect(replies.every((r) => r.to === 'sender')).toBe(true);
-    expect(sharedOf(welcome(store, 4))).toEqual([]);
+    expect(sharedPiecesIn(welcome(store, 4))).toEqual([]);
   });
 
   it('puts a big event together from its pieces, whatever order they come in, and round-trips it', () => {
@@ -115,7 +115,7 @@ describe('the shared log, as the server keeps it', () => {
     expect(append(store, [third])).toEqual([]);
     expect(append(store, [first])).toEqual([]);
     expect(store.head()).toBe(0);
-    const shared = sharedOf(append(store, [second]), 'everyone');
+    const shared = sharedPiecesIn(append(store, [second]), 'everyone');
     expect(shared.map((p) => [p.index, p.seq])).toEqual([
       [0, 1],
       [1, 1],
@@ -134,7 +134,9 @@ describe('the shared log, as the server keeps it', () => {
     ) as [Piece, Piece];
     append(store, [first, first]);
     append(store, [first]);
-    expect(sharedOf(append(store, [second, second, first])).map((p) => p.seq)).toEqual([1, 1]);
+    expect(sharedPiecesIn(append(store, [second, second, first])).map((p) => p.seq)).toEqual([
+      1, 1,
+    ]);
     expect(store.head()).toBe(1);
   });
 
@@ -144,10 +146,10 @@ describe('the shared log, as the server keeps it', () => {
     append(store, toPieces('laptop', 1, note('b')));
     const again = append(store, toPieces('phone', 1, note('a')));
     expect(again.map((r) => r.to)).toEqual(['sender']);
-    expect(sharedOf(again).map((p) => [p.origin, p.seq])).toEqual([['phone', 1]]);
+    expect(sharedPiecesIn(again).map((p) => [p.origin, p.seq])).toEqual([['phone', 1]]);
     expect(store.head()).toBe(2);
     const onePieceAgain = append(store, toPieces('laptop', 1, note('b')).slice(0, 1));
-    expect(sharedOf(onePieceAgain, 'sender').map((p) => p.seq)).toEqual([2]);
+    expect(sharedPiecesIn(onePieceAgain, 'sender').map((p) => p.seq)).toEqual([2]);
   });
 
   it('answers a mix in one message: repeats to the sender, new events to everyone', () => {
@@ -158,8 +160,8 @@ describe('the shared log, as the server keeps it', () => {
       ...toPieces('phone', 2, note('b')),
       ...toPieces('phone', 3, note('c')),
     ]);
-    expect(sharedOf(replies, 'sender').map((p) => p.seq)).toEqual([1]);
-    expect(sharedOf(replies, 'everyone').map((p) => p.seq)).toEqual([2, 3]);
+    expect(sharedPiecesIn(replies, 'sender').map((p) => p.seq)).toEqual([1]);
+    expect(sharedPiecesIn(replies, 'everyone').map((p) => p.seq)).toEqual([2, 3]);
   });
 
   it('refuses an event that is not a planner event, to the sender only, and keeps nothing of it', () => {
@@ -170,8 +172,10 @@ describe('the shared log, as the server keeps it', () => {
     expect(replies[0]?.to).toBe('sender');
     expect(replies[0]?.message).toMatchObject({ type: 'refused', origin: 'phone', originStep: 1 });
     expect(store.head()).toBe(0);
-    expect(store.heldOf('phone', 1)).toEqual([]);
-    expect(sharedOf(append(store, toPieces('phone', 2, note('b')))).map((p) => p.seq)).toEqual([1]);
+    expect(store.piecesOfEvent('phone', 1)).toEqual([]);
+    expect(
+      sharedPiecesIn(append(store, toPieces('phone', 2, note('b')))).map((p) => p.seq),
+    ).toEqual([1]);
   });
 
   it('refuses an agent event without a because (INV-FAB-011)', () => {
@@ -229,7 +233,7 @@ describe('the shared log, as the server keeps it', () => {
         type: 'refused',
         origin: 'phone',
         originStep: 1,
-        reason: 'a device says hello before it appends',
+        reason: 'Send hello before append',
       },
     ]);
     expect(store.head()).toBe(0);

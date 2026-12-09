@@ -4,7 +4,7 @@ import type { BlockType } from '../../types';
 const LIST_TYPES: ReadonlySet<BlockType> = new Set<BlockType>(['todo', 'bullet', 'number']);
 export const isListType = (t: BlockType) => LIST_TYPES.has(t);
 
-/** What a new line after this one should be: lists continue, everything else goes back to text. */
+/** Returns the type for a new block after one of this type: lists continue, others go back to text. */
 export const nextTypeAfter = (type: BlockType): BlockType =>
   type === 'h1' ||
   type === 'h2' ||
@@ -17,11 +17,11 @@ export const nextTypeAfter = (type: BlockType): BlockType =>
 
 /** "---" on a line of its own (any number of dashes, nothing else) turns the line into a divider. */
 export const RULE_TYPED = /^-{3,}$/;
-/** Kinds that hold something other than a line of text; typing "---" into one is left alone. */
+/** Types whose content is not a line of text; typing "---" in one does not make a divider. */
 export const KEEPS_SHAPE = (type: BlockType) =>
   type === 'image' || type === 'table' || type === 'goal' || type === 'rule' || type === 'calendar';
-/** Kinds with no line of text to join to or from: a line above or below them stays its own. */
+/** Types with no text, so a block above or below is never merged with them. */
 export const NO_TEXT = (type: BlockType) =>
   type === 'table' || type === 'calendar' || type === 'rule';
-/** Kinds a line becomes from the slash menu by replacing it outright, since they carry no text. */
+/** Types the slash menu applies by replacing the block's text, since they have none. */
 export type Shape = 'rule' | 'calendar';

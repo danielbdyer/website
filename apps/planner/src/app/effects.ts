@@ -13,9 +13,9 @@ import { onServer } from '../storage';
 import { useStore } from '../store';
 
 /**
- * A tab left open into a new week rolls over on its own: checked every minute and whenever
- * the tab comes back into view, so the review is up by the time anyone looks. A rollover also
- * fetches the new week's meetings.
+ * Rolls the week over when a tab stays open into a new week. Checks every minute and whenever the
+ * tab becomes visible, so the review is ready when someone looks. A rollover also imports the new
+ * week's meetings.
  */
 export function useRollover() {
   useEffect(() => {
@@ -35,8 +35,8 @@ export function useRollover() {
 }
 
 /**
- * A week was archived and not yet reviewed, however that happened (load, sync, or the timer):
- * the review floats up, unless "Later" was pressed today.
+ * Opens the review when a week was archived and not yet reviewed (on load, after sync, or from the
+ * timer), unless "Later" was pressed today.
  */
 export function useReviewPrompt(pendingId: string | null) {
   useEffect(() => {
@@ -45,8 +45,8 @@ export function useReviewPrompt(pendingId: string | null) {
 }
 
 /**
- * `work` run a moment after the planner settles, and again a moment after each change to the
- * document; never two at once. Gives back the way to stop.
+ * Runs `work` shortly after mount, and again shortly after each change to the document, never two
+ * runs at once. Returns a function that stops it.
  */
 const afterEachSettle = (work: () => Promise<void>): (() => void) => {
   let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
@@ -75,8 +75,8 @@ const afterEachSettle = (work: () => Promise<void>): (() => void) => {
 };
 
 /**
- * Pictures heavier than the screen needs (pasted in whole, or from before there was a budget)
- * are re-encoded a moment after they land, outside the undo history.
+ * Re-encodes images larger than the screen needs (pasted at full size, or added before the size
+ * budget existed) shortly after they are added, outside the undo history.
  */
 export function useSlimImages() {
   useEffect(
@@ -92,10 +92,10 @@ export function useSlimImages() {
 }
 
 /**
- * Pictures still held in the document as data URLs (just added, or from before there was a
- * server) are sent to the planner's server a moment after the planner settles, once they've been
- * slimmed, and swapped for their link there, outside the undo history. Whatever was typed
- * meanwhile stays. A device offline keeps its data URLs and tries again at the next change.
+ * Uploads images still stored in the document as data URLs (just added, or added before there was
+ * a server) once they have been re-encoded, and replaces each with its URL, outside the undo
+ * history. Text typed in the meantime is kept. When offline, the data URLs stay and the upload is
+ * retried at the next change.
  */
 export function useHostImages() {
   useEffect(() => {
@@ -110,7 +110,7 @@ export function useHostImages() {
         const carried = carryImages(data, next, now);
         if (carried !== now) useStore.getState().houseKeep(carried);
       } catch {
-        // Offline, or the server said no: the data URLs stay, and the next change tries again.
+        // Offline, or the server refused: keep the data URLs and retry at the next change.
       }
     });
   }, []);

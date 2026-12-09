@@ -17,33 +17,33 @@ export interface BlockItemProps {
   parentId?: string;
   /** Extra content rendered inside the block, under the text row (e.g. board card fields). */
   footer?: ReactNode;
-  /** Leave nested blocks out of this rendering; something else (an idea's modal) shows them. */
+  /** Do not render child blocks here; another component (an idea's modal) shows them. */
   hideChildren?: boolean;
-  /** Pick the block up from anywhere on its row except the text, not only the handle. */
+  /** Allow dragging the block from anywhere on its row except the text, not only by the handle. */
   grabAnywhere?: boolean;
   /** Extra classes on the row, for a host that styles blocks by their state (a social post's stage). */
   className?: string;
 }
 
-/** The selection, as one block sees it. */
+/** The selection state for one block. */
 export interface Selection {
   readonly selected: BlockRef[];
   readonly isSelected: boolean;
-  /** This block is one of several selected: what is done to it is done to all of them. */
+  /** True when this block is one of several selected; an action on it applies to all of them. */
   readonly many: boolean;
 }
 
-/** The goals, as one block sees them. */
+/** The goal state for one block. */
 export interface Goals {
   readonly all: Goal[];
-  /** The goal this block points at, unless it sits right under it. */
+  /** The goal this block links to, unless the block is a direct child of that goal. */
   readonly goal: Goal | undefined;
-  /** Anything but a goal can point at one, once there are goals to point at. */
+  /** True when the block can link to a goal: it is editable, is not a goal, and goals exist. */
   readonly canLink: boolean;
   readonly marker: GoalMarker;
 }
 
-/** A block on its row: where it sits, what its row has open, and its editor. */
+/** A block with its location, its menu and pickers, its selection and goal state, and its editor. */
 export interface Item {
   readonly block: Block;
   readonly siblings: Block[];
@@ -60,12 +60,12 @@ export interface Item {
   readonly menu: TypeMenu;
   readonly selection: Selection;
   readonly goals: Goals;
-  /** The row is held for dragging (by its handle, or anywhere when it can be grabbed anywhere). */
+  /** True while the row is held for dragging (by its handle, or anywhere if `grabAnywhere` is set). */
   readonly held: boolean;
   readonly hold: (held: boolean) => void;
 }
 
-/** A block on a page, where it can be changed (an archived week's blocks have no place). */
+/** An item with a location, so it can be edited (an archived week's blocks have none). */
 export type EditableItem = Item & { readonly loc: Loc };
 
 function useSelection(id: string): Selection {
@@ -77,7 +77,7 @@ function useSelection(id: string): Selection {
 function useGoals(block: Block, parentId: string | undefined, readOnly: boolean): Goals {
   const all = useStore((s) => goalsOf(s.data));
   const marker = useStore((s) => goalMarkerOf(s.data.settings.goalMarker));
-  // A goal's own items sit right under it, so they don't repeat its name.
+  // A goal's direct children don't show its name again.
   const goal =
     block.goalId && parentId !== block.goalId ? all.find((g) => g.id === block.goalId) : undefined;
   return { all, goal, canLink: !readOnly && all.length > 0 && block.type !== 'goal', marker };
@@ -128,6 +128,6 @@ export function useItem({ block, siblings, loc, parentId }: BlockItemProps): Ite
   };
 }
 
-/** The block, if it sits on a page where it can be changed. */
+/** Returns the item as an `EditableItem` if it has a location. */
 export const editableItem = (item: Item): EditableItem | undefined =>
   item.loc ? { ...item, loc: item.loc } : undefined;

@@ -1,5 +1,4 @@
-// Tests for the agent API's edits, views and instructions (edits.ts, read.ts, model.ts). Written here,
-// so it meets the house's bar from birth.
+// Tests for the agent API's edits, views and instructions (edits.ts, read.ts, model.ts).
 
 import { describe, expect, it } from 'vitest';
 import { applyOps, diff } from '../log/ops';

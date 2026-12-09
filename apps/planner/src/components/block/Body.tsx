@@ -16,7 +16,7 @@ function GoalReadout({ block }: { block: Block }) {
   return <span className="goal-readout">{text}</span>;
 }
 
-/** A line of text: the editor, and the goal it points at, or a goal's own readout. */
+/** Renders a text block's editor with its linked goal, or, for a goal, its progress readout. */
 function TextBody({ item }: { item: Item }) {
   const { block } = item;
   const { goal, marker } = item.goals;
@@ -38,7 +38,7 @@ function TextBody({ item }: { item: Item }) {
   );
 }
 
-/** A picture, with its caption under it. */
+/** Renders an image with its caption below. */
 function ImageBody({ item }: { item: Item }) {
   const { block, editorRef } = item;
   return (
@@ -66,7 +66,7 @@ function ImageBody({ item }: { item: Item }) {
   );
 }
 
-/** A divider: a click (or Enter or Space) picks it up as a selection, so Backspace or Delete removes it. */
+/** Renders a divider. A click, Enter or Space selects it, so Backspace or Delete removes it. */
 function RuleBody({ item }: { item: Item }) {
   const { block, loc, parentId, readOnly } = item;
   const select = () => {
@@ -92,7 +92,7 @@ function RuleBody({ item }: { item: Item }) {
   );
 }
 
-/** What the row holds after its marks, by the block's kind. */
+/** Renders the block's content after its markers, by block type. */
 export function Body({ item }: { item: Item }) {
   const { block, loc, parentId } = item;
   switch (block.type) {

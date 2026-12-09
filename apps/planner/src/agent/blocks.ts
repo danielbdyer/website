@@ -2,7 +2,7 @@
 // Milestone 5). The document holds many block lists: one per day of the current and archived weeks,
 // and per page, journal entry, board column and scheduled date. Updates return a new document that
 // shares every unchanged subtree with the old one, so the log's diff stays the size of the change.
-// Pure. Written here, so it meets the house's bar from birth.
+// Pure.
 
 import { DAY_KEYS, plannerOf, type DayKey } from '../fabric/document';
 import { markdownOf } from '../fabric/text';
@@ -121,7 +121,7 @@ export const updatePage = (
   lists: (doc.lists ?? []).map((page) => (page.id === pageId ? update(page) : page)),
 });
 
-/** Sets a scheduled date's blocks; an empty date is removed, as the planner keeps none. */
+/** Sets a scheduled date's blocks. A date with no blocks is removed, as the planner does. */
 export const setScheduledBlocks = (page: Page, date: string, blocks: readonly Block[]): Page => {
   const { [date]: _previous, ...others } = page.schedule ?? {};
   return { ...page, schedule: blocks.length === 0 ? others : { ...others, [date]: blocks } };
@@ -256,7 +256,8 @@ const collectGoalBlocks = (blocks: readonly Block[]): readonly Block[] =>
     ...collectGoalBlocks(block.children ?? []),
   ]);
 
-/** Uses the same rule as src/goals.ts: the page is marked for goals, is the legacy goals page, or holds a goal. */
+/** Uses the same rule as src/goals.ts: the page is marked for goals, is the legacy goals page, or holds
+ *  a goal. */
 export const isGoalsPage = (doc: PlannerDocument, page: Page): boolean =>
   page.goals === true ||
   page.id === doc.settings?.goalsPageId ||

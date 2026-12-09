@@ -1,10 +1,9 @@
-// The planner's storage, on its log (EPIC.md Phase 1). The store hands over the whole document
-// on every change, as it always has; this adapter keeps the difference as one event and appends
-// it, so a keystroke costs the size of the keystroke. Loading starts from the last checkpoint and
-// folds the events after it. A planner kept by the old storage is brought in as the log's first
-// event. Once the planner is shared (src/sync), what loading shows and what the server brings come
-// from the sync, and each event written is handed to it on its way into the log. Written here, so it
-// meets the house's bar from birth.
+// Stores the planner in its log (EPIC.md Phase 1). The store passes the whole document on every
+// change, as it always has; this adapter diffs it against the last version and appends the difference
+// as one event, so a keystroke costs the size of the keystroke. Loading starts from the last checkpoint
+// and applies the events after it. A planner saved by the old storage is imported as the log's first
+// event. Once the planner is shared (src/sync), loading and changes from the server go through the
+// sync, and each event written is passed to the sync as it is appended.
 
 import type { DeviceView, SyncPort } from '../sync/client';
 import type { AppData } from '../types';
@@ -21,36 +20,36 @@ import type { LogStore } from './idb';
 import { diff } from './ops';
 import { EMPTY, type Projection, project } from './project';
 
-/** What the store needs from storage (storage.ts), and what the log adds to it. */
+/** The storage interface the store uses (storage.ts). */
 export interface PlannerStorage {
   readonly load: () => Promise<AppData | null>;
   readonly save: (data: AppData) => Promise<void>;
 }
 
 export interface LogAdapter extends PlannerStorage {
-  /** What sits on an "+ Add" line at `place`, kept from before. */
+  /** Returns the saved draft at `place`. */
   readonly draft: (place: string) => string;
-  /** Keep what sits on an "+ Add" line; an empty string clears it. */
+  /** Saves the draft at `place`; an empty string clears it. */
   readonly saveDraft: (place: string, text: string) => Promise<void>;
-  /** Run `act` with its changes written as `who`, and say why when an agent acts. */
+  /** Runs `act` and attributes the events it writes to `who`, with `who.because` for an agent. */
   readonly as: <T>(who: Attribution, act: () => T) => T;
-  /** Every event in the log, from the first. */
+  /** Returns every event in the log, in order. */
   readonly exportLog: () => Promise<readonly PlannerEvent[]>;
 }
 
 export interface LogOptions {
-  /** Where a planner from before the log is kept: brought in once, and kept in its place on a
-   *  device where the log cannot open, so the planner still works there. */
+  /** The storage used before the log. Its planner is imported once. On a device where the log
+   *  cannot open, the planner is saved here instead, so it still works. */
   readonly legacy?: PlannerStorage;
-  /** Told the step of each event once it is committed: the bench listens here. */
+  /** Called with each event's step once it is committed. Used by the bench. */
   readonly onPersisted?: (step: number) => void;
-  /** Events between checkpoints; a quiet spell checkpoints too. */
+  /** Events between checkpoints. A checkpoint is also written after `quietMs` with no change. */
   readonly checkpointEvery?: number;
   readonly quietMs?: number;
   readonly now?: () => string;
-  /** The planner shared between devices; absent, the planner is this device's alone. */
+  /** Syncs the planner with other devices. Without it, the planner stays on this device. */
   readonly sync?: SyncPort;
-  /** Told the planner whenever the server brings a change to it. */
+  /** Called with the planner whenever a change is received from the server. */
   readonly onRemote?: (data: AppData) => void;
 }
 
@@ -63,14 +62,14 @@ interface State {
   sinceCheckpoint: number;
   who: Attribution;
   timer: ReturnType<typeof setTimeout> | undefined;
-  /** The log could not open on this device: the planner is kept in `legacy` instead. */
+  /** True when the log could not open on this device; the planner is saved to `legacy` instead. */
   fallen: boolean;
 }
 
-/** One adapter's settings and its state. The state is the adapter's own cell, made in
- *  `logAdapter` and moved on only by the steps below: nothing outside sees it change. */
+/** One adapter's settings and mutable state. The state is created in `logAdapter` and changed
+ *  only by the functions below; nothing outside can read it. */
 interface Context {
-  /** The log, or nothing on a device where it cannot open. */
+  /** The log, or undefined on a device where it cannot open. */
   readonly opening: Promise<LogStore | undefined>;
   readonly state: State;
   readonly every: number;
@@ -85,7 +84,7 @@ interface Context {
 const RUNTIME: Attribution = { actor: 'runtime' };
 const IMPORTED: Attribution = { actor: 'import:localStorage' };
 
-/** Keep a projection beside the log, but only when nothing is still on its way in. */
+/** Writes a checkpoint of the current projection, unless an append is still in progress. */
 const checkpoint = async (context: Context, log: LogStore): Promise<void> => {
   const { state } = context;
   if (state.pending > 0 || state.last === undefined) return;
@@ -110,7 +109,7 @@ const scheduleCheckpoint = (context: Context, log: LogStore): void => {
 const append = async (context: Context, event: NewEvent): Promise<void> => {
   const { state } = context;
   if (state.fallen) return;
-  // Handed to the sync before anything waits, so what the server brings meanwhile is laid under it.
+  // Passed to the sync before the first await, so confirmed events received meanwhile apply before it.
   const shared = context.sync?.writing(event, state.last);
   state.pending = state.pending + 1;
   try {
@@ -127,7 +126,7 @@ const append = async (context: Context, event: NewEvent): Promise<void> => {
   }
 };
 
-/** The log, or nothing on a device where it cannot open (a browser that refuses IndexedDB). */
+/** Returns the log, or undefined on a device where it cannot open (a browser that blocks IndexedDB). */
 const tryOpenLog = async (opening: Promise<LogStore>): Promise<LogStore | undefined> => {
   try {
     return await opening;
@@ -144,12 +143,12 @@ const loadProjection = (context: Context, projection: Projection): AppData | nul
   return state.last ?? null;
 };
 
-/** A projection's document is the planner the store last handed over, or what the server brought,
- *  which the store migrates as it takes it (storage.ts). */
+/** Casts a projection's document to AppData. The document is the planner the store last saved or
+ *  one received from the server, which the store migrates when it loads it (storage.ts). */
 const toAppData = (document: Projection['document']): AppData | undefined =>
   document as AppData | undefined;
 
-/** What the server brought, made the planner: the next save is a change from here. */
+/** Applies a planner received from the server, so the next save is diffed against it. */
 const applyRemote = (context: Context, shown: DeviceView): void => {
   const { state } = context;
   const data = toAppData(shown.document);
@@ -159,7 +158,7 @@ const applyRemote = (context: Context, shown: DeviceView): void => {
   context.onRemote?.(data);
 };
 
-/** Through the sync, when the planner is shared: the shared planner, with this device's own on top. */
+/** Loads through the sync when the planner is shared: the shared planner with pending events applied. */
 const fromSync = async (
   context: Context,
   log: LogStore,
@@ -238,7 +237,7 @@ const exportLog = async (context: Context): Promise<readonly PlannerEvent[]> => 
   return log === undefined ? [] : log.readAfter(0);
 };
 
-/** A storage that writes the planner as a log, opened from `opening`. */
+/** Creates a storage that writes the planner to the log that `opening` opens. */
 export const logAdapter = (opening: Promise<LogStore>, options: LogOptions = {}): LogAdapter => {
   const context: Context = {
     opening: tryOpenLog(opening),

@@ -11,10 +11,10 @@ import { MD_SHORTCUTS, shortcutAlign, shortcutType } from './shortcuts';
 
 export type KeyEvent = KeyboardEvent<HTMLDivElement>;
 
-/** A key pressed in a line: the line, its text, and where it sits among its siblings. */
+/** A key press in a block, with the block's plain text and its index among its siblings. */
 export type Press = Line & { readonly plain: string; readonly index: number };
 
-/** One kind of key press: true when the press was this handler's, and is spent. */
+/** Handles one kind of key press; returns true when it handled the press, so no later handler runs. */
 export type LineKey = (e: KeyEvent, press: Press) => boolean;
 
 const isVertical = (e: KeyEvent) => e.key === 'ArrowUp' || e.key === 'ArrowDown';
@@ -70,13 +70,13 @@ const arrowKey: LineKey = (e, { el }) => {
   return true;
 };
 
-// ⇧↓ / ⇧↑ past the edge of the line: text can't be selected across lines, so the lines are.
+// ⇧↓ / ⇧↑ at the top or bottom of the text selects blocks, since text can't be selected across blocks.
 const selectLinesKey: LineKey = (e, { el, block, loc, parentId, siblings, index }) => {
   if (!isVertical(e) || !e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return false;
   const down = e.key === 'ArrowDown';
   if (!caretOnEdgeLine(el, down ? 'bottom' : 'top')) return true;
   e.preventDefault();
-  // The selection bar listens for the same keys once nothing is focused; this press is spent.
+  // Stop here: the selection bar handles the same keys once nothing is focused.
   e.stopPropagation();
   const neighbour = siblings[index + (down ? 1 : -1)];
   const me = { id: block.id, loc, parentId };
@@ -117,7 +117,7 @@ const tabKey: LineKey = (e, { loc, block, parentId, index }) => {
   return true;
 };
 
-/** In the order they are asked: the first whose key it is takes the press. */
+/** Tried in order; the first handler that returns true handles the press. */
 const LINE_KEYS: readonly LineKey[] = [
   pickerKeys,
   markdownKey,

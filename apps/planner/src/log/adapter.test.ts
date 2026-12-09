@@ -25,8 +25,8 @@ const withText = (base: AppData, text: string) =>
     week: { days: { mon: [{ id: 'a', type: 'todo', text, done: false }] } },
   }) as unknown as AppData;
 
-describe('the log beneath the week', () => {
-  it('seeds a new planner, then keeps each change as one small event', async () => {
+describe('the log adapter', () => {
+  it('seeds a new planner, then appends each change as one small event', async () => {
     const factory = fresh();
     const storage = logAdapter(openTestLog(factory));
     expect(await storage.load()).toBeNull();
@@ -55,7 +55,7 @@ describe('the log beneath the week', () => {
     expect(await again.load()).toEqual(withText(planner(''), 'Morning pages, then a walk'));
   });
 
-  it('brings a planner kept by the old storage in as its first event, once', async () => {
+  it('imports a planner from the old storage as its first event, once', async () => {
     const factory = fresh();
     const legacy: PlannerStorage = {
       load: () => Promise.resolve(planner('from before')),
@@ -71,7 +71,7 @@ describe('the log beneath the week', () => {
     ]);
   });
 
-  it('keeps the planner in the old storage on a device where the log cannot open', async () => {
+  it('saves the planner to the old storage on a device where the log cannot open', async () => {
     const kept: AppData[] = [];
     const legacy: PlannerStorage = {
       load: () => Promise.resolve(planner('from before')),
@@ -83,7 +83,7 @@ describe('the log beneath the week', () => {
     expect(kept).toEqual([withText(planner(''), 'still here')]);
   });
 
-  it('keeps what sits on an "+ Add" line, so a closed tab loses nothing', async () => {
+  it('saves drafts, so closing the tab loses nothing', async () => {
     const factory = fresh();
     const storage = logAdapter(openTestLog(factory));
     await storage.load();
@@ -99,7 +99,7 @@ describe('the log beneath the week', () => {
     expect(third.draft('week:mon')).toBe('');
   });
 
-  it("writes an agent's change as the agent's, with its because", async () => {
+  it("attributes an agent's change to the agent, with its because", async () => {
     const factory = fresh();
     const storage = logAdapter(openTestLog(factory));
     await storage.load();
@@ -113,7 +113,7 @@ describe('the log beneath the week', () => {
     expect(() => parsePlannerEvent({ ...last, because: undefined })).toThrow(/INV-FAB-011/);
   });
 
-  it('tells the bench each step once it is committed', async () => {
+  it('calls onPersisted with each step once it is committed', async () => {
     const steps: number[] = [];
     const storage = logAdapter(openTestLog(fresh()), {
       onPersisted: (step) => steps.splice(steps.length, 0, step),
@@ -138,7 +138,7 @@ describe('the log beneath the week', () => {
           );
           const events = await storage.exportLog();
           events.forEach((event) => parsePlannerEvent(event));
-          // Through JSON on purpose: the log must survive leaving this device as text.
+          // Round-trips through JSON on purpose: the log must survive being sent between devices as text.
           const portable = JSON.parse(JSON.stringify(events)) as typeof events; // eslint-disable-line unicorn/prefer-structured-clone
           expect(project(portable).document).toEqual(project(events).document);
           expect(project(events).document).toEqual(withText(planner(''), texts.at(-1) ?? ''));

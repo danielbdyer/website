@@ -26,7 +26,7 @@ describe('the folder it makes', () => {
     expect(isReplaceable(['weeks', 'notes.md'])).toBe(false);
   });
 
-  it('says what it wrote in one line', () => {
+  it('summarizes what it wrote in one line', () => {
     expect(
       summarizeWrite(
         ['pages/a.md', 'weeks/2026-12-07.md'],

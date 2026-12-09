@@ -13,7 +13,7 @@ import { adoptType, imageBlocks, startImage, toBlock } from './pasted';
 
 const isEmpty = (el: HTMLElement) => (el.textContent ?? '').trim() === '';
 
-// Pictures land under this line; an empty line becomes the first of them.
+// Images go in after this block; an empty text block becomes the first image.
 function pastePictures({ el, loc, block, parentId }: Line, files: File[]) {
   const s = useStore.getState();
   const [first, ...rest] = files;
@@ -25,14 +25,14 @@ function pastePictures({ el, loc, block, parentId }: Line, files: File[]) {
   }
 }
 
-// A pasted URL links the selected text, or drops in as a link of its own.
+// A pasted URL becomes a link on the selected text, or is inserted as a link.
 function pasteLink(url: string, text: string) {
   const sel = globalThis.getSelection();
   if (sel && !sel.isCollapsed) document.execCommand('createLink', false, url);
   else document.execCommand('insertHTML', false, linkHtml(url, text));
 }
 
-// One flat block goes in at the caret, keeping the line as it is (an empty line takes its kind).
+// One flat block is inserted at the caret, keeping this block's type (an empty block takes its type).
 function pasteOne(line: Line, first: Pasted) {
   const { el, loc, block, parentId } = line;
   if (isEmpty(el) && first.type !== block.type) {
@@ -44,7 +44,7 @@ function pasteOne(line: Line, first: Pasted) {
   }
 }
 
-/** What sat after the caret goes on the end of the last pasted line, or onto a line of its own. */
+/** Appends the text that was after the caret to the last pasted block, or puts it in a new block. */
 function carryAfter(
   tail: Block[],
   after: string,
@@ -63,7 +63,7 @@ function carryAfter(
   return { tail: [own], focus: { id: own.id, at: 0 } };
 }
 
-/** The first pasted block's kind and contents, taken by the empty line it lands on. */
+/** Returns the first pasted block's type and contents, to apply to the empty block it is pasted into. */
 const takenFrom = (first: Pasted): Partial<Block> => ({
   type: first.type,
   done: first.type === 'todo' ? !!first.done : undefined,
@@ -72,7 +72,7 @@ const takenFrom = (first: Pasted): Partial<Block> => ({
   ...(first.header ? { header: true } : {}),
 });
 
-// Several blocks: the first joins this line at the caret, the rest follow as lines of their own.
+// Several blocks: the first is joined to this block at the caret, and the rest are inserted after it.
 function pasteMany(line: Line, first: Pasted, rest: Pasted[]) {
   const { el, loc, block, parentId } = line;
   const empty = isEmpty(el);
@@ -92,9 +92,9 @@ function pasteMany(line: Line, first: Pasted, rest: Pasted[]) {
 }
 
 /**
- * Paste: one flat block goes in at the caret, keeping the line as it is (an empty line takes the
- * pasted block's kind). Several blocks: the first joins this line at the caret, the rest follow as
- * lines of their own, and whatever sat after the caret ends up at the end of the last one.
+ * Handles a paste into a block. One flat block is inserted at the caret (an empty block takes its
+ * type). Several blocks: the first joins this block at the caret, the rest are inserted after it,
+ * and the text after the caret is appended to the last one.
  */
 export function onLinePaste(e: ClipboardEvent<HTMLDivElement>, item: Item) {
   const line = lineOf(item);
@@ -111,7 +111,7 @@ export function onLinePaste(e: ClipboardEvent<HTMLDivElement>, item: Item) {
     pasteLink(url, text);
     return;
   }
-  // On a social page several paragraphs are one post: they go in here, with line breaks, as one.
+  // On a social page several paragraphs are one post: insert them here with line breaks.
   const one = line.social ? asOneBlock(e.clipboardData) : null;
   if (one?.includes('<br>')) {
     document.execCommand('insertHTML', false, one);

@@ -1,9 +1,9 @@
-// The planner, shared between a person's devices (EPIC.md Phase 2). This device's own log stays
-// what it was, and doubles as the outbox: an event in it the shared log doesn't hold yet is pending,
-// sent on every hello until the server sends it back in its place. What the server sends is kept
-// beside the device's log, so a device that opens offline still shows the planner as it last heard
-// it, with what it wrote since laid on top. The replica (replica.ts) does the folding; this is the
-// part that keeps, sends and listens. Written here, so it meets the house's bar from birth.
+// Syncs the planner between a person's devices (EPIC.md Phase 2). This device's own log is unchanged
+// and also serves as the outbox: an event in it that the shared log does not hold yet is pending, and is
+// sent after every hello until the server sends it back with its seq. Events received from the server
+// are stored beside the device's log, so a device that opens offline still shows the planner as it last
+// received it, with its pending events applied. The replica (replica.ts) applies the events; this module
+// stores, sends and receives them.
 
 import { z } from 'zod';
 import type { PlannerEvent, NewEvent } from '../log/events';
@@ -24,31 +24,32 @@ import { secretsOf, toShareable, withSecrets, type Secrets } from './secrets';
 
 type Doc = Readonly<Record<string, unknown>>;
 
-/** The planner as this device should show it. */
+/** The planner shown on this device. */
 export interface DeviceView {
   readonly document: Doc | undefined;
   readonly drafts: Readonly<Record<string, string>>;
 }
 
 export interface SyncStatus {
-  /** connecting: saying hello; on: in step with the server; offline: kept here until the line is back. */
+  /** connecting: hello sent, no welcome yet; on: connected; offline: changes wait here until reconnected. */
   readonly state: 'connecting' | 'on' | 'offline';
-  /** Changes this device made that the server hasn't sent back yet. */
+  /** Changes this device made that the server has not sent back yet. */
   readonly unsent: number;
   /** Why the server last refused a change, if it did. */
   readonly refused?: string;
 }
 
-/** What the log adapter (log/adapter.ts) asks of the sync. */
+/** The interface the log adapter (log/adapter.ts) uses to sync. */
 export interface SyncPort {
-  /** Read the shared log beside `log`; `local` is this device's own planner. `shown` hears each
-   *  change the server brings. Answers the planner to show now. */
+  /** Reads the shared log stored with `log`; `local` is this device's own planner. `onView` is called
+   *  after each change from the server. Resolves with the planner to show now. */
   readonly start: (
     log: LogStore,
     local: Projection,
-    shown: (view: DeviceView) => void,
+    onView: (view: DeviceView) => void,
   ) => Promise<DeviceView>;
-  /** An event on its way into this device's log, made from `document`; the answer is told its step. */
+  /** Registers an event about to be appended to this device's log; `document` is the planner after it.
+   *  Returns a function to call with the event's step once it is appended. */
   readonly writing: (event: NewEvent, document: unknown) => (step: number) => void;
 }
 
@@ -63,29 +64,30 @@ export interface SyncOptions {
 interface ClientState {
   log: LogStore | undefined;
   replica: Replica | undefined;
-  /** Shareable events written but not yet given a step by this device's log. */
+  /** Shareable events written but not yet assigned a step by this device's log. */
   inFlight: readonly NewEvent[];
   secrets: Secrets;
   connection: Connection | undefined;
   welcomed: boolean;
-  /** This device has sent the server something, ever: it is one of the planner's devices. */
+  /** True once this device has sent any event to the server, so it is one of the planner's devices. */
   sent: boolean;
-  shown: ((view: DeviceView) => void) | undefined;
-  /** This device's steps at or below this are shared, or were set aside on joining. */
-  floor: number;
+  onView: ((view: DeviceView) => void) | undefined;
+  /** This device's steps at or below this are already shared, or were discarded on joining. */
+  sharedThrough: number;
   sinceCheckpoint: number;
-  /** Writes to the shared log, one after another. */
-  keeping: Promise<void>;
+  /** Queued writes to the stored shared log, run one after another. */
+  logWrites: Promise<void>;
   status: SyncStatus;
 }
 
 interface Client {
-  readonly cell: ClientState;
+  readonly state: ClientState;
   readonly options: SyncOptions;
 }
 
 const DEVICE = 'device';
-const FLOOR = 'floor';
+// Stored under its original key, so devices that already hold it keep it.
+const SHARED_THROUGH = 'floor';
 const SENT = 'sent';
 
 const deviceOf = async (log: LogStore, made: () => string): Promise<string> => {
@@ -98,55 +100,55 @@ const deviceOf = async (log: LogStore, made: () => string): Promise<string> => {
 
 const withStep = (event: NewEvent, step: number): PlannerEvent => ({ ...event, step });
 
-const deviceView = ({ cell }: Client): DeviceView => {
-  const replica = cell.replica;
+const deviceView = ({ state }: Client): DeviceView => {
+  const replica = state.replica;
   if (replica === undefined) return { document: undefined, drafts: {} };
   const seen = project(
-    cell.inFlight.map((event) => withStep(event, 0)),
+    state.inFlight.map((event) => withStep(event, 0)),
     view(replica),
   );
-  return { document: withSecrets(seen.document, cell.secrets), drafts: seen.drafts };
+  return { document: withSecrets(seen.document, state.secrets), drafts: seen.drafts };
 };
 
 const reportStatus = (client: Client, change: Partial<SyncStatus> = {}): void => {
-  const { cell, options } = client;
-  const unsent = (cell.replica?.pending.length ?? 0) + cell.inFlight.length;
-  cell.status = { ...cell.status, ...change, unsent };
-  options.onStatus?.(cell.status);
+  const { state, options } = client;
+  const unsent = (state.replica?.pending.length ?? 0) + state.inFlight.length;
+  state.status = { ...state.status, ...change, unsent };
+  options.onStatus?.(state.status);
 };
 
 const queueLogWrite = (client: Client, act: (log: LogStore) => Promise<void>): void => {
-  const { cell } = client;
-  const log = cell.log;
+  const { state } = client;
+  const log = state.log;
   if (log === undefined) return;
-  cell.keeping = cell.keeping
+  state.logWrites = state.logWrites
     .then(() => act(log))
     .catch(() => {
-      // The shared log is the server's to give again: a device that couldn't keep it hears it next hello.
+      // A failed write is ignored: the server sends the missing events again after the next hello.
     });
 };
 
 const send = (client: Client, pieces: readonly Piece[]): void => {
-  const { cell } = client;
+  const { state } = client;
   if (pieces.length === 0) return;
-  if (!cell.sent) {
-    cell.sent = true;
+  if (!state.sent) {
+    state.sent = true;
     queueLogWrite(client, (log) => log.writeMeta(SENT, true));
   }
-  toBatches(pieces).forEach((batch) => cell.connection?.send({ type: 'append', pieces: batch }));
+  toBatches(pieces).forEach((batch) => state.connection?.send({ type: 'append', pieces: batch }));
 };
 
-const raiseFloor = (client: Client, step: number): void => {
-  const { cell } = client;
-  if (step <= cell.floor) return;
-  cell.floor = step;
-  queueLogWrite(client, (log) => log.writeMeta(FLOOR, step));
+const advanceSharedThrough = (client: Client, step: number): void => {
+  const { state } = client;
+  if (step <= state.sharedThrough) return;
+  state.sharedThrough = step;
+  queueLogWrite(client, (log) => log.writeMeta(SHARED_THROUGH, step));
 };
 
-/** The events this device wrote that the shared log doesn't hold, as they may be shared. */
-const pendingOf = async (log: LogStore, device: string, floor: number) => {
-  const mine = new Set(await log.sharedSteps(device, floor));
-  const written = await log.readAfter(floor);
+/** Returns the events this device wrote that the shared log does not hold, with secrets removed. */
+const pendingOf = async (log: LogStore, device: string, sharedThrough: number) => {
+  const mine = new Set(await log.sharedSteps(device, sharedThrough));
+  const written = await log.readAfter(sharedThrough);
   return written.flatMap((event): readonly PlannerEvent[] => {
     const shared = mine.has(event.step) ? undefined : toShareable(event);
     return shared === undefined ? [] : [withStep(shared, event.step)];
@@ -157,138 +159,141 @@ const start = async (
   client: Client,
   log: LogStore,
   local: Projection,
-  shown: (view: DeviceView) => void,
+  onView: (view: DeviceView) => void,
 ): Promise<DeviceView> => {
-  const { cell, options } = client;
+  const { state, options } = client;
   const device = await deviceOf(log, options.newDevice ?? (() => crypto.randomUUID()));
-  const floor = z
+  const sharedThrough = z
     .number()
     .catch(0)
-    .parse(await log.readMeta(FLOOR));
+    .parse(await log.readMeta(SHARED_THROUGH));
   const from = (await log.readCheckpoint('shared')) ?? EMPTY;
   const confirmed = project(await log.readSharedAfter(from.step), from);
-  cell.log = log;
-  cell.floor = floor;
-  cell.sent = (await log.readMeta(SENT)) === true;
-  cell.secrets = secretsOf(local.document);
-  cell.replica = resumeReplica(device, confirmed, await pendingOf(log, device, floor));
-  cell.shown = shown;
-  cell.connection = options.connect(listenerOf(client));
+  state.log = log;
+  state.sharedThrough = sharedThrough;
+  state.sent = (await log.readMeta(SENT)) === true;
+  state.secrets = secretsOf(local.document);
+  state.replica = resumeReplica(device, confirmed, await pendingOf(log, device, sharedThrough));
+  state.onView = onView;
+  state.connection = options.connect(listenerOf(client));
   reportStatus(client, { state: 'connecting' });
   return deviceView(client);
 };
 
 const beginWrite = (client: Client, event: NewEvent, document: unknown) => {
-  const { cell } = client;
-  cell.secrets = secretsOf(document);
-  const shared = cell.replica === undefined ? undefined : toShareable(event);
+  const { state } = client;
+  state.secrets = secretsOf(document);
+  const shared = state.replica === undefined ? undefined : toShareable(event);
   if (shared === undefined) return (): void => undefined;
-  cell.inFlight = [...cell.inFlight, shared];
+  state.inFlight = [...state.inFlight, shared];
   reportStatus(client);
   return (step: number): void => {
-    // Set aside on joining while it was on its way: kept here, never sent.
-    if (!cell.inFlight.includes(shared) || cell.replica === undefined) {
-      raiseFloor(client, step);
+    // Discarded on joining while it was being appended: it stays in this device's log, unsent.
+    if (!state.inFlight.includes(shared) || state.replica === undefined) {
+      advanceSharedThrough(client, step);
       return;
     }
-    cell.inFlight = cell.inFlight.filter((other) => other !== shared);
+    state.inFlight = state.inFlight.filter((other) => other !== shared);
     const event = withStep(shared, step);
-    cell.replica = addPending(cell.replica, event);
-    if (cell.welcomed) send(client, piecesOf(cell.replica.device, event));
+    state.replica = addPending(state.replica, event);
+    if (state.welcomed) send(client, piecesOf(state.replica.device, event));
     reportStatus(client);
   };
 };
 
-/** The server's answer to hello. A device meeting a planner it never shared in takes that planner,
- *  and sets aside what it wrote alone; then everything still pending goes up. */
+/** Handles the server's reply to hello. A device that has never synced and finds a planner on the
+ *  server uses that planner and discards its pending events; then it sends everything still pending. */
 const handleWelcome = (client: Client, head: number): void => {
-  const { cell } = client;
-  const before = cell.replica;
+  const { state } = client;
+  const before = state.replica;
   if (before === undefined) return;
-  // Only a device that has never sent anything joins: one that has is already part of what it hears.
-  const joining = !cell.sent && before.seq === 0 && head > 0;
-  cell.replica = joining ? joinSharedLog(before, head) : before;
+  // Only a device that has never sent an event joins; one that has is already in the shared log.
+  const joining = !state.sent && before.seq === 0 && head > 0;
+  state.replica = joining ? joinSharedLog(before, head) : before;
   if (joining) {
-    raiseFloor(client, Math.max(cell.floor, ...before.pending.map((event) => event.step)));
-    cell.inFlight = [];
+    advanceSharedThrough(
+      client,
+      Math.max(state.sharedThrough, ...before.pending.map((event) => event.step)),
+    );
+    state.inFlight = [];
   }
-  cell.welcomed = true;
+  state.welcomed = true;
   send(
     client,
-    cell.replica.pending.flatMap((event) => piecesOf(before.device, event)),
+    state.replica.pending.flatMap((event) => piecesOf(before.device, event)),
   );
   reportStatus(client, { state: 'on' });
 };
 
-/** Keep what was folded; checkpoint the shared log now and then; and once nothing of this device's
- *  is left pending, raise the floor so the next open reads less. */
+/** Stores the events just applied and checkpoints the shared log every `checkpointEvery` events.
+ *  Once this device has nothing pending, raises `sharedThrough` so the next load reads fewer events. */
 const storeShared = (client: Client, fresh: readonly SharedEvent[]): void => {
-  const { cell, options } = client;
-  const replica = cell.replica;
+  const { state, options } = client;
+  const replica = state.replica;
   if (replica === undefined) return;
   queueLogWrite(client, (log) => log.appendShared(fresh));
-  cell.sinceCheckpoint = cell.sinceCheckpoint + fresh.length;
-  if (cell.sinceCheckpoint >= (options.checkpointEvery ?? 500)) {
-    cell.sinceCheckpoint = 0;
+  state.sinceCheckpoint = state.sinceCheckpoint + fresh.length;
+  if (state.sinceCheckpoint >= (options.checkpointEvery ?? 500)) {
+    state.sinceCheckpoint = 0;
     queueLogWrite(client, (log) => log.writeCheckpoint(replica.confirmed, 'shared'));
   }
   const mine = fresh.filter((shared) => shared.origin === replica.device);
-  if (replica.pending.length === 0 && cell.inFlight.length === 0 && mine.length > 0) {
-    raiseFloor(client, Math.max(...mine.map((shared) => shared.originStep)));
+  if (replica.pending.length === 0 && state.inFlight.length === 0 && mine.length > 0) {
+    advanceSharedThrough(client, Math.max(...mine.map((shared) => shared.originStep)));
   }
 };
 
 const handleShared = (client: Client, pieces: readonly SharedPiece[]): void => {
-  const { cell } = client;
-  if (cell.replica === undefined) return;
-  const { replica, fresh } = foldPieces(cell.replica, pieces);
-  cell.replica = replica;
+  const { state } = client;
+  if (state.replica === undefined) return;
+  const { replica, fresh } = foldPieces(state.replica, pieces);
+  state.replica = replica;
   if (fresh.length === 0) return;
   storeShared(client, fresh);
-  if (fresh.some((shared) => shared.origin !== replica.device)) cell.shown?.(deviceView(client));
+  if (fresh.some((shared) => shared.origin !== replica.device)) state.onView?.(deviceView(client));
   reportStatus(client);
 };
 
-/** A change the server won't keep stays in this device's log, and stops being sent. */
+/** Handles a refused event: it stays in this device's log and is no longer sent. */
 const handleRefused = (client: Client, originStep: number, reason: string): void => {
-  const { cell } = client;
-  const replica = cell.replica;
+  const { state } = client;
+  const replica = state.replica;
   if (replica === undefined) return;
-  cell.replica = {
+  state.replica = {
     ...replica,
     pending: replica.pending.filter((event) => event.step !== originStep),
   };
-  cell.shown?.(deviceView(client));
+  state.onView?.(deviceView(client));
   reportStatus(client, { refused: reason });
 };
 
 const listenerOf = (client: Client): Listener => ({
   opened: () => {
-    const { cell } = client;
-    const replica = cell.replica;
+    const { state } = client;
+    const replica = state.replica;
     if (replica === undefined) return;
-    cell.welcomed = false;
-    cell.connection?.send({ type: 'hello', device: replica.device, after: replica.seq });
+    state.welcomed = false;
+    state.connection?.send({ type: 'hello', device: replica.device, after: replica.seq });
   },
   heard: (message) => {
     if (message.type === 'welcome') handleWelcome(client, message.head);
-    // Before its welcome a device hears nothing shared: the replay after hello brings it all, in order.
+    // Shared pieces received before welcome are ignored: the server resends them all after hello, in order.
     else if (message.type === 'shared') {
-      if (client.cell.welcomed) handleShared(client, message.pieces);
+      if (client.state.welcomed) handleShared(client, message.pieces);
     } else handleRefused(client, message.originStep, message.reason);
   },
   lost: () => {
-    const { cell } = client;
-    cell.welcomed = false;
+    const { state } = client;
+    state.welcomed = false;
     reportStatus(client, { state: 'offline' });
   },
 });
 
-/** The sync, ready for the log adapter to start once it has read this device's log. */
+/** Creates the sync client. The log adapter calls `start` once it has read this device's log. */
 export const syncClient = (options: SyncOptions): SyncPort & { readonly close: () => void } => {
   const client: Client = {
     options,
-    cell: {
+    state: {
       log: undefined,
       replica: undefined,
       inFlight: [],
@@ -296,16 +301,16 @@ export const syncClient = (options: SyncOptions): SyncPort & { readonly close: (
       connection: undefined,
       welcomed: false,
       sent: false,
-      shown: undefined,
-      floor: 0,
+      onView: undefined,
+      sharedThrough: 0,
       sinceCheckpoint: 0,
-      keeping: Promise.resolve(),
+      logWrites: Promise.resolve(),
       status: { state: 'connecting', unsent: 0 },
     },
   };
   return {
-    start: (log, local, shown) => start(client, log, local, shown),
+    start: (log, local, onView) => start(client, log, local, onView),
     writing: (event, document) => beginWrite(client, event, document),
-    close: () => client.cell.connection?.close(),
+    close: () => client.state.connection?.close(),
   };
 };

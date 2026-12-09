@@ -1,18 +1,17 @@
-// When each thing in the planner was first and last written, and by whom, read off the log. A
-// change names what it touches by id (ops.ts), and a seed holds whole things with their ids, so
-// every id the log ever wrote can be dated without folding the planner. Pure. Written here, so it
-// meets the house's bar from birth.
+// Reads from the log when each item in the planner was first and last written, and by whom. A change
+// names the items it changes by id (ops.ts), and a seed holds whole items with their ids, so every id in
+// the log can be dated without projecting the planner. Pure.
 
 import type { PlannerEvent } from '../log/events';
 import type { Op } from '../log/ops';
 
 export interface Authorship {
-  /** The first time this was written, and who wrote it then. */
+  /** When it was first written, and by whom. */
   readonly first: string;
   readonly firstBy: string;
-  /** The last time anything in it changed. */
+  /** When anything in it last changed. */
   readonly last: string;
-  /** Everyone who wrote it, in the order they first did. */
+  /** Every actor who wrote it, in order of their first write. */
   readonly by: readonly string[];
 }
 
@@ -21,7 +20,7 @@ export type Provenance = ReadonlyMap<string, Authorship>;
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null;
 
-/** Every id held anywhere inside a value: a seed's whole planner, or a block set whole. */
+/** Returns every id anywhere inside a value, such as a seed's whole planner or a block set whole. */
 const idsIn = (value: unknown): readonly string[] => {
   if (Array.isArray(value)) return value.flatMap(idsIn);
   if (!isRecord(value)) return [];
@@ -29,7 +28,7 @@ const idsIn = (value: unknown): readonly string[] => {
   return [...own, ...Object.values(value).flatMap(idsIn)];
 };
 
-/** The ids an op touches: the things its path walks through, the item it names, what it sets. */
+/** Returns the ids an op changes: the ids in its path, the item it names, and the ids in its value. */
 const idsOf = (op: Op): readonly string[] => {
   const walked = op.path.flatMap((segment) => (typeof segment === 'string' ? [] : [segment.id]));
   const named = 'id' in op ? [op.id] : [];
@@ -60,7 +59,7 @@ const addAuthorship = (known: Authorship | undefined, at: string, actor: string)
         by: known.by.includes(actor) ? known.by : [...known.by, actor],
       };
 
-/** Each id the log wrote, with when and by whom: one pass over the log, however long it grows. */
+/** Returns when and by whom each id in the log was written, in one pass over the log. */
 export const provenanceOf = (events: readonly PlannerEvent[]): Provenance =>
   events.reduce(
     (written, event) =>

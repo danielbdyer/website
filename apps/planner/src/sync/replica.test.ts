@@ -14,7 +14,7 @@ import {
   type Replica,
 } from './replica';
 
-/** The server, as the protocol describes it: each event kept once, in arrival order. */
+/** A fake server, as the protocol describes it: each event stored once, in arrival order. */
 interface Server {
   readonly log: readonly SharedPiece[];
 }
@@ -31,7 +31,7 @@ const receive = (server: Server, pieces: readonly Piece[]): Server =>
 interface Device {
   readonly replica: Replica;
   readonly online: boolean;
-  /** How much of the server's log has reached this device. */
+  /** How many entries of the server's log this device has received. */
   readonly delivered: number;
   readonly step: number;
 }
@@ -172,14 +172,14 @@ const step = (world: World, act: Action): World => {
   return write(world, act.device, act);
 };
 
-/** Everyone back online, sending and hearing until nothing is left to say. */
+/** Brings every device back online and exchanges messages until nothing is left to send. */
 const settle = (world: World): World => {
   const online: World = { ...world, devices: world.devices.map((d) => ({ ...d, online: true })) };
   const sent = online.devices.reduce<World>((w, _d, i) => send(w, i), online);
   return sent.devices.reduce<World>((w, _d, i) => hear(w, i, Number.MAX_SAFE_INTEGER), sent);
 };
 
-/** The first device seeds the planner and shares it; the others join and hear it. */
+/** The first device seeds the planner and shares it; the others join and receive it. */
 const start = (): World => {
   const seed: PlannerEvent = {
     ...seededEvent(who, at(0), { week: { mon: [{ id: 'm', text: 'Morning pages' }], tue: [] } }),
@@ -203,12 +203,12 @@ const start = (): World => {
   return settle({ server, devices: [first, ...others] });
 };
 
-describe('two devices, one week', () => {
+describe('replicas on several devices', () => {
   it('converge on the server’s planner, whatever the interleaving and whoever was offline', () => {
     fc.assert(
       fc.property(fc.array(action, { maxLength: 60 }), (actions) => {
         const end = settle(actions.reduce(step, start()));
-        // The server's planner: what a fresh device hears, with nothing of its own.
+        // The server's planner: what a new device with no pending events receives.
         const server = view(receivePieces(createReplica('fresh'), end.server.log)).document;
         end.devices.forEach((d) => {
           expect(d.replica.pending).toEqual([]);
@@ -252,7 +252,7 @@ describe('two devices, one week', () => {
     );
   });
 
-  it('shows typing at once, before the server has heard it', () => {
+  it('shows typing at once, before the server has received it', () => {
     const world = start();
     const typed = write(world, 1, { kind: 'type', device: 1, pick: 0, text: '!' });
     expect(blocks(docOf(typed.devices[1]?.replica ?? createReplica('x')))[0]?.text).toBe(

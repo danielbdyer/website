@@ -1,11 +1,12 @@
 // Edits to the planner document for the agent API (EPIC.md Milestone 5). Each edit takes a document and
 // returns a new one plus a summary of what changed. The server diffs the two documents into ops
-// (src/log/ops.ts) and appends them as one event by the agent, so an agent's edit syncs like a keystroke.
+// (src/log/ops.ts) and appends them as one event by the agent, so an agent's edit syncs like any other
+// change.
 //
 // Goals follow the planner's existing model: a goal is a block of type `goal` on a goals page, and a
-// block serves a goal by carrying its id in `goalId`. A block on a day with a `goalId` also shows under
+// block links to a goal by holding its id in `goalId`. A block on a day with a `goalId` also shows under
 // that goal. A block with a goal and no target is added to the goal's own children. Fields an edit does
-// not name are left unchanged. Pure. Written here, so it meets the house's bar from birth.
+// not name are left unchanged. Pure.
 
 import {
   containsBlock,
@@ -70,7 +71,7 @@ export interface NewBlock extends Target, Position {
   readonly text: string;
   readonly type?: BlockType | undefined;
   readonly done?: boolean | undefined;
-  /** The goal this block serves, by id or name. */
+  /** The goal this block links to, by id or name. */
   readonly goal?: string | undefined;
   readonly minutes?: number | undefined;
 }
@@ -108,7 +109,8 @@ export interface EditResult {
 
 type UpdateBlocks = (blocks: readonly Block[]) => readonly Block[];
 
-/** A target resolved against a document. `document` may differ from the input if a journal entry was created. */
+/** A target resolved against a document. `document` differs from the input if a journal entry was
+ *  created. */
 interface ResolvedTarget {
   readonly document: PlannerDocument;
   readonly description: string;

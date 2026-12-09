@@ -1,8 +1,8 @@
 // MCP server for the planner (EPIC.md Milestone 5, DECISIONS.md D-010). Claude clients (chat, projects,
-// Claude Code) connect here to read and edit the planner. Reads and edits go to the user's PlannerRoom,
+// Claude Code) connect here to read and edit the planner. Reads and edits go to the tenant's PlannerRoom,
 // which appends each edit to the log as an event by `agent:claude` with the agent's reason. Requests
 // reach this handler only with an access token from the planner's OAuth server (index.ts); the token's
-// props name the user. The transport is stateless. Written here, so it meets the house's bar from birth.
+// props hold the tenant. The transport is stateless.
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
@@ -29,7 +29,10 @@ const goalRef = z
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use yyyy-mm-dd.');
 
 const targetFields = {
-  day: z.enum(DAY_KEYS).optional().describe('A day of the current week. notes = no day.'),
+  day: z
+    .enum(DAY_KEYS)
+    .optional()
+    .describe('A day of the current week. notes holds blocks with no day.'),
   page: z.string().optional().describe('Page name or id.'),
   entry: isoDate.optional().describe('With page: journal entry date; created if missing.'),
   column: z.string().optional().describe('With page: board column name or id.'),
@@ -53,7 +56,7 @@ const toolResult = (text: string, isError = false) => ({
   ...(isError ? { isError } : {}),
 });
 
-/** Runs a room call and returns its text, or the error message as a tool error. */
+/** Runs a PlannerRoom call and returns its text, or the error message as a tool error. */
 const runRoomCall = async (call: () => Promise<string>) => {
   try {
     return toolResult(await call());

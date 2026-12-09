@@ -4,9 +4,9 @@ import { useStore, type Loc } from '../../store';
 import type { Block } from '../../types';
 
 /**
- * On a social page a post is one piece of writing, in a lane or on a day, so a paste of several
- * paragraphs stays one block with line breaks; everywhere else the lines become items, the way a
- * brain dump wants. A day on a page's calendar is not a social page.
+ * True on a social page. There a post is one piece of writing, so a paste of several paragraphs
+ * stays one block with line breaks; elsewhere each line becomes a block. A day on a page's calendar
+ * is not a social page.
  */
 export function useOnSocialPage(loc?: Loc): boolean {
   return useStore((s) => {
@@ -15,7 +15,7 @@ export function useOnSocialPage(loc?: Loc): boolean {
   });
 }
 
-/** A calendar block is offered on a page that reads as a document, until the page has one. */
+/** True when a calendar block can be added: on a doc or list page that has no calendar yet. */
 export function useCalendarOffered(loc?: Loc): boolean {
   return useStore((s) => {
     if (loc?.kind !== 'list') return false;

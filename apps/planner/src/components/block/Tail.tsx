@@ -4,7 +4,7 @@ import { carryCount, repeatLabel } from '../../week';
 import type { Item } from './item';
 import { useRoutine } from './page';
 
-/** What follows a line: the marks for a carried or repeating to-do, and its × to delete it. */
+/** Renders what comes after a block's text: carried and repeat markers, and the × delete button. */
 export function Tail({ item }: { item: Item }) {
   const { block, loc, parentId, readOnly } = item;
   const routine = useRoutine(block);

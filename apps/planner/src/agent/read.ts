@@ -1,6 +1,6 @@
 // Plain-text views of the planner for the agent API (EPIC.md Milestone 5): an overview, one page, an
 // archived week, or a search. Every block is shown with its id, so a view can be followed by an edit
-// (edits.ts). Pure. Written here, so it meets the house's bar from birth.
+// (edits.ts). Pure.
 
 import {
   allBlockLists,

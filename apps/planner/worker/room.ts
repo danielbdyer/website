@@ -1,8 +1,8 @@
-// One person's room (EPIC.md Phase 2): the Durable Object that holds their log and orders the appends of
-// every device they write from. Its sockets hibernate, so a room with no one typing costs nothing and
-// wakes when a message arrives. The room is a thin shell: what it answers is decided in log.ts, and what
-// it keeps lives in sqlite.ts. The MCP server (mcp.ts) also reads and edits the planner through the room;
-// each agent edit is appended to the log as one event and sent to every connected device. Written here, so it meets the house's bar from birth.
+// The Durable Object that holds one person's shared log and orders appends from all of their devices
+// (EPIC.md Phase 2). Its WebSockets use hibernation, so an idle PlannerRoom costs nothing. The replies
+// are computed in log.ts and the storage is in sqlite.ts. The MCP server (mcp.ts) also reads and edits
+// the planner through the PlannerRoom; each agent edit is appended to the log as one event and sent to
+// every connected device.
 
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
@@ -20,11 +20,11 @@ const send = (socket: WebSocket, message: Reply['message']) => {
   try {
     socket.send(JSON.stringify(message));
   } catch {
-    // A socket already closing hears nothing more; it says hello again when it comes back.
+    // The socket is already closing. The device sends hello again when it reconnects.
   }
 };
 
-/** Each reply sent where it goes: to the device that spoke, or to every device of the person. */
+/** Sends each reply to the sender, or to every device of the person. */
 const deliver = (replies: readonly Reply[], sender: WebSocket, everyone: readonly WebSocket[]) => {
   replies.forEach(({ to, message }) => {
     (to === 'sender' ? [sender] : everyone).forEach((socket) => {
@@ -37,7 +37,8 @@ const deliver = (replies: readonly Reply[], sender: WebSocket, everyone: readonl
 const greetedSockets = (state: DurableObjectState): readonly WebSocket[] =>
   state.getWebSockets().filter((socket) => socket.deserializeAttachment() !== null);
 
-/** A message from one device, answered. A device remembers it said hello, across hibernation. */
+/** Handles a message from one device. The socket's attachment records that it sent hello, and
+ *  survives hibernation. */
 const handleMessage = (
   store: Store,
   state: DurableObjectState,
@@ -51,7 +52,7 @@ const handleMessage = (
   }
   if (message.type === 'hello') socket.serializeAttachment({ device: message.device });
   const greeted: unknown = socket.deserializeAttachment();
-  // One still connecting hears what is shared in its replay, never an event ahead of the ones it hasn't heard.
+  // Sockets that have not sent hello get no broadcasts. The replay after hello sends them events in order.
   deliver(answer(store, message, greeted !== null), socket, greetedSockets(state));
 };
 
@@ -59,7 +60,8 @@ const handleMessage = (
 export const AGENT_ACTOR = 'agent:claude';
 const AGENT_ORIGIN = 'mcp';
 
-/** Appends an agent edit to the log as one event and sends it to every connected device. Throws if the log refuses it. */
+/** Appends an agent edit to the log as one event and sends it to every connected device. Throws if the
+ *  event is refused. */
 const appendAgentEdit = (
   store: Store,
   state: DurableObjectState,
@@ -78,21 +80,21 @@ const appendAgentEdit = (
   });
 };
 
-/** A device connecting: its socket handed to the runtime, which holds it while the room sleeps. */
+/** Accepts a device's WebSocket. The runtime holds the socket while the Durable Object hibernates. */
 const connect = (state: DurableObjectState, request: Request): Response => {
   if (request.headers.get('Upgrade') !== 'websocket')
-    return new Response('the sync speaks WebSocket', { status: 426 });
+    return new Response('Expected a WebSocket upgrade request', { status: 426 });
   const { 0: device, 1: room } = new WebSocketPair();
   state.acceptWebSocket(room);
   return new Response(null, { status: 101, webSocket: device });
 };
 
-/** A device closing, answered in kind; a code no one may send (1005, 1006, 1015) is answered with 1000. */
+/** Closes the socket with the code the device sent. Reserved codes (1005, 1006, 1015) become 1000. */
 const closeSocket = (socket: WebSocket, code: number) => {
   try {
     socket.close([1005, 1006, 1015].includes(code) ? 1000 : code, 'goodbye');
   } catch {
-    // The runtime may have answered the close already.
+    // The runtime may have closed the socket already.
   }
 };
 

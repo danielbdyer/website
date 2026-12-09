@@ -2,7 +2,7 @@
 import { sameLoc, useStore, type Loc } from '../../store';
 import { WEEKDAYS, type BlockType, type List, type RoutineDay } from '../../types';
 
-/** A kind a line can be turned into, with the words that find it in the slash menu. */
+/** A block type offered in the slash menu, with the keywords that match it. */
 export interface TypeOption {
   type: BlockType;
   label: string;
@@ -26,7 +26,7 @@ export const GOAL_OPTION: TypeOption = {
   label: 'Goal',
   keywords: 'goal objective aim',
 };
-/** Offered on a page that reads as a document, until it has one. */
+/** Offered on a doc or list page that has no calendar yet. */
 export const CALENDAR_OPTION: TypeOption = {
   type: 'calendar',
   label: 'Calendar',
@@ -42,7 +42,7 @@ export const DAY_CHIPS: { day: RoutineDay; label: string }[] = [
   { day: 'weekend', label: 'Wknd' },
 ];
 
-/** Where a page's items are sent: a board takes them into its first column, if it has one. */
+/** Returns where blocks sent to a page go: for a board, its first column, or null if it has none. */
 function pageLoc(l: List): Loc | null {
   if (l.kind !== 'board') return { kind: 'list', listId: l.id };
   const first = l.columns?.[0];
@@ -50,8 +50,8 @@ function pageLoc(l: List): Loc | null {
 }
 
 /**
- * Where a block can be sent from the handle menu: the week (its Notes section, the parking spot
- * for anything not yet on a day) and every page that holds items, except where the block already is.
+ * Returns where the handle menu can move a block: the week's Notes section (for anything not yet on
+ * a day) and every page that holds items, except the block's current location.
  */
 export function destinations(from: Loc): { label: string; loc: Loc }[] {
   const notes: Loc = { kind: 'day', day: 'notes' };

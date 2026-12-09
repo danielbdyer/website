@@ -1,7 +1,6 @@
 // The planner's data model as data, rendered into the MCP server's instructions (EPIC.md Milestone 5).
 // It describes the model only, never the person or their content. Keeping it as data lets it grow
-// later, for example with supertag schemas an agent can discover. Pure. Written here, so it meets the
-// house's bar from birth.
+// later, for example with supertag schemas an agent can discover. Pure.
 
 import { DAY_KEYS } from './blocks';
 import { BLOCK_TYPES, PAGE_KINDS } from './edits';
@@ -15,7 +14,7 @@ export interface EntityType {
 export const PLANNER_MODEL: readonly EntityType[] = [
   {
     name: 'block',
-    description: `The unit of content: text with an id and a type (${BLOCK_TYPES.join(', ')}).`,
+    description: `One unit of content: text with an id and a type (${BLOCK_TYPES.join(', ')}).`,
     rules: [
       'A todo has a done state and an optional estimate in minutes.',
       'Any block can have child blocks, nested to any depth.',
@@ -44,7 +43,7 @@ export const PLANNER_MODEL: readonly EntityType[] = [
     description: 'A block of type goal on a page marked for goals.',
     rules: [
       'Blocks linked to a goal are listed under it wherever they are.',
-      'A goal’s child blocks are linked work not yet on a day.',
+      'A goal’s child blocks are work for that goal that is not on a day yet.',
       'Moving a block from a goal’s children onto a day keeps its goal link.',
     ],
   },
