@@ -1,9 +1,10 @@
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { describe, expect, it, vi } from 'vitest'
 import type { AppData, Block, DayKey, Week } from './types'
 
 // Block text is HTML and the real helper reads it through the DOM; here a tag-stripper does.
 vi.mock('./text', () => {
-  const plainText = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+  const plainText = (html: string) => html.replaceAll(/<[^>]+>/g, '').replaceAll(/\s+/g, ' ').trim()
   return {
     plainText,
     textLength: (html: string) => plainText(html).length,
@@ -57,8 +58,8 @@ describe('goalBalance', () => {
     expect(by.hiring.doneCount).toBe(2)
     expect(by.migration.doneMinutes).toBe(45)
     expect(by.migration.openMinutes).toBe(120)
-    // The mentoring item sits in Notes, so the goal is starving, and last week's 1:1 says when it was last touched.
-    expect(by.mentoring.starving).toBe(true)
+    // The mentoring item sits in Notes, so the goal has nothing planned, and last week's 1:1 gives the week it was last planned.
+    expect(by.mentoring.unplanned).toBe(true)
     expect(by.mentoring.lastTouched).toBe('2026-08-31')
     expect(b.unlinkedDoneMinutes).toBe(30)
     expect(b.totalDoneMinutes).toBe(225)

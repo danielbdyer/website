@@ -1,3 +1,4 @@
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import type { AppData, Block, DayKey, List, Week } from './types'
 import { DAY_KEYS } from './types'
 import { TAG_COLORS, type Loc } from './store'
@@ -6,7 +7,7 @@ import { blockMinutes, formatMinutes } from './capacity'
 import { formatWeekShort } from './week'
 
 /**
- * Goals: blocks of type `goal` on every page marked "Use for goals", and on any page that holds one.
+ * A goal is a block of type `goal` on a page marked "Use for goals", or on any page that holds one.
  * Any item anywhere may carry one optional `goalId`; most carry none, and nothing here assumes otherwise.
  */
 
@@ -41,9 +42,9 @@ export function holdsGoal(blocks: Block[]): boolean {
 }
 
 /**
- * A page marked "Use for goals", the one the older single-page setting names, or any page that holds
- * a Goal block: a goal is a goal wherever it sits, so a link to it never goes quiet because its page
- * was unmarked (or was never marked on this device).
+ * Whether a page is a goals page: one marked "Use for goals", the one the older single-page setting
+ * names, or any page that holds a Goal block. A page that holds a goal counts even when it was unmarked
+ * (or was never marked on this device), so links to its goals keep working.
  */
 export const isGoalsPage = (data: AppData, list: List): boolean =>
   !!list.goals || list.id === data.settings.goalsPageId || holdsGoal(list.items)
@@ -58,25 +59,29 @@ export const isGoalsList = (data: AppData, listId?: string): boolean => {
 
 /** A stable palette index for a goal that never chose a colour. */
 function hueIndex(id: string): number {
-  let h = 0
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
+  const h = Array.from({ length: id.length }, (_, i) => id.codePointAt(i) ?? 0).reduce((acc, c) => (acc * 31 + c) >>> 0, 0)
   return h % TAG_COLORS.length
 }
 
 export const goalHue = (b: Block): string => TAG_COLORS[(b.hue ?? hueIndex(b.id)) % TAG_COLORS.length]
 
-function collect(blocks: Block[], page: List, out: Goal[]) {
-  for (const b of blocks) {
-    if (b.type === 'goal') {
-      const name = plainText(b.text).trim() || 'Untitled goal'
-      out.push({ id: b.id, block: b, name, label: name, hue: goalHue(b), pageId: page.id, page: page.name })
-    }
-    if (b.children?.length) collect(b.children, page, out)
-  }
+/** Every block in these blocks and their children, depth first. */
+const allBlocks = (blocks: Block[]): Block[] =>
+  blocks.flatMap((b) => (b.children?.length ? [b, ...allBlocks(b.children)] : [b]))
+
+/** The estimated minutes of these blocks, added up. */
+const totalMinutes = (blocks: Block[]): number => blocks.reduce((n, b) => n + blockMinutes(b).minutes, 0)
+
+function goalFromBlock(b: Block, page: List): Goal {
+  const name = plainText(b.text).trim() || 'Untitled goal'
+  return { id: b.id, block: b, name, label: name, hue: goalHue(b), pageId: page.id, page: page.name }
 }
 
-/** Goals that share a name with one on another page take their page into their label. */
-function labelled(list: Goal[]): Goal[] {
+const goalsIn = (blocks: Block[], page: List): Goal[] =>
+  allBlocks(blocks).flatMap((b) => (b.type === 'goal' ? [goalFromBlock(b, page)] : []))
+
+/** Adds the page's name to the label of each goal that shares its name with a goal on another page. */
+function withPageLabels(list: Goal[]): Goal[] {
   const pagesByName = new Map<string, Set<string>>()
   for (const g of list) {
     const key = g.name.toLowerCase()
@@ -91,15 +96,13 @@ let cache: { pages: { id: string; name: string; items: Block[] }[]; list: Goal[]
 export function goals(data: AppData): Goal[] {
   const pages = goalsPages(data)
   if (
-    cache &&
-    cache.pages.length === pages.length &&
+    cache?.pages.length === pages.length &&
     pages.every((p, i) => p.id === cache!.pages[i].id && p.name === cache!.pages[i].name && p.items === cache!.pages[i].items)
   ) {
     return cache.list
   }
-  const list: Goal[] = []
-  for (const p of pages) collect(p.items, p, list)
-  cache = { pages: pages.map((p) => ({ id: p.id, name: p.name, items: p.items })), list: labelled(list) }
+  const list = pages.flatMap((p) => goalsIn(p.items, p))
+  cache = { pages: pages.map((p) => ({ id: p.id, name: p.name, items: p.items })), list: withPageLabels(list) }
   return cache.list
 }
 
@@ -108,34 +111,32 @@ export const goalById = (data: AppData, id?: string): Goal | undefined =>
 
 export const isGoalsLoc = (data: AppData, loc?: Loc): boolean => !!loc && loc.kind === 'list' && isGoalsList(data, loc.listId)
 
-export interface Linked {
+export interface GoalLink {
   day: DayKey
   block: Block
   parentId?: string
 }
 
-function linkedIn(blocks: Block[], goalId: string, day: DayKey, parentId: string | undefined, out: Linked[]) {
-  for (const b of blocks) {
-    if (b.goalId === goalId) out.push({ day, block: b, parentId })
-    if (b.children?.length) linkedIn(b.children, goalId, day, b.id, out)
-  }
+function linksIn(blocks: Block[], goalId: string, day: DayKey, parentId?: string): GoalLink[] {
+  return blocks.flatMap((b) => [
+    ...(b.goalId === goalId ? [{ day, block: b, parentId }] : []),
+    ...(b.children?.length ? linksIn(b.children, goalId, day, b.id) : []),
+  ])
 }
 
-/** The days that count as planned: Notes is the unplanned pile, so it stays out of time and balance readouts. */
+/** Every day except Notes. Notes holds unplanned items, so it is left out of time and balance readouts. */
 const PLANNED: DayKey[] = DAY_KEYS.filter((d) => d !== 'notes')
 
 /**
  * Everything on the week that serves a goal, in column order with Notes last. An item linked from
  * any column of the week shows under its goal; whether it is planned is a separate question.
  */
-export function weekLinks(week: Week, goalId: string): Linked[] {
-  const out: Linked[] = []
-  for (const day of DAY_KEYS) linkedIn(week.days[day] ?? [], goalId, day, undefined, out)
-  return out
+export function weekLinks(week: Week, goalId: string): GoalLink[] {
+  return DAY_KEYS.flatMap((day) => linksIn(week.days[day] ?? [], goalId, day))
 }
 
 /** The links on planned days only, for anything that measures the week's plan. */
-export const plannedLinks = (week: Week, goalId: string): Linked[] => weekLinks(week, goalId).filter((l) => l.day !== 'notes')
+export const plannedLinks = (week: Week, goalId: string): GoalLink[] => weekLinks(week, goalId).filter((l) => l.day !== 'notes')
 
 export interface GoalStats {
   /** Estimated time on planned days; a Notes item counts as open or done but not as time this week. */
@@ -148,26 +149,16 @@ export interface GoalStats {
 
 export function goalStats(week: Week, archive: Week[], goalId: string): GoalStats {
   const links = weekLinks(week, goalId)
-  let minutes = 0
-  let open = 0
-  let done = 0
-  for (const { day, block } of links) {
-    if (day !== 'notes') minutes += blockMinutes(block).minutes
-    if (block.type === 'todo') {
-      if (block.done) done++
-      else open++
-    }
-  }
-  let lastTouched: string | undefined
-  if (!links.length) {
-    // Archived weeks are newest first.
-    const past = archive.find((w) => weekLinks(w, goalId).length > 0)
-    lastTouched = past?.start
-  }
+  const minutes = totalMinutes(links.flatMap((l) => (l.day === 'notes' ? [] : [l.block])))
+  const todos = links.filter((l) => l.block.type === 'todo')
+  const done = todos.filter((l) => l.block.done).length
+  const open = todos.length - done
+  // Archived weeks are newest first.
+  const lastTouched = links.length === 0 ? archive.find((w) => weekLinks(w, goalId).length > 0)?.start : undefined
   return { minutes, open, done, lastTouched }
 }
 
-/** "3h 45m this week · 2 open · 2 done", or what stands in for it when the week has nothing. */
+/** "3h 45m this week · 2 open · 2 done", or "Nothing this week" when the week has nothing for the goal. */
 export function readout(stats: GoalStats): string {
   if (!stats.open && !stats.done && !stats.minutes) {
     return stats.lastTouched ? `Nothing this week · last touched ${formatWeekShort(stats.lastTouched)}` : 'Nothing this week'
@@ -180,22 +171,15 @@ export function readout(stats: GoalStats): string {
   return parts.filter(Boolean).join(' · ')
 }
 
+/** Every block on the week's planned days, with nested blocks. */
+const plannedBlocks = (week: Week): Block[] => PLANNED.flatMap((day) => allBlocks(week.days[day] ?? []))
+
 /** How much of the week is on a goal: planned to-dos with a link, over all planned to-dos. */
 export function weekAlignment(week: Week): { linked: number; total: number } {
-  let linked = 0
-  let total = 0
-  const walk = (blocks: Block[]) => {
-    for (const b of blocks) {
-      if (b.type === 'todo' && !b.eventId) {
-        total++
-        if (b.goalId) linked++
-      }
-      if (b.children?.length) walk(b.children)
-    }
-  }
-  for (const day of PLANNED) walk(week.days[day] ?? [])
-  return { linked, total }
+  const todos = plannedBlocks(week).filter((b) => b.type === 'todo' && !b.eventId)
+  return { linked: todos.filter((b) => b.goalId).length, total: todos.length }
 }
+
 
 /* ---------- where the time went ---------- */
 
@@ -207,8 +191,8 @@ export interface GoalShare {
   openMinutes: number
   openCount: number
   /** Nothing planned on the week at all. */
-  starving: boolean
-  /** For a starving goal: the start of the most recent earlier week that had something for it. */
+  unplanned: boolean
+  /** For an unplanned goal: the start of the most recent earlier week that had something for it. */
   lastTouched?: string
 }
 
@@ -221,38 +205,32 @@ export interface Balance {
   totalDoneCount: number
 }
 
+function goalShare(goal: Goal, week: Week, earlier: Week[]): GoalShare {
+  const links = plannedLinks(week, goal.id)
+  const todos = links.flatMap((l) => (l.block.type === 'todo' ? [l.block] : []))
+  const done = todos.filter((b) => b.done)
+  const open = todos.filter((b) => !b.done)
+  const unplanned = links.length === 0
+  const share: GoalShare = {
+    goal,
+    doneMinutes: totalMinutes(done),
+    doneCount: done.length,
+    openMinutes: totalMinutes(open),
+    openCount: open.length,
+    unplanned,
+  }
+  return unplanned ? { ...share, lastTouched: earlier.find((w) => plannedLinks(w, goal.id).length > 0)?.start } : share
+}
+
 /** How a week's finished work split across the goals. `earlier` are the weeks before it, newest first. */
 export function goalBalance(all: Goal[], week: Week, earlier: Week[]): Balance {
-  const shares: GoalShare[] = all.map((goal) => {
-    const links = plannedLinks(week, goal.id)
-    const share: GoalShare = { goal, doneMinutes: 0, doneCount: 0, openMinutes: 0, openCount: 0, starving: links.length === 0 }
-    for (const { block } of links) {
-      if (block.type !== 'todo') continue
-      const { minutes } = blockMinutes(block)
-      if (block.done) {
-        share.doneMinutes += minutes
-        share.doneCount++
-      } else {
-        share.openMinutes += minutes
-        share.openCount++
-      }
-    }
-    if (share.starving) share.lastTouched = earlier.find((w) => plannedLinks(w, goal.id).length > 0)?.start
-    return share
-  })
+  const shares = all.map((goal) => goalShare(goal, week, earlier))
   const ids = new Set(all.map((g) => g.id))
-  let unlinkedDoneMinutes = 0
-  let unlinkedDoneCount = 0
-  const walk = (blocks: Block[]) => {
-    for (const b of blocks) {
-      if (b.type === 'todo' && b.done && !b.eventId && !(b.goalId && ids.has(b.goalId))) {
-        unlinkedDoneMinutes += blockMinutes(b).minutes
-        unlinkedDoneCount++
-      }
-      if (b.children?.length) walk(b.children)
-    }
-  }
-  for (const day of PLANNED) walk(week.days[day] ?? [])
+  const unlinkedDone = plannedBlocks(week).filter(
+    (b) => b.type === 'todo' && b.done && !b.eventId && !(b.goalId && ids.has(b.goalId)),
+  )
+  const unlinkedDoneMinutes = totalMinutes(unlinkedDone)
+  const unlinkedDoneCount = unlinkedDone.length
   const totalDoneMinutes = shares.reduce((n, s) => n + s.doneMinutes, 0) + unlinkedDoneMinutes
   const totalDoneCount = shares.reduce((n, s) => n + s.doneCount, 0) + unlinkedDoneCount
   return { goals: shares, unlinkedDoneMinutes, unlinkedDoneCount, totalDoneMinutes, totalDoneCount }
@@ -263,7 +241,7 @@ const pct = (part: number, whole: number) => `${Math.round((part / whole) * 100)
 /** "a, b, and c" */
 function list(parts: string[]): string {
   if (parts.length <= 1) return parts.join('')
-  return `${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}`
+  return `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1) ?? ''}`
 }
 
 /**
@@ -271,37 +249,44 @@ function list(parts: string[]): string {
  * hiring, the migration got 45m, and mentoring got nothing"), then which goals had nothing planned.
  */
 export function describeBalance(b: Balance, when = 'this week'): string {
-  if (!b.goals.length) return 'There are no goals yet.'
-  const lines: string[] = []
-  const withTime = [...b.goals].filter((s) => s.doneMinutes > 0).sort((x, y) => y.doneMinutes - x.doneMinutes)
+  if (b.goals.length === 0) return 'There are no goals yet.'
+  return [...describeFinished(b, when), describeUnplanned(b, when)].join(' ')
+}
+
+/** The sentences on where the finished time went. */
+function describeFinished(b: Balance, when: string): string[] {
   const countOnly = b.goals.filter((s) => s.doneMinutes === 0 && s.doneCount > 0)
-  const nothingDone = b.goals.filter((s) => s.doneCount === 0)
   if (b.totalDoneMinutes > 0) {
-    const parts = withTime.map((s, i) =>
-      i === 0
-        ? `${pct(s.doneMinutes, b.totalDoneMinutes)} of your finished time went to ${s.goal.label} (${formatMinutes(s.doneMinutes)}, ${s.doneCount} done)`
-        : `${s.goal.label} got ${formatMinutes(s.doneMinutes)} (${s.doneCount} done)`,
-    )
-    for (const s of countOnly) parts.push(`${s.goal.label} had ${s.doneCount} done with no estimate`)
-    for (const s of nothingDone) parts.push(`${s.goal.label} got nothing`)
-    lines.push(list(parts) + '.')
-    if (b.unlinkedDoneMinutes > 0) {
-      lines.push(`${pct(b.unlinkedDoneMinutes, b.totalDoneMinutes)} (${formatMinutes(b.unlinkedDoneMinutes)}, ${b.unlinkedDoneCount} done) wasn't on any goal.`)
-    }
-  } else if (b.totalDoneCount > 0) {
-    const parts = countOnly.map((s) => `${s.goal.label} ${s.doneCount}`)
-    if (b.unlinkedDoneCount) parts.push(`not on a goal ${b.unlinkedDoneCount}`)
-    lines.push(`Finished ${when} by count, since none of it had an estimate: ${parts.join(', ')}.`)
-  } else {
-    lines.push(`Nothing was finished ${when}.`)
+    const withTime = b.goals.filter((s) => s.doneMinutes > 0).toSorted((x, y) => y.doneMinutes - x.doneMinutes)
+    const nothingDone = b.goals.filter((s) => s.doneCount === 0)
+    const parts = [
+      ...withTime.map((s, i) =>
+        i === 0
+          ? `${pct(s.doneMinutes, b.totalDoneMinutes)} of your finished time went to ${s.goal.label} (${formatMinutes(s.doneMinutes)}, ${s.doneCount} done)`
+          : `${s.goal.label} got ${formatMinutes(s.doneMinutes)} (${s.doneCount} done)`,
+      ),
+      ...countOnly.map((s) => `${s.goal.label} had ${s.doneCount} done with no estimate`),
+      ...nothingDone.map((s) => `${s.goal.label} got nothing`),
+    ]
+    const unlinked =
+      b.unlinkedDoneMinutes > 0
+        ? [`${pct(b.unlinkedDoneMinutes, b.totalDoneMinutes)} (${formatMinutes(b.unlinkedDoneMinutes)}, ${b.unlinkedDoneCount} done) wasn't on any goal.`]
+        : []
+    return [list(parts) + '.', ...unlinked]
   }
-  const starving = b.goals.filter((s) => s.starving)
-  if (starving.length) {
-    lines.push(
-      `Nothing planned ${when} for ${list(starving.map((s) => `${s.goal.label} (${s.lastTouched ? `last touched ${formatWeekShort(s.lastTouched)}` : 'never'})`))}.`,
-    )
-  } else {
-    lines.push(`Every goal had something on the week.`)
+  if (b.totalDoneCount > 0) {
+    const parts = [
+      ...countOnly.map((s) => `${s.goal.label} ${s.doneCount}`),
+      ...(b.unlinkedDoneCount ? [`not on a goal ${b.unlinkedDoneCount}`] : []),
+    ]
+    return [`Finished ${when} by count, since none of it had an estimate: ${parts.join(', ')}.`]
   }
-  return lines.join(' ')
+  return [`Nothing was finished ${when}.`]
+}
+
+/** The sentence on which goals had nothing planned. */
+function describeUnplanned(b: Balance, when: string): string {
+  const unplanned = b.goals.filter((s) => s.unplanned)
+  if (unplanned.length === 0) return `Every goal had something on the week.`
+  return `Nothing planned ${when} for ${list(unplanned.map((s) => `${s.goal.label} (${s.lastTouched ? `last touched ${formatWeekShort(s.lastTouched)}` : 'never'})`))}.`
 }

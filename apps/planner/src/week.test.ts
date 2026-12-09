@@ -1,3 +1,4 @@
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppData, Block, DayKey, Routine, Week } from './types'
 import { canStartNextWeek, dealAcross, earlyRollover, nextWeekStart, repeatLabel, rolloverIfNeeded, stableId, stampRoutines, trimRoutine, weekdaysAhead } from './week'
@@ -125,24 +126,24 @@ describe('weekdaysAhead', () => {
 
 describe('dealAcross', () => {
   /** A fixed sequence stands in for Math.random, so the shuffle is repeatable. */
-  const fixed = (...seq: number[]) => {
+  const repeatingSequence = (...seq: number[]) => {
     let i = 0
     return () => seq[i++ % seq.length]
   }
 
   it('gives every day one before any day gets a second', () => {
     const days = ['mon', 'tue', 'wed'] as const
-    const out = dealAcross(days, 7, fixed(0.1, 0.7, 0.4, 0.9, 0.2))
+    const out = dealAcross(days, 7, repeatingSequence(0.1, 0.7, 0.4, 0.9, 0.2))
     expect(out).toHaveLength(7)
     const count = (d: string) => out.filter((x) => x === d).length
-    expect([count('mon'), count('tue'), count('wed')].sort()).toEqual([2, 2, 3])
+    expect([count('mon'), count('tue'), count('wed')].toSorted()).toEqual([2, 2, 3])
     expect(new Set(out.slice(0, 3)).size).toBe(3)
     expect(new Set(out.slice(3, 6)).size).toBe(3)
   })
 
   it('shuffles, so the first item does not always go to Monday', () => {
     const days = ['mon', 'tue', 'wed', 'thu', 'fri'] as const
-    const firsts = new Set(Array.from({ length: 40 }, (_, i) => dealAcross(days, 1, fixed((i * 0.37) % 1, (i * 0.61) % 1, (i * 0.83) % 1))[0]))
+    const firsts = new Set(Array.from({ length: 40 }, (_, i) => dealAcross(days, 1, repeatingSequence((i * 0.37) % 1, (i * 0.61) % 1, (i * 0.83) % 1))[0]))
     expect(firsts.size).toBeGreaterThan(1)
   })
 
