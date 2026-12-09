@@ -461,7 +461,7 @@
               "type": "string"
             },
             "kind": {
-              "enum": ["vault", "works", "skills"],
+              "enum": ["vault", "works", "skills", "planner"],
               "type": "string"
             },
             "origin": {

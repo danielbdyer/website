@@ -82,6 +82,10 @@ This is the bar for every transform over an aggregate — a verb, a fold handler
 
 ---
 
+**18. Nothing built around an in-between state.** Danny's words, on a line in the planner's Settings that let the log be downloaded for the fabric while Cloudflare was not set up yet: "we shouldn't ever stop a feature at an intermediate state and build around it." When a feature waits on a step not yet taken (a setup, a deploy, a decision of Danny's), the work finishes the feature as it will stand and names the waiting step; it does not put a bridge across the gap into the room. A workaround that reaches the surface Danny lives in is plumbing in the room, and the room is not the place for it. *(Danny, 2026-12-09; `apps/planner/EPIC.md` Phase 3.)*
+
+---
+
 ## Where the Ground Is
 
 | Concern | File |

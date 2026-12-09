@@ -1,0 +1,13 @@
+{
+  // The house's compiler bar (the root tsconfig.json), over the files written here rather than
+  // harvested (DECISIONS.md D-008). A folder joins `include` when it is written to the bar.
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.house.tsbuildinfo",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true
+  },
+  "include": ["src/log", "src/sync", "src/fabric"]
+}

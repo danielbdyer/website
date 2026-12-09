@@ -41,6 +41,9 @@
     "dist",
     ".claude/**",
     "test-results/**",
-    "playwright-report/**"
+    "playwright-report/**",
+    // The fabric's memory index: generated from the log by `reflect` and
+    // `fabric index`, ignored by git, and not prose anyone wrote.
+    "fabric/.memory/**"
   ]
 }

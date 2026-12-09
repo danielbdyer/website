@@ -6,6 +6,7 @@
 #   - check        (typecheck, lint, vitest, build, size-limit)
 #   - playwright   (smoke + comprehensive Playwright suite)
 #   - lighthouse   (perf/a11y/bp/seo floors per lighthouserc.cjs)
+#   - planner      (apps/planner: its receipts, lint, types, tests, build)
 # Visual regression is part of `playwright`; the first PR after the spec
 # is added must update snapshots, after which baseline drift is flagged.
 #
@@ -72,6 +73,33 @@ jobs:
           name: dist-client
           path: dist/client/
           retention-days: 1
+
+  # The planner (apps/planner, DECISIONS.md D-008) is Sarah Drasner's
+  # badumching, harvested, under its own config: its receipts, her lint,
+  # its types, its tests, its build. The house's own gates in `check`
+  # reach its files one by one, through the ratchet in eslint.config.js.
+  planner:
+    name: Planner (receipts, lint, types, tests, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Receipts, lint, types, tests
+        run: pnpm planner:check
+
+      - name: Build
+        run: pnpm --filter @dbd/planner build
 
   playwright:
     name: Playwright (smoke + comprehensive)

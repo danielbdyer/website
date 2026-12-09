@@ -36,10 +36,12 @@ export type Decision = (typeof DECISIONS)[number];
 export const CHANGE_TARGETS = ['prompt', 'skill', 'verb', 'policy'] as const;
 export type ChangeTarget = (typeof CHANGE_TARGETS)[number];
 
-/** Where a space's contents come from besides the log. Each kind has one
- *  adapter in the rim; the operator blesses a source into his space the
- *  way he blesses a verb, and blessing a source is disclosing it. */
-export const SOURCE_KINDS = ['vault', 'works', 'skills'] as const;
+/** Where a space's contents come from besides the log: the vault's
+ *  claims, the house's works, the skills, and the planner's weeks and
+ *  pages (D-009). Each kind has one adapter in the rim; the operator
+ *  blesses a source into his space the way he blesses a verb, and
+ *  blessing a source is disclosing it. */
+export const SOURCE_KINDS = ['vault', 'works', 'skills', 'planner'] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 /** Who wrote an event when no session or sovereign did. */
@@ -250,7 +252,8 @@ export type Reflection = z.infer<typeof reflectionSchema>;
 // ─── Sources ──────────────────────────────────────────────────────
 
 /** A place a space reads from: a vault of claims, a house of works, a
- *  folder of skills. Read only once blessed. */
+ *  folder of skills, the planner's weeks and pages. Read only once
+ *  blessed. */
 export const sourceSchema = z.object({
   id,
   space: id,
@@ -356,7 +359,11 @@ export type WeakReference = z.infer<typeof weakReferenceSchema>;
 // who wrote it, and, when something did, what caused it. The projection
 // in log.ts folds these into state.
 
-const eventBase = z.object({
+/** The envelope every event wears: its step in the tenant's log, when it
+ *  was recorded, the space it belongs to, who wrote it, what caused it,
+ *  and why. Exported so a surface with its own kinds (the planner,
+ *  `DECISIONS.md` D-007) shares the envelope without sharing the store. */
+export const eventEnvelope = z.object({
   step,
   at,
   space: id,
@@ -364,6 +371,8 @@ const eventBase = z.object({
   causedBy: id.optional(),
   because: because.optional(),
 });
+export type EventEnvelope = z.infer<typeof eventEnvelope>;
+const eventBase = eventEnvelope;
 
 /** The union of event kinds, before the provenance refinement. The
  *  JSON Schema and the kind list are read from this; parsing goes

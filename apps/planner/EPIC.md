@@ -1,0 +1,161 @@
+# The epic: the week, on the fabric
+
+*Named 2026-12-08, with Danny. Downstream of [HARVEST.md](./HARVEST.md), which says where this code came from, and of the house the planner lives in: `FABRIC.md`, `CORPUS.md`, the charter in `AGENTS.md`, and `DECISIONS.md` D-007 and D-008, all at the repository's root.*
+
+---
+
+## The aim
+
+In Danny's words, the leading objective is "my own self-expression and presence and reflection and ease of attending-to-something being anchored by a medium designed to receive it."
+
+Sarah Drasner's planner already moves the way that asks for. You open the week and type. It keeps what you write without asking what kind of thing it is. What's unfinished comes back on Monday, into Notes, without being chased. That flow is the solved problem, and this epic stands on it. Underneath it goes the fabric's foundation: one append-only log per person, where every change is an event that says who made it. Around it goes Cloudflare in place of Supabase. Then, small change by small change and at the speed agents work, the planner becomes Danny's own.
+
+The fabric stays behind the wall. Writing something down never asks for structure. Meaning, sorting and the graph come later, and only when they're asked for.
+
+## The mission *(locked 2026-12-08)*
+
+In Danny's words: "Let's iterate powerfully and masterfully towards the successful and bold and complete completion of the epic, stopping to celebrate functionality milestones with demonstrations. Let's make this into the app you think it could be, and let's lock that mission in for now."
+
+So the epic runs to its end, and every milestone that works is shown working, with a bench, a screenshot or a recording, before it's called done. The agent carries the vision of what the planner could be. The names, and what to cut, stay Danny's.
+
+1. **Nothing typed is lost.** *(shown 2026-12-08: half a thought on Monday's "+ Add", the tab closed mid-word, the tab reopened, and the thought was there; every keystroke on both paths reaches the log within the budget at five years.)* Half a thought on "+ Add", the tab closed, the tab reopened, and the thought is still there. The bench stays flat at five years.
+2. **The planner wears the house.** Umber, paper, the house's serifs, in light and dark. *(shown 2026-12-08: a fresh planner opens in the House look, light and dark; Sarah's Clean and Modern stay one tap away in Settings.)* `src/house.css` lays the house's material over her layout without changing a shape: the site's palette and grain, Newsreader for headings and Literata for what's read, labels in small capitals, the day's number in italic, a warm light on today. Where her default cover photo stayed with her, the house hangs its own sky (dawn on paper by day, stars by night) with the site's figure turning once a minute. `src/house.ts` crossfades the colors over half a second when the theme or the look really changes, never on opening. Getting there brought Sarah's Sidebar and App to the house's bar first, each checked step by step in a browser against the original.
+3. **Two devices, one week.** *(shown 2026-12-08: two browsers against the planner's Worker under `wrangler dev`. The second opened on the first one's week. Taken offline, it kept "Call Mom about the cello" while the first added "Walk by the water", and Settings said "offline, 26 changes kept here to send". Back online, both held all three, in step. Then ", then tea" typed on one appeared on the other as it was typed.)* Two browsers converge through a Durable Object, and edits made offline land on reconnect.
+4. **The fabric reads the week.** *(shown 2026-12-09: in a browser against the Worker under `wrangler dev`, three lines typed on Monday, and "Stretch before the standup" added on Tuesday by an agent through the planner's WebMCP tool, with its reason. `to-fabric` pulled the log from the server and, again, from a file holding the same export: the two folders were identical byte for byte, and so was a third run. The week's file read as written, its frontmatter naming when it was first and last written and by whom, the agent's line marked "added by agent:webmcp". In a throwaway fabric, never Danny's own, the planner was proposed and blessed, and a `slice` over the fabric's MCP server held the week and the pages with something in them.)* A session's slice shows what Danny wrote.
+5. **Made his.** The debt grammar softened, voice first-class, and the planner's functions at the house's bar.
+
+---
+
+## The requirement that stays
+
+**Keystroke budget: p99 time from a keystroke to its persisted write is at most 16 ms.** Danny keeps this as a nice-to-have requirement. A surface that lags, or drops a thought, agitates the nervous system, and a medium built to receive shouldn't do either. `bench/keystroke.mjs` measures it in a real browser (`pnpm --filter @dbd/planner bench`). Any change to the write path reports its numbers, and says which machine produced them.
+
+### Where it stands (2026-12-08, the harvest as taken)
+
+Measured with `npm run bench` on 4 vCPU (Intel Xeon @ 2.30 GHz), headless Chromium via Playwright 1.63, Node 22. Each run is 120 keystrokes, 70 ms apart, into the built app.
+
+| Path | Planner | Document | Keys persisted | p50 ms | p95 ms | p99 ms | max ms |
+|---|---|---|---|---|---|---|---|
+| Editing an item | fresh | 3 KB | 120 of 120 | 1.2 | 1.5 | 2.1 | 4.3 |
+| Editing an item | a year | 473 KB | 120 of 120 | 3.2 | 4.3 | 4.7 | 4.8 |
+| Editing an item | five years | 2,368 KB | 120 of 120 | 11.7 | 14.7 | 15.8 | 16.7 |
+| A new item on "+ Add" | any size | — | 0 of 120 | — | — | — | — |
+
+What the numbers say:
+
+- **Editing an item meets the budget today, but the cost grows with everything ever written.** Each keystroke serializes and stores the whole planner. That's about 5 ms per megabyte, so five years in, p99 sits at the edge. Browser storage tops out near 5 MB, which closes the door entirely a few years after that, and photos bring it sooner.
+- **A new item is held only in memory until Enter.** The day card's "+ Add" line keeps its text in component state, so a closed tab loses a thought mid-sentence. Once Enter is pressed, the line persists in 1.1 ms (fresh), 5.2 ms (a year) and 14.8 ms (five years).
+
+Both have one cure. In an append-only log, a keystroke costs the size of the keystroke, not the size of your life.
+
+### After the move into the house (2026-12-08, Vite 8)
+
+The same machine and the same run, after the toolchain moved to Vite 8 and Vitest 4. Editing an item persists at p99 2.3 ms fresh, 4.8 ms at a year and 16.6 ms at five years; the Enter on "+ Add" persists in 1.4, 5.0 and 16.3 ms. The write path didn't change, so the five-year figure is the same cost landing on either side of 16 ms from run to run.
+
+### With the log beneath (2026-12-08, Phase 1)
+
+The same machine and the same run, with each keystroke appended to the log in IndexedDB as one event. "Persisted" is stricter now: the IndexedDB transaction has completed, not only `localStorage.setItem` returned. Editing an item persists at p99 12.1 ms fresh, 8.9 ms at a year and 8.0 ms at five years, at p50 3.1, 3.2 and 4.3 ms. Each keystroke writes about 323 bytes, whatever the planner's size: at five years it used to write the whole 2.4 MB document. The cost no longer grows with the planner; what remains is the browser's own, and varies from run to run. Then the "+ Add" line began keeping what's on it as it's typed, each keystroke a `planner.drafted` event of about 198 bytes. With that, the same run persists every key on both paths. p99 is 15.7, 12.7 and 7.2 ms editing, fresh, at a year and at five years. It is 9.2, 11.6 and 9.8 ms on "+ Add", and the Enter that enters the line takes 10.9, 9.1 and 8.9 ms. The fresh planner's p99 sits nearest the line, and it holds the least: that's the browser's variance, not the planner's size.
+
+### With the sync (2026-12-08, Phase 2)
+
+A different container, also 4 vCPU, headless Chromium, the same run. Every keystroke now also goes to the sync before anything waits. On this machine, with the sync on and no server to reach (the way a device works offline), editing an item persists at p99 18.2, 18.2 and 18.0 ms, fresh, at a year and at five years, and p50 sits near 10 ms. With the sync switched off, the same build measures 18.0, 18.1 and 17.7 ms. And the commit before Phase 2 (eb72094), measured on this machine in the same hour, gives 18.1, 18.5 and 18.1 ms. So the sync adds nothing the bench can see. But this machine misses the budget by about 2 ms whatever is running, and a fresh planner costs it as much as five years. That points at the machine, with the planner's own cost still flat. Over the budget is over the budget, though, so it's held below until it's measured on a machine Danny uses.
+
+---
+
+## The phases
+
+Each phase is the smallest real version of itself, and says when it's done.
+
+### Phase 0 — The harvest *(done 2026-12-08)*
+
+Sarah's code was taken by receipt, it builds, her 145 tests pass, and the instrument measures where it stands. See HARVEST.md.
+
+### Phase 0½ — Into the house *(done 2026-12-08)*
+
+The planner left its private repository for the house, at `apps/planner`, with its history. Its toolchain moved to the house's majors, it runs in CI as its own job, and the house's lint reaches its files one by one through the ratchet. `scripts/harvest.mjs pull` takes Sarah's later work in, three ways. See the house's `DECISIONS.md` D-008.
+
+### Phase 1 — The log beneath the week *(done 2026-12-08)*
+
+Every change already flows through one function: the store's `update()`. There, each change becomes one event appended to a local log in IndexedDB. Events use the fabric's envelope: step, time, space, actor, what caused it, a `because` for agent events, kind and payload. The planner document becomes a projection of the log, checkpointed so loading doesn't replay forever. The "+ Add" line writes as you type, so nothing typed lives only in memory.
+
+The event grain starts generic. Sarah's `merge.ts` already gives every block an id and a place (`flatten`, `skeleton`, `rebuild`), so one event kind can carry a block-level diff of each change, with no rewrite of the store's actions. Richer kinds, such as a note captured or a to-do done, get minted later, when something needs to read that meaning.
+
+Typing is `author:danny`. A tool call from an assistant is `agent:<session>` and carries its `because`, as the fabric requires of every agent event. Each tool that changes the week offers the agent a `because` to fill in, and when it gives none the log says which tool acted and with what (`src/agents.ts`). A browser agent's calls through WebMCP are `agent:webmcp`. The voice assistant's calls (`geminiLive.ts`) are still written as Danny's until that file is rewritten to the house's bar, which the voice work in "Making it Danny's" brings.
+
+The planner shares the fabric's envelope, not its store. The fabric's own projection re-reads its whole log on every call, and that costs more the longer the log gets: the house's `DECISIONS.md` D-006 measured 213 ms at 2,014 events. A planner writing one event per keystroke would pass that limit within an afternoon. So the planner's projection advances one event at a time as each is appended, and a keystroke never re-reads the log.
+
+*Done when:* every keystroke on both paths persists; p99 is at most 16 ms at five years' size and stays flat as the planner grows; the same log always projects the same planner (a property test); and a log exported, then imported into a fresh process, projects an identical planner.
+
+### Phase 2 — Cloudflare in place of Supabase *(done 2026-12-08; deploying waits on Danny's Cloudflare setup)*
+
+- One Worker (`worker/index.ts`, `wrangler.jsonc`), and one Durable Object per person (`worker/room.ts`). The Durable Object keeps the log in its own SQLite (`worker/sqlite.ts`) and gives each event its place, so every device folds the same log in the same order.
+- Hibernating WebSockets replace Supabase Realtime. A room with no one typing costs nothing.
+- Cloudflare Access, with an email one-time code, replaces magic-link accounts. The Worker checks Access's signed token itself (`worker/auth.ts`), so the planner has no sign-in of its own.
+- R2 holds cover images and photos, each under the sha-256 of its bytes.
+
+How a device takes part (`src/sync/`). The device's own log doubles as its outbox: an event in it that the shared log doesn't hold yet is pending, and goes up on every hello until the server sends it back in its place. What the server sends is kept beside the device's log, so a device opened offline shows the planner as it last heard it, with what it wrote since laid on top (`replica.ts`, `client.ts`). Lists change by insert, move and remove, each naming one item and the one it follows, so two devices adding to the same day both keep what they added. A device that has never shared, meeting a planner that already exists, takes it, and keeps what it wrote alone in its own log, unsent. The keys a device holds for other services (Anthropic, Unsplash, Gemini) stay on that device and never enter the shared log (`secrets.ts`). Events too big for one message travel as pieces (`protocol.ts`). Writing never waits: an event is handed to the sync before anything is awaited, and the server's changes are laid under it.
+
+`sync.ts`, `supabase.ts`, the account screens and the sign-in handoff are gone, and with them the last-write merge of whole documents and the backups it needed: the log is the backup now. Settings says, in one line, how the planner is kept.
+
+To deploy, Danny sets up, once: an Access application (self-hosted, email one-time code, a policy allowing his address) on the planner's hostname, with its AUD tag and the team host going into `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` in `wrangler.jsonc`; an R2 bucket, `planner-images`; and a route or custom domain for the `planner` Worker, the same hostname Access covers. Then `pnpm --filter @dbd/planner build`, and `npx wrangler deploy` from `apps/planner`, which applies the Durable Object's first migration. Locally, `pnpm --filter @dbd/planner worker:dev` runs the whole thing with `.dev.vars` (from `.dev.vars.example`) naming the person. `DEV_TENANT` is never set in production.
+
+*Done when:* two devices converge whatever the interleaving (a property test: `src/sync/replica.test.ts`, three devices, 400 random schedules of edits, outages and partial deliveries), edits made offline land on reconnect (`src/sync/client.test.ts` and the two-browser demonstration), and no Supabase dependency remains.
+
+### Phase 3 — The fabric reads the planner *(done 2026-12-09; reading Danny's own waits on his blessing)*
+
+The fabric gains a `planner` source (`DECISIONS.md` D-009), so a session's `slice` and `recall` can see what Danny wrote. The fabric reads; it never asks Danny for structure.
+
+- **The planner renders itself.** `src/fabric/` turns the log into markdown: one file per week and one per page that holds something, the text as Danny wrote it (`text.ts` carries his bold, italics and links across), under the day or the entry it sits in, with frontmatter saying when it was first and last written and who wrote in it (`provenance.ts`, one pass over the log). A line an agent added says so. A picture carries its caption, never its bytes. It reads the document through its own forgiving schema (`document.ts`), so a planner saved years ago still renders. It's pure, and tested, a property among the tests: the same log, the same folder, and no line lost.
+- **The log comes from the Durable Object.** The Worker answers `GET /export`, behind Access, with the shared log alone (`src/fabric/export.ts`): the folder is always made from what was written, never from a snapshot. Keys are stripped on the way out, as the sync strips them. `to-fabric` also reads the same export from a file. Nothing about the fabric shows in the planner: a "Download the log, for the fabric to read" line in Settings was tried and taken out. It put the plumbing in the room he writes in, and it was built around an in-between state (Cloudflare not set up yet), which the epic doesn't do.
+- **One command brings it in.** `pnpm --filter @dbd/planner to-fabric <address or file> [folder]` writes the folder to `fabric/.memory/planner/`, ignored by git and made anew, whole, each time; it refuses to replace a folder holding anything it didn't make. From the server it presents Danny's own Access token: `CF_ACCESS_TOKEN`, or what `cloudflared access token` gives once `cloudflared access login <address>` has been run. Access needs nothing new.
+- **The fabric reads the folder** like its other sources (`packages/fabric/src/node/sources.ts`, `readPlanner`): proposed, blessed by Danny, then part of every `slice` of his space, and indexed by qmd where qmd is installed, under the same ids.
+
+For Danny, once: `pnpm fabric propose source planner fabric/.memory/planner`, then `pnpm fabric bless source/planner/planner`. Then, whenever he wants the fabric to see the week, `pnpm --filter @dbd/planner to-fabric <the planner's address>`.
+
+*Done when:* a session's `slice` of Danny's space, with the planner blessed, shows the week he wrote, with when he wrote it and which lines an agent added; and the folder is rebuilt identically from the same log.
+
+### Alongside, from now — Making it Danny's
+
+At agent speed, in small diffs, each toward something Danny needs:
+
+- rewrite, file by file, every function that fails the house's bar, until the ratchet has nothing left to ignore and the planner is all Danny's. At the move, 40 functions ran over the 80-line limit, the longest 948 lines in the store. Touching a harvested file brings all of it to the bar in the same change; for the large ones, the rewrite goes first in a change of its own, so the history reads rewrite, then feature;
+- filter out the features he doesn't use (social pages, boards, Gantt, kickoff, calendar and screenshot import are kept only for now);
+- soften what reads as debt: a carried item's count of weeks, the hours-against-capacity tally;
+- make voice capture first-class;
+- bring in the house's material: umber, paper grain, its two serifs;
+- give it a name and a mark of its own.
+
+Every harvested file a change touches carries the notice that it was modified (see HARVEST.md), and from then the house's whole bar holds it.
+
+---
+
+## Held, each with what would end the wait
+
+- **The name.** `planner` is a placeholder. *Trigger:* Danny's word.
+- **Event kinds beyond the generic change.** *Trigger:* the first reader, an agent or the fabric, that needs meaning a block diff doesn't carry.
+- **A conflict policy finer than block by block.** Two devices editing the same item at once: the later edit, in the log's order, wins that item. *Trigger:* the first conflict that's actually felt.
+- **Undo across devices.** Undo steps back through whole snapshots of this device's planner, so undoing just after another device's change can take that change back too. *Trigger:* undo making a remote change disappear, once, for real.
+- **Two tabs offline.** Each tab sends what it wrote, but a tab that closes offline leaves its unsent changes to the next tab that opens; one that had already moved its floor past them can miss them until they're found in the local log. *Trigger:* a lost change traced to two tabs.
+- **The timing of keystrokes as data.** The fabric's charter asks capture to keep inter-keystroke intervals. *Trigger:* Danny wanting them.
+- **Pruning the dormant shapes** for boards, Gantt and social pages in the types and the store. *Trigger:* Phase 1's event schema, or filtering those features out.
+- **Sarah's later work.** `scripts/harvest.mjs pull` merges it in three ways, from the version each file started from; `take` brings in a file she adds. *Trigger:* she publishes something wanted.
+- **What the Microsoft sign-in and three.js are for.** `@azure/msal-browser` and `three` came with the harvest, and are worth understanding before they're kept or cut. *Trigger:* Danny's revisit.
+- **The bench in CI.** *Trigger:* Phase 1 touching the write path.
+- **The pull, on its own.** `to-fabric` runs when Danny runs it; a session sees the week as it was at the last pull. *Trigger:* a session reading a week that's out of date, or Danny wanting it at session start (D-009 reopens).
+- **An export in parts.** `GET /export` answers the whole log in one response, and Settings reads the whole log into one file. Five years of typing renders in under a second, so neither strains yet. *Trigger:* an export past tens of megabytes, or one the Worker can't hold in memory.
+- **The budget on this machine.** The container that measured Phase 2 misses 16 ms by about 2 ms on every build, the one before the sync included (see "With the sync"). *Trigger:* a measurement on Danny's own machine, or a container that measures as the earlier one did.
+
+---
+
+## What stays true
+
+| Id | Invariant | Checked by |
+|---|---|---|
+| INV-PLN-001 | Nothing typed lives only in memory: every keystroke that changes what's on screen reaches the log | `bench/keystroke.mjs`, every key on both paths |
+| INV-PLN-002 | p99 keystroke to persisted write is at most 16 ms at five years' size | `bench/keystroke.mjs` |
+| INV-PLN-003 | The same log always projects the same planner | `src/log/adapter.test.ts`, a property test |
+| INV-PLN-004 | Writing never waits on the network | the sync design (Phase 2) |
+| INV-PLN-005 | Nothing asks for structure at the moment of writing | review, against the aim |
+| INV-PLN-006 | An agent's change says who and why, and can be taken back whole | the event schema; `undo_last` |
+| INV-PLN-007 | Every harvested file changed since the harvest carries the notice | `pnpm planner:check`, and CI's `planner` job |
+| INV-PLN-008 | Every harvested file changed here meets the house's bar in full | the ratchet in the house's `eslint.config.js`, in `pnpm lint` |

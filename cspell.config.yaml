@@ -20,6 +20,14 @@ ignorePaths:
   # and shouldn't trip the spell guard. (`dist/**` only matches
   # the top-level dist; the harness lives under packages/.)
   - packages/**/dist/**
+  # The planner (apps/planner, DECISIONS.md D-008). Sarah Drasner's
+  # harvested code keeps its own vocabulary until a file of it is
+  # rewritten to the house's bar; the planner's own documents and
+  # manifests are checked like any other.
+  - apps/**/dist/**
+  - apps/planner/src/**
+  - apps/planner/public/**
+  - apps/planner/harvest.json
 words:
   # People + places named in works and content
   - Bouteneff
@@ -133,6 +141,25 @@ words:
   - xerophile
   - dataviz
   - scannability
+
+  # The planner's vocabulary (apps/planner, DECISIONS.md D-007, D-008):
+  # where it came from, and the names of what it carries
+  - badumching
+  - indexeddb
+  - checkpointed
+  - Drasner
+  - Gantt
+  - msal
+  - oxlint
+  - oxlintrc
+  - rimshot
+  - supabase
+  - webmcp
+  - workback
+  # The planner's Worker (apps/planner/worker): SQL, headers and hosts it names
+  - AUTOINCREMENT
+  - cloudflareaccess
+  - nosniff
 
   # Aesthetic-reference proper nouns and historical terms used in
   # CONSTELLATION_DESIGN.md's Aesthetic References section. Spelled

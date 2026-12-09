@@ -7,6 +7,24 @@ import reactCompiler from 'eslint-plugin-react-compiler';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import unicorn from 'eslint-plugin-unicorn';
 import boundaries from 'eslint-plugin-boundaries';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+// ── The planner's ratchet (DECISIONS.md D-008) ─────────────────
+// apps/planner is Sarah Drasner's badumching (Apache-2.0), harvested
+// byte for byte, each file recorded in apps/planner/harvest.json. Her
+// code enters the house below the house's bar. A harvested file that
+// carries the notice "Modified from badumching" has been changed here,
+// and a file changed here meets the bar in full; until then it is
+// ignored. The mark is the one apps/planner/scripts/harvest.mjs checks
+// for. Files written here from the start are held to the bar at birth.
+const PLANNER = path.join(import.meta.dirname, 'apps/planner');
+const NOTICE_MARK = 'Modified from badumching';
+const awaitingRatchet = JSON.parse(readFileSync(path.join(PLANNER, 'harvest.json'), 'utf8'))
+  .files.map(({ path: file }) => path.join(PLANNER, file))
+  .filter((file) => /\.tsx?$/.test(file) && existsSync(file))
+  .filter((file) => !readFileSync(file, 'utf8').includes(NOTICE_MARK))
+  .map((file) => path.relative(import.meta.dirname, file));
 
 export default tseslint.config(
   {
@@ -20,6 +38,12 @@ export default tseslint.config(
       // dom-types narrowing) and is dev-only — outside the
       // type-checked surface that lints govern.
       'packages/sky/harness/**',
+      // The planner Worker's end-to-end script: a Node script run by hand,
+      // like the house's scripts/ and the planner's bench/, which the
+      // linted surface leaves out too.
+      'apps/planner/worker/e2e.mjs',
+      // The planner's ratchet: harvested files not yet changed here.
+      ...awaitingRatchet,
     ],
   },
 
@@ -152,9 +176,17 @@ export default tseslint.config(
   // the engine share (CATHEDRALS.md §"Preferences" 5). The fabric
   // (@dbd/fabric) is held to it as well: its schema and its fold are
   // pure, and its Effect programs describe effects without performing
-  // them (FABRIC.md §"Invariants").
+  // them (FABRIC.md §"Invariants"). The planner's files are held to it
+  // one by one, as each is changed here (the ratchet at the top); its
+  // Worker (apps/planner/worker), written here, in full.
   {
-    files: ['src/**/*.{ts,tsx}', 'packages/slice/src/**/*.ts', 'packages/fabric/src/**/*.ts'],
+    files: [
+      'src/**/*.{ts,tsx}',
+      'packages/slice/src/**/*.ts',
+      'packages/fabric/src/**/*.ts',
+      'apps/planner/src/**/*.{ts,tsx}',
+      'apps/planner/worker/**/*.ts',
+    ],
     ignores: ['**/*.test.{ts,tsx}', 'src/test/**'],
     rules: {
       'no-restricted-syntax': [

@@ -7,12 +7,12 @@ import type { Source, SourceKind } from '../schema';
 
 // ─── The sources, read from disk ──────────────────────────────────
 //
-// Three adapters, one per source kind, each a function from a path to
+// Four adapters, one per source kind, each a function from a path to
 // the parts of a slice: axes, nodes, edges. They read markdown with
-// frontmatter and wikilinks — the one shape the vault, the house, and
-// the skills already share — and they invent nothing: an edge is drawn
-// only when both ends are in the parts. The composite in the graph
-// module merges parts into a slice.
+// frontmatter and wikilinks — the one shape the vault, the house, the
+// skills, and the planner's rendered weeks already share (D-009) — and
+// they invent nothing: an edge is drawn only when both ends are in the
+// parts. The composite in the graph module merges parts into a slice.
 
 export const emptyParts: SliceParts = { axes: [], nodes: [], edges: [] };
 
@@ -46,6 +46,11 @@ const asStrings = (value: unknown): readonly string[] =>
 
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' && value.length > 0 ? value : undefined;
+
+/** A frontmatter time as an instant: js-yaml reads an unquoted ISO
+ *  timestamp as a `Date`, a quoted one as a string. */
+const instant = (value: unknown, fallback: string): string =>
+  value instanceof Date ? value.toISOString() : (asString(value) ?? fallback);
 
 const unwrap = (link: string): string => link.replace(/^\[\[/, '').replace(/\]\]$/, '').trim();
 
@@ -152,8 +157,7 @@ export const readWorks = async (root: string, asOf: string): Promise<SliceParts>
     const relative = path.relative(root, document.file).replace(/\.md$/, '');
     const [room, slug] = relative.split(path.sep);
     if (!room || !slug || document.front.draft === true) return [];
-    const date = document.front.date;
-    const createdAt = date instanceof Date ? date.toISOString() : (asString(date) ?? asOf);
+    const createdAt = instant(document.front.date, asOf);
     return [
       {
         id: `${room}/${slug}`,
@@ -210,10 +214,43 @@ export const readSkills = async (root: string, asOf: string): Promise<SliceParts
   return { axes: [], nodes, edges: [] };
 };
 
+// ─── planner: the weeks and pages Danny wrote ─────────────────────
+
+const PLANNER_NODE = 'planner/';
+
+/** The planner's folder, rendered from its log (D-009): one file per
+ *  week and per page, the path under the root the node's name, `title`,
+ *  `kind`, `written`, and `summary` from the frontmatter. The planner
+ *  writes no wikilinks yet; any it does are declared edges. */
+export const readPlanner = async (root: string, asOf: string): Promise<SliceParts> => {
+  const documents = await readMarkdown(root, true);
+  const entries = documents.map((document) => {
+    const stem = path.relative(root, document.file).replace(/\.md$/, '').split(path.sep).join('/');
+    return {
+      id: `${PLANNER_NODE}${stem}`,
+      title: asString(document.front.title) ?? path.basename(document.file, '.md'),
+      kind: asString(document.front.kind) ?? 'planner',
+      summary: asString(document.front.summary),
+      createdAt: instant(document.front.written, asOf),
+      links: wikilinks(document.body),
+    };
+  });
+  const nodes: readonly SliceNode[] = entries
+    .map(({ links: _links, summary, ...node }) => ({
+      ...node,
+      axes: [],
+      ...(summary === undefined ? {} : { summary }),
+      group: 'planner',
+    }))
+    .toSorted(byId);
+  return { axes: [], nodes, edges: linkEdges(entries, (link) => `${PLANNER_NODE}${link}`) };
+};
+
 const readers: Readonly<Record<SourceKind, (root: string, asOf: string) => Promise<SliceParts>>> = {
   vault: readVault,
   works: readWorks,
   skills: readSkills,
+  planner: readPlanner,
 };
 
 /** One blessed source, read. A path that is not there yields nothing

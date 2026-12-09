@@ -1,0 +1,10 @@
+planner
+Copyright 2026 Daniel Dyer
+
+This product includes software from badumching
+(https://github.com/sdras/badumching), copyright Sarah Drasner,
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The files taken from badumching, and the upstream commit they came from, are
+listed in harvest.json and described in HARVEST.md. A harvested file changed
+since then carries a notice saying so ("Modified from badumching ...").

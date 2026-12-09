@@ -33,3 +33,10 @@ staged_ts=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(ts|ts
 if [ -n "$staged_ts" ]; then
   pnpm exec vitest related --run $staged_ts
 fi
+
+# The planner (apps/planner, DECISIONS.md D-008) keeps its own test
+# config: its tests that touch the staged files run there.
+staged_planner=$(echo "$staged_ts" | grep '^apps/planner/' | sed 's#^apps/planner/##' || true)
+if [ -n "$staged_planner" ]; then
+  pnpm --filter @dbd/planner exec vitest related --run $staged_planner
+fi

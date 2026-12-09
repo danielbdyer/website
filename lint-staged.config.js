@@ -13,12 +13,17 @@
 // per commit. The three repo-scoped scripts whose findings aren't
 // per-file (component shapes, spec wikilinks, the voice guard) still
 // run in the hook — they finish in well under a second.
+//
+// The planner (apps/planner, DECISIONS.md D-008) holds Sarah Drasner's
+// harvested code, which each checker's own ignore list keeps out until a
+// file is changed here. The flags below let a commit that stages only
+// such files pass quietly, rather than fail for having nothing to check.
 export default {
-  '*.{ts,tsx}': ['eslint --fix', 'prettier --write'],
+  '*.{ts,tsx}': ['eslint --fix --no-warn-ignored', 'prettier --write'],
   '*.{js,cjs,mjs,json}': ['prettier --write'],
-  '*.css': ['prettier --write', 'stylelint --fix'],
+  '*.css': ['prettier --write', 'stylelint --fix --allow-empty-input'],
   '*.md': ['markdownlint-cli2'],
-  '*.{ts,tsx,md,mdx,css,yaml,json}': ['cspell --no-progress'],
+  '*.{ts,tsx,md,mdx,css,yaml,json}': ['cspell --no-progress --no-must-find-files'],
   '*': ['secretlint'],
   // Any change to the design tokens triggers the contrast linter so a
   // token edit can't be committed under-contrast. The script reads the

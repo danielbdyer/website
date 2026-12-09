@@ -1,0 +1,33 @@
+{
+  // The planner's own Worker (EPIC.md Phase 2), apart from the site's (the root wrangler.jsonc): the
+  // built planner as static assets, the sync and the images through worker/index.ts.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "planner",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The planner's own address, behind Cloudflare Access. A placeholder, like the planner's name: it
+  // moves when Danny names it. No workers.dev address or preview URLs, so Access is the only door.
+  "routes": [{ "pattern": "planner.danielbdyer.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/sync", "/export", "/images/*"]
+  },
+  // One room per person, holding their log in its own SQLite.
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "PlannerRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PlannerRoom"] }],
+  // Cover images, under each person's email.
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "planner-images" }],
+  "vars": {
+    // Cloudflare Access: the team's host and the planner application's audience (AUD) tag, which
+    // every token Access signs for the planner carries. Neither is a secret. DEV_TENANT is never
+    // set here; with these filled, it is never read.
+    "ACCESS_TEAM_DOMAIN": "danielbdyer.cloudflareaccess.com",
+    "ACCESS_AUD": "7b6588f4e411a3684e3935626b069a728b96784daa5d5da57e876342cafb6399"
+  }
+}

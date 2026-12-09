@@ -134,6 +134,8 @@
 
 **Held, with a number.** The fabric has no capture surface. The author captures in an editor into git; the agent's capture is `reflect`, which is structured by design and is therefore not capture under the charter's own definition. The smallest real version is a `note` verb taking one string and nothing else, whose latency is the file log's append, and it is held in `FABRIC.md` §"Held" with its trigger (Danny's word). What can be said in numbers today: an in-process `reflect` end to end, over a two-hundred-event in-memory log, has a p95 of 5.5 ms (D-006's bench); the file log's append is one `appendFile`; the terminal's cold start (`pnpm fabric log`, tsx, this container) is 1.34–1.42 s, which is the number a capture command would have to beat and is why capture through the CLI is not the answer.
 
+**Trigger fired, 2026-12-08.** Danny gave the word. Capture comes through a planner harvested from badumching, with the fabric's envelope beneath it. Its bench puts editing at p99 2.1 ms fresh and 15.8 ms after five years of use, and finds that a new line is held in memory until Enter. Both are answered by its first phase (`DECISIONS.md` D-007).
+
 **Amendment proposed, §2.** "Zero required structure at capture" and "reflection is structured" are both right and are two different verbs. **Proposed wording:** "Capture and reflection are distinct events: capture takes one string and no structure; reflection takes the structure the next session needs. Neither is the other."
 
 ### §3 · Retrieval

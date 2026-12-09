@@ -20,8 +20,8 @@
     "lint:wikilinks": "node ./scripts/check-spec-wikilinks.mjs",
     "lint:voice": "node ./scripts/check-voice-and-copy.mjs",
     "lint:knip": "knip --no-progress",
-    "lint:eslint": "eslint src/ packages/slice/ packages/fabric/",
-    "lint:css": "stylelint \"src/**/*.css\"",
+    "lint:eslint": "eslint --no-error-on-unmatched-pattern src/ packages/slice/ packages/fabric/ apps/planner/src/ apps/planner/worker/",
+    "lint:css": "stylelint \"src/**/*.css\" apps/planner/src/house.css",
     "lint:contrast": "node ./scripts/check-color-contrast.mjs",
     "lint:md": "markdownlint-cli2",
     "lint:spell": "cspell --no-progress \"**/*.{ts,tsx,md,mdx,css,yaml,json}\"",
@@ -29,7 +29,7 @@
     "lint:html": "html-validate dist/client/**/*.html",
     "lint:audit": "audit-ci --config audit-ci.json",
     "test:coverage": "vitest run --coverage",
-    "doctor": "pnpm typecheck && pnpm lint && pnpm test:fast --run",
+    "doctor": "pnpm typecheck && pnpm lint && pnpm test:fast --run && pnpm planner:check",
     "format": "prettier --write src/",
     "test": "pnpm lint && pnpm build && vitest run && pnpm test:smoke",
     "test:fast": "vitest",
@@ -47,7 +47,8 @@
     "setup": "node ./scripts/setup-playwright.mjs",
     "prepare": "husky",
     "fabric": "tsx packages/fabric/src/cli.ts",
-    "lint:fabric": "pnpm --silent fabric describe --check"
+    "lint:fabric": "pnpm --silent fabric describe --check",
+    "planner:check": "pnpm --filter @dbd/planner harvest:check && pnpm --filter @dbd/planner lint && pnpm --filter @dbd/planner exec tsc -b && pnpm --filter @dbd/planner exec tsc -p tsconfig.house.json --noEmit && pnpm --filter @dbd/planner worker:check && pnpm --filter @dbd/planner scripts:check && pnpm --filter @dbd/planner test"
   },
   "dependencies": {
     "@fontsource-variable/literata": "^5.2.8",
@@ -85,7 +86,7 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
-    "@vitest/coverage-v8": "^4.1.5",
+    "@vitest/coverage-v8": "^4.1.12",
     "audit-ci": "^7.1.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "cspell": "^10.0.0",
@@ -116,7 +117,7 @@
     "typescript": "^6.0.2",
     "typescript-eslint": "^8.57.2",
     "vite": "^8.0.10",
-    "vitest": "^4.1.1",
+    "vitest": "^4.1.12",
     "wrangler": "^4.14.4"
   }
 }
