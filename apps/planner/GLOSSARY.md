@@ -1,0 +1,51 @@
+# The planner's words
+
+These are the names the planner's code, its documents and its agent-facing text use. Use them as written: in a function name, a comment, a tool description or an error message. When a new concept needs a name, add it here in the same change (AGENTS.md directive 19).
+
+## What the person writes
+
+- **Planner.** The whole document: the current week, the pages, the archived weeks and the settings.
+- **Week.** The current week. It has a block list for each day and an intention.
+- **Day.** One of the week's block lists: `mon`, `tue`, `wed`, `thu`, `fri`, `weekend` and `notes`.
+- **Intention.** One line of plain text for the week.
+- **Archived week.** A past week, kept read-only in the archive.
+- **Block.** One unit of content, with an id, a type and text. Types: todo, bullet, number, toggle, h1, h2, text, image, table, goal, rule and calendar. A block can hold child blocks.
+- **Page.** A named document in the sidebar, of kind doc, list, journal or board. Sarah's code calls a page a `List` (`types.ts`, the store); in new code and in agent-facing text, say page.
+- **Entry.** One dated section of a journal page.
+- **Column.** One column of a board page.
+- **Scheduled date.** A date on a page that holds blocks for that day.
+- **Goal.** A block of type goal on a goals page. Other blocks can link to a goal by its id.
+- **Goals page.** A page marked for goals, or any page that holds a goal block.
+- **Draft.** Text typed into a "+ Add" line and not yet entered as a block. A draft is saved per place.
+
+## How it is stored
+
+- **Log.** The device's list of events, in IndexedDB. The planner is computed from it.
+- **Event.** One record in the log: `planner.seeded` (the first document), `planner.changed` (a list of ops) or `planner.drafted` (a draft's text). Each event has an actor, a time and, for an agent, a `because`.
+- **Op.** One change to the document: `set`, `unset`, `insert`, `move` or `remove`. A path addresses list items by id, not by position.
+- **Step.** An event's position in one device's log.
+- **Projection.** The planner computed from the log up to a step.
+- **Checkpoint.** A stored projection, so opening the planner does not replay the whole log.
+- **Actor.** Who made an event: `runtime`, `import:localStorage`, a person, or `agent:<name>`.
+
+## How devices share it
+
+- **Device.** One browser that holds the planner, with its own log.
+- **Shared log.** The server's ordered list of every device's events for one person.
+- **Seq.** An event's position in the shared log.
+- **Origin and origin step.** The device an event came from, and its step on that device. Together they identify an event, so the server stores it once.
+- **Piece.** Part of one event's JSON text. A large event is sent as several pieces.
+- **Replica.** A device's copy of the shared log: the confirmed events, plus its pending events applied on top.
+- **Confirmed.** Events the server has sent back with a seq.
+- **Pending.** Events this device wrote that the server has not sent back yet.
+- **Messages.** A device sends `hello` (its device id and the last seq it holds) and `append` (pieces). The server sends `welcome` (the length of the shared log), `shared` (pieces with their seq) and `refused` (an event it will not store, with the reason).
+- **Secrets.** The API keys a person enters in settings. They stay in the device's own log and are never sent to the server.
+- **PlannerRoom.** The Durable Object that holds one person's shared log. The class name stays as it is, because renaming a Durable Object class needs a migration.
+- **Tenant.** The person a request belongs to, read from Cloudflare Access.
+
+## How agents reach it
+
+- **MCP server.** The Worker's `/mcp` endpoint, which lets Claude read and edit the planner (DECISIONS.md D-010).
+- **Tool.** One operation the MCP server offers, such as `read_week` or `add_blocks`.
+- **Edit.** One change an agent asks for. Each edit becomes one `planner.changed` event with actor `agent:claude` and the agent's reason as `because`.
+- **View.** A plain-text rendering of part of the planner for an agent: the overview, a page, a week, or search results.

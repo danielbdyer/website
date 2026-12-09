@@ -84,6 +84,17 @@ This is the bar for every transform over an aggregate — a verb, a fold handler
 
 **18. Nothing built around an in-between state.** Danny's words, on a line in the planner's Settings that let the log be downloaded for the fabric while Cloudflare was not set up yet: "we shouldn't ever stop a feature at an intermediate state and build around it." When a feature waits on a step not yet taken (a setup, a deploy, a decision of Danny's), the work finishes the feature as it will stand and names the waiting step; it does not put a bridge across the gap into the room. A workaround that reaches the surface Danny lives in is plumbing in the room, and the room is not the place for it. *(Danny, 2026-12-09; `apps/planner/EPIC.md` Phase 3.)*
 
+**19. Plain names, plain comments, one domain language.** Danny's words, on names and comments in the planner's code: "\"Asked\" and so forth are not appropriate domain terminologies for a function"; "the whole \"a noun, and what it verbs\" pattern. Hate. It."; "Anything sententious should be avoided altogether." And why it matters: "Especially when agent facing this sort of thing will compound easily and even creep its way into the todos that are written. It's challenging to follow because it requires mental gymnastics on my part and ultimately undermines the ability to have the best ubiquitous domain language possible."
+
+The rules, as a reviewer applies them:
+
+- **A function is named for what it does or returns.** Use a verb phrase (`applyEdit`, `parseDocument`, `handleWelcome`) or a noun for the value it returns (`dayBlocks`, `deviceView`). A type is named for what it is (`Goal`, `SharedEvent`). A name that is only a past participle (`said`, `kept`, `heard`, `Shown`) is refused by the lint rule `house/plain-names` (`eslint/plain-names.js`). A participle that describes a noun is fine (`resolvedTarget`, `sharedEvents`).
+- **Names come from the domain's vocabulary.** Use the word the domain already has: the planner's words are in `apps/planner/GLOSSARY.md`. Do not invent a metaphor (a line, a cell, hearing, keeping) for something that has a plain name. Where a protocol or a library names a thing (`hello`, `welcome`, `Durable Object`), use its name.
+- **A comment says what the code does, or why, in plain sentences.** Do not write the appositive pattern "Noun: the thing that verbs" as a definition. Do not write aphorisms, flourishes or tags that comment on the code's quality ("Written here, so it meets the house's bar from birth"). If a sentence would read well as an epigraph, it does not belong in a comment.
+- **Agent-facing text is held to the same rules.** Tool descriptions, instructions, error messages and summaries use the glossary's words and the same plain register. An agent copies the register of what it reads into what it writes, including the todos it writes for Danny.
+
+This governs code, comments, error messages, specs about code, and text agents read. It does not govern Danny's own writing or the site's visitor-facing voice (`VOICE_AND_COPY.md`). *(Danny, 2026-12-09; `apps/planner/GLOSSARY.md`; `eslint/plain-names.js`.)*
+
 ---
 
 ## Where the Ground Is
@@ -97,6 +108,7 @@ This is the bar for every transform over an aggregate — a verb, a fold handler
 | The decisions, each with the alternatives it rejected | `DECISIONS.md` |
 | The axioms, the thresholds, the FP rim | `REACT_NORTH_STAR.md` |
 | The outcome orientations the agent loads by name | `.claude/skills/` |
+| The planner's domain words, for code and for agents | `apps/planner/GLOSSARY.md` |
 | What is held, with its trigger | `BACKLOG.md` |
 
 ---

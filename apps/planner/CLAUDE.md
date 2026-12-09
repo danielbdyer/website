@@ -6,7 +6,8 @@ Read these first:
 
 - at the house's root: `CLAUDE.md` for the soul of the place, `AGENTS.md` for Danny's standing directives, and `FABRIC.md` and `CORPUS.md` for the foundation this sinks onto;
 - [EPIC.md](./EPIC.md): the current epic, its phases, and what stays true;
-- [HARVEST.md](./HARVEST.md): what came from Sarah, what was left behind, and the rules for changing it.
+- [HARVEST.md](./HARVEST.md): what came from Sarah, what was left behind, and the rules for changing it;
+- [GLOSSARY.md](./GLOSSARY.md): the planner's words, for code, comments and agent-facing text.
 
 ## How to work here
 
@@ -18,4 +19,5 @@ Read these first:
 - **Stand on what's solved.** Sarah's modules are small, pure where they can be, and commented in plain language. Extend them in the same voice before replacing them. Where a replacement is due (Supabase, for one), make it one visible diff.
 - **Documents before code, in the same change.** A change of intent goes into EPIC.md, or into the house's specs and `DECISIONS.md`, before or alongside the code.
 - **Names are Danny's.** Propose them; don't settle them. `planner` is a placeholder.
+- **Use the glossary's words.** Name functions for what they do and types for what they are, and write comments as plain sentences (AGENTS.md directive 19). Tool descriptions and other text an agent reads follow the same rules.
 - **Speak plainly to Danny.** Say what passed, what failed and what was left undone, with numbers where there are numbers.
