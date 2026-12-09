@@ -31,6 +31,7 @@ export default defineConfig({
       'src/**/*.test.{ts,tsx}',
       'packages/slice/src/**/*.test.ts',
       'packages/fabric/src/**/*.test.ts',
+      'scripts/**/*.test.mjs',
     ],
     coverage: {
       // Soft floor — scoped to pure logic (domain + utils + seo

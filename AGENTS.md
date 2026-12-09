@@ -103,4 +103,4 @@ This is the bar for every transform over an aggregate — a verb, a fold handler
 
 ## For a Session
 
-Read `CLAUDE.md`. Walk the entry sequence. The start hook prints the fabric's memory into context; read it as the last session's letter. Work through the manifest's verbs, each of which leaves a receipt. Before ending, `reflect`. What crosses into Danny's memory is his to bless, in the terminal, with `pnpm fabric bless`.
+Read `CLAUDE.md`. Walk the entry sequence. The start hook prints the fabric's memory into context; read it as the last session's letter. Work through the manifest's verbs, each of which leaves a receipt. Before ending, `reflect`. What crosses into Danny's memory is his to bless, in the terminal, with `pnpm fabric bless`. Push with `pnpm push`, never `git push` by hand: it retries network failures only, read from git's own exit code and messages, and never re-runs the pre-push gates after a real refusal (a Claude Code hook, `scripts/push-guard.mjs`, turns `git push` back).
