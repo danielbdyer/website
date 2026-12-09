@@ -1,7 +1,6 @@
-// The planner document as the renderer reads it: only what it shows, checked, and forgiving of a
-// planner saved before a field existed (a block with no type was a to-do; a week may lack a day).
-// The renderer never trusts a cast, and never needs the app's own migration to read an old log.
-// Written here, so it meets the house's bar from birth.
+// Parses the planner document for the renderer: only the fields it shows, validated, with defaults for
+// a planner saved before a field existed (a block with no type was a to-do; a week may lack a day). The
+// renderer never relies on a cast, and never needs the app's own migration to read an old log.
 
 import { z } from 'zod';
 
@@ -74,5 +73,5 @@ export type Week = z.infer<typeof weekSchema>;
 export type List = z.infer<typeof listSchema>;
 export type Planner = z.infer<typeof plannerSchema>;
 
-/** The document, as the renderer reads it; throws, naming what is wrong, if it is not a planner. */
+/** Parses a document for the renderer; throws, naming what is wrong, if it is not a planner. */
 export const plannerOf = (document: unknown): Planner => plannerSchema.parse(document);

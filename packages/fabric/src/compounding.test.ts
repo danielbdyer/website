@@ -48,13 +48,13 @@ const AT = '2026-09-06T12:00:00.000Z';
 const LATER = '2026-09-06T13:00:00.000Z';
 
 type Bare = Omit<FabricEvent, 'step' | 'actor'>;
-type Authored = Omit<FabricEvent, 'step'>;
+type WithActor = Omit<FabricEvent, 'step'>;
 
 /** Events in order, stepped; an event that names no actor is the runtime's. */
-const stamp = (events: readonly (Bare | Authored)[]): readonly FabricEvent[] =>
+const stamp = (events: readonly (Bare | WithActor)[]): readonly FabricEvent[] =>
   events.map((event, step) => ({ actor: 'runtime', ...event, step }) as FabricEvent);
 
-const opened = (): readonly Bare[] => [
+const openSpaces = (): readonly Bare[] => [
   {
     kind: 'space.opened',
     at: AT,
@@ -144,7 +144,7 @@ const reflectionEvent = fc
             decision: null,
           },
         },
-      ] satisfies readonly Authored[],
+      ] satisfies readonly WithActor[],
     };
   });
 
@@ -160,7 +160,7 @@ const logArbitrary = fc
       })
       .map((answers) =>
         stamp([
-          ...opened(),
+          ...openSpaces(),
           ...reflections.flatMap((entry) => entry.events),
           ...reflections.flatMap((entry, index) => {
             const decision = answers[index];
@@ -310,7 +310,7 @@ const answer = async <T>(result: Promise<ToolResult>): Promise<T> => {
 
 describe('the instrument', () => {
   it('logs every retrieval with its candidates, and counts a use only when another session made the node', async () => {
-    const run = runnerWith(stamp([...opened(), ...blessedVerbs()]));
+    const run = runnerWith(stamp([...openSpaces(), ...blessedVerbs()]));
 
     // Session one reflects; the operator blesses it across.
     const first = await answer<{ reflection: string; bridge: string }>(
@@ -377,7 +377,7 @@ describe('the instrument', () => {
   });
 
   it('does not count a session citing its own fresh reflection, and counts a citation nothing surfaced as missed', async () => {
-    const run = runnerWith(stamp([...opened(), ...blessedVerbs()]));
+    const run = runnerWith(stamp([...openSpaces(), ...blessedVerbs()]));
     const mine = await answer<{ reflection: string }>(
       handleCall(run, call('session/1', AT), 'reflect', {
         attempted: 'first',
@@ -399,7 +399,7 @@ describe('the instrument', () => {
 
   it('flags a retrieval receipt with no retrieval event (INV-FAB-010)', () => {
     const events = stamp([
-      ...opened(),
+      ...openSpaces(),
       ...blessedVerbs(),
       {
         kind: 'verb.called',

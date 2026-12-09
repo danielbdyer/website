@@ -8,7 +8,7 @@ import {
   landing,
   prepareAdd,
   unplacedDays,
-  type Prepared,
+  type PreparedBlock,
 } from '../adding';
 import { isIsoDate } from '../days';
 import { describe } from '../describe';
@@ -23,34 +23,36 @@ import {
   pickItem,
   resolvePlace,
   sameLocLoose,
-  type Found,
+  type FoundBlock,
   type Place,
 } from '../places';
 import { listSocial } from '../posts';
-import { groupBy, isSaid, str, toolError, type Args, type ToolSpec } from '../spec';
+import { groupBy, isDefined, str, toolError, type Args, type ToolSpec } from '../spec';
 import { BLOCK_TYPE, EDITABLE_KINDS, esc, plain, shortId } from '../words';
 
-/** One item is a list of one; an item's fields given bare, with no list around them, are read as that. */
+/** Returns the items as a list. One item object, or item fields given at the top level, become a list. */
 function itemsOf(items: unknown, rest: Args): Args[] {
   if (Array.isArray(items)) return items as Args[];
   if (items && typeof items === 'object') return [items as Args];
   return str(rest.text).trim() || str(rest.type).trim() ? [rest] : [];
 }
 
-/** What the note on items dealt across the week calls them: all of the call's items, or some. */
+/** How the note on items spread across the week refers to them: all of the call's items, or some. */
 function dealtWhat(loose: number, all: number): string {
   if (loose === all) return loose === 1 ? 'it was' : 'they were';
   return `${loose} of them ${loose === 1 ? 'was' : 'were'}`;
 }
 
-/** Every item checked before any lands: they all land, or none do and the answer names the problem. */
-function prepareAll(list: Args[], fallback: string, dealt?: { where: string[] }): Prepared[] {
-  const named = (it: Args) => !!str(it.where).trim();
+/**
+ * Validates every item before adding any. If one is invalid, none are added and the error names the problem.
+ */
+function prepareAll(list: Args[], fallback: string, dealt?: { where: string[] }): PreparedBlock[] {
+  const namesPlace = (it: Args) => !!str(it.where).trim();
   return list.map((it, i) => {
-    // An item that names nowhere takes the next of the days dealt out.
-    const dealtTo = dealt?.where[list.slice(0, i).filter((x) => !named(x)).length] ?? '';
+    // An item without a `where` goes to the next day in `dealt`.
+    const dealtTo = dealt?.where[list.slice(0, i).filter((x) => !namesPlace(x)).length] ?? '';
     try {
-      return prepareAdd(it, named(it) ? '' : fallback || dealtTo);
+      return prepareAdd(it, namesPlace(it) ? '' : fallback || dealtTo);
     } catch (error) {
       const what = str(it.text).trim();
       throw toolError(
@@ -62,8 +64,8 @@ function prepareAll(list: Args[], fallback: string, dealt?: { where: string[] })
 
 const CLEAR = /^(none|clear|0)$/i;
 
-/** An edit's fields, every one checked before anything changes, so a bad one leaves the item as it was. */
-function checkEdit(f: Found, { text, type, estimate, repeat }: Args) {
+/** Validates an edit's fields before anything changes, so an invalid one leaves the item unchanged. */
+function checkEdit(f: FoundBlock, { text, type, estimate, repeat }: Args) {
   const newText = str(text).trim();
   const newType = str(type).trim().toLowerCase();
   const est = str(estimate).trim();
@@ -89,7 +91,7 @@ function checkEdit(f: Found, { text, type, estimate, repeat }: Args) {
       'estimate should be a length of time, such as 30m, 2h, or 1h30, or none to clear it. Nothing was changed.',
     );
   const kind = newType ? BLOCK_TYPE[newType] : undefined;
-  // Only the kinds a line of text can turn into: goals, dividers and calendars are added, not converted to.
+  // Only text types can be converted to; goals, dividers and calendars must be added instead.
   if (newType && (!kind || !EDITABLE_KINDS.has(kind)))
     throw toolError(
       'type must be one of todo, bullet, number, heading, text. Nothing was changed.',
@@ -102,8 +104,8 @@ function checkEdit(f: Found, { text, type, estimate, repeat }: Args) {
   return { newText, newType, kind, clearEstimate, minutes, repeat };
 }
 
-/** Make a checked edit, field by field; what changed, in words. */
-function applyEdit(f: Found, e: ReturnType<typeof checkEdit>): string[] {
+/** Applies a validated edit field by field. Returns a description of each change. */
+function applyEdit(f: FoundBlock, e: ReturnType<typeof checkEdit>): string[] {
   const store = useStore.getState();
   const { loc, parentId, id } = f.ref;
   const repeatChange = (): string | undefined => {
@@ -134,16 +136,16 @@ function applyEdit(f: Found, e: ReturnType<typeof checkEdit>): string[] {
     store.convertBlock(loc, id, e.kind, parentId);
     return `it is now a ${e.newType}`;
   };
-  // In this order: each change sees the ones before it.
-  return [repeatChange(), estimateChange(), textChange(), kindChange()].filter(isSaid);
+  // Order matters: each change sees the ones before it.
+  return [repeatChange(), estimateChange(), textChange(), kindChange()].filter(isDefined);
 }
 
 /** Where in the destination a moved item goes: above the item named in `before`, else at the end. */
 function anchorIn(dest: Place, anchor: string): { index?: number; name: string } {
   if (!anchor) return { name: '' };
-  // Looked for among the destination's own top-level items, whatever kind of place it is.
+  // Searches only the destination's top-level items, whatever kind of place it is.
   const loc = dest.loc;
-  const there: Found[] = loc
+  const there: FoundBlock[] = loc
     ? blocksAt(loc).map((b) => ({ ref: { id: b.id, loc }, block: b, where: dest.label }))
     : [];
   const target = pickItem(
@@ -161,7 +163,7 @@ function anchorIn(dest: Place, anchor: string): { index?: number; name: string }
 export const getItemsTool: ToolSpec = {
   name: 'get_items',
   description:
-    'Read what is on the planner: the whole week (default), one day, or a page such as Icebox, a board, a journal, a Gantt, or a social media page (its lanes, posts to confirm, and five weeks of posts). A page with a calendar lists its lines, then its dated items by day. Each item comes with its done state, any estimate, and a short id the other tools take; each weekday shows its hours against its capacity. A very full week shows its fullest days as a count: ask for those days by name.',
+    'Read what is on the planner: the whole week (default), one day, or a page such as Icebox, a board, a journal, a Gantt, or a social media page (its lanes, posts to confirm, and five weeks of posts). A page with a calendar lists its items, then its dated items by date. Each item comes with its done state, any estimate, and a short id the other tools take; each weekday shows its hours against its capacity. A very full week shows its fullest days as a count: ask for those days by name.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -204,7 +206,7 @@ export const getItemsTool: ToolSpec = {
 export const addItemsTool: ToolSpec = {
   name: 'add_items',
   description:
-    "Add one item or many, each to its own day of this week or page: a single to-do, or a whole brain dump sorted in one call. Each is a to-do unless typed. Items with no where are spread at random across the weekdays still ahead. On a board an item becomes a card (first column unless one is named); in a journal it goes into today's entry; with a date on an ordinary page it goes on that day of the page's calendar. All are checked first: they all land, or none do and the answer names the problem.",
+    "Add one item or many, each to its own day of this week or page: a single to-do, or a whole brain dump sorted in one call. Each is a to-do unless typed. Items with no where are spread at random across the weekdays still ahead. On a board an item becomes a card (first column unless one is named); in a journal it goes into today's entry; with a date on an ordinary page it goes on that day of the page's calendar. All are validated first: if one is invalid, none are added and the error says why.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -237,7 +239,7 @@ export const addItemsTool: ToolSpec = {
               type: 'string',
               description: 'How long it will take, such as 30m, 2h, or 1h30.',
             },
-            goal: { type: 'string', description: 'A goal this item serves, by name.' },
+            goal: { type: 'string', description: 'The goal to link this item to, by name.' },
           },
           required: ['text'],
         },
@@ -245,7 +247,7 @@ export const addItemsTool: ToolSpec = {
       where: {
         type: 'string',
         description:
-          'Where items without a where of their own go. Leave out to spread them at random across the weekdays still ahead; say Notes to park them there.',
+          'Where items without a where of their own go. Leave out to spread them at random across the weekdays still ahead; say Notes to put them there.',
       },
     },
     required: ['items'],
@@ -259,16 +261,16 @@ export const addItemsTool: ToolSpec = {
     if (list.length > 30)
       throw toolError('At most 30 items in one call; send the rest in another.');
     const fallback = str(where).trim();
-    // Items that name nowhere, with no call-wide where either, are dealt across the week.
+    // Items with no `where` of their own, and no call-wide `where`, are spread across the week.
     const loose = fallback ? 0 : list.filter((it) => !str(it.where).trim()).length;
     const dealt = loose ? unplacedDays(loose, dealtWhat(loose, list.length)) : undefined;
-    // Everything checked out: journal entries that were missing are started now, not before.
+    // All items are valid, so missing journal entries are created now.
     const prepared = prepareAll(list, fallback, dealt).map((p) => ({ ...p, loc: landing(p) }));
     const cal = prepared.flatMap((p) => {
       const page = calendarPageOf(p);
       return page && ensureCalendar(page.id) ? [page.name] : [];
     });
-    // One insert per landing spot keeps the order the items were given in.
+    // One insert per location keeps the items in the order given.
     for (const ps of groupBy(prepared, (p) => JSON.stringify([p.loc, p.parentId ?? ''])).values()) {
       useStore.getState().insertBlocks(
         ps[0].loc,
@@ -351,7 +353,7 @@ export const editItemTool: ToolSpec = {
 export const moveItemTool: ToolSpec = {
   name: 'move_item',
   description:
-    'Move an item to another day of this week or to a page, or reorder it within its list. It lands at the end unless "before" names the item it should sit above. With a date and an ordinary page it goes onto that day of the page\'s calendar (added if the page has none); a date of "none" takes it off the calendar back onto the page. Find it by text or id, naming where it is now if the text is not unique.',
+    'Move an item to another day of this week or to a page, or reorder it within its list. It goes at the end unless "before" names the item to place it above. With a date and an ordinary page it goes onto that day of the page\'s calendar (added if the page has none); a date of "none" takes it off the calendar back onto the page. Find it by text or id, naming where it is now if the text is not unique.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -386,7 +388,7 @@ export const moveItemTool: ToolSpec = {
     if (!dest.loc && !dest.missingEntry)
       throw toolError(`"${dest.label}" is a timeline and holds tasks, not items.`);
     const anchor = anchorIn(dest, str(before).trim());
-    // Nothing can fail from here on: only now is a missing journal entry or calendar added.
+    // Nothing can fail after this point, so a missing journal entry or calendar is added only now.
     const loc =
       dest.missingEntry && dest.list ? openEntry(dest.list.id, dest.missingEntry) : dest.loc;
     if (!loc) throw toolError(`"${dest.label}" is a timeline and holds tasks, not items.`);

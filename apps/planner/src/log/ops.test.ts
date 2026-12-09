@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { applyOps, deepEqual, diff } from './ops';
 
-/** A block, the planner's unit: ids drawn from a small pool so lists share and move items. */
+/** A block with an id from a small pool, so lists share and move items. */
 const block = fc.record(
   {
     id: fc.constantFrom('a', 'b', 'c', 'd', 'e'),
@@ -82,7 +82,7 @@ describe('diff and apply', () => {
     ]);
   });
 
-  it('lands an edit on its block by id, even after the block has moved', () => {
+  it('applies an edit to its block by id, even after the block has moved', () => {
     const before = {
       mon: [
         { id: 'a', text: 'one' },
@@ -109,7 +109,7 @@ describe('diff and apply', () => {
     });
   });
 
-  it('lets an edit to a block removed meanwhile change nothing', () => {
+  it('ignores an edit to a block that was removed meanwhile', () => {
     const edit = diff({ mon: [{ id: 'a', text: 'one' }] }, { mon: [{ id: 'a', text: 'uno' }] });
     expect(applyOps({ mon: [] }, edit)).toEqual({ mon: [] });
   });
@@ -118,7 +118,7 @@ describe('diff and apply', () => {
     const item = (id: string) =>
       fc.record({ id: fc.constant(id), text: fc.string({ maxLength: 4 }) });
     const base = fc.uniqueArray(fc.constantFrom('p', 'q', 'r', 's', 't'), { maxLength: 5 });
-    /** An edit of `ids` by one device: some kept and shuffled, some of its own added. */
+    /** One device's edit of `ids`: some kept and shuffled, some new ones added. */
     const edit = (ids: readonly string[], own: readonly string[]) =>
       fc
         .tuple(fc.subarray([...ids]), fc.subarray([...own]))

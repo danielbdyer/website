@@ -118,7 +118,7 @@ export type {
 export { canonical, canonicalJson, same } from './canonical';
 export { cut, mergeParts, sliceFromState } from './graph';
 export type { SliceParts } from './graph';
-export { changed, diffLines, unified } from './diff';
+export { countChanges, diffLines, unifiedDiff } from './diff';
 export type { Hunk } from './diff';
 export {
   EVENT_KINDS,

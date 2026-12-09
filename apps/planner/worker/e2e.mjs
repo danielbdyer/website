@@ -1,6 +1,6 @@
-// The planner's Worker, end to end, against `wrangler dev` (EPIC.md Phase 2): two devices of one person
-// talking through the sync, a reconnect, a seed of megabytes, and an image put and got. Run by hand from
-// the house's root, not part of planner:check:
+// End-to-end test of the planner's Worker against `wrangler dev` (EPIC.md Phase 2): two devices of one
+// person syncing, a reconnect, a seed of several megabytes, and an image upload and download. Run by hand
+// from the house's root, not part of planner:check:
 //
 //   pnpm exec tsx apps/planner/worker/e2e.mjs
 //
@@ -14,7 +14,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { authored, changed, seeded } from '../src/log/events.ts';
+import { authored, changedEvent, seededEvent } from '../src/log/events.ts';
 import { assemble, toBatches, toPieces } from '../src/sync/protocol.ts';
 
 const PLANNER = path.join(import.meta.dirname, '..');
@@ -26,7 +26,7 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : ` (${detail})`}`);
 };
 
-/** A `wrangler dev` of the planner, on its own port and its own state, ready when this resolves. */
+/** Starts `wrangler dev` for the planner on its own port and state, and resolves when it is ready. */
 const startWorker = async () => {
   const port = 8800 + Math.floor(Math.random() * 100);
   const state = mkdtempSync(path.join(tmpdir(), 'planner-e2e-'));
@@ -40,8 +40,11 @@ const startWorker = async () => {
       String(port),
       '--persist-to',
       state,
-      '--var',
-      'DEV_TENANT:test@example.com',
+      '--infer-origin-from-routes=false',
+      ...['DEV_TENANT:test@example.com', 'ACCESS_TEAM_DOMAIN:', 'ACCESS_AUD:'].flatMap((value) => [
+        '--var',
+        value,
+      ]),
     ],
     { cwd: PLANNER, stdio: ['ignore', 'pipe', 'pipe'], detached: true },
   );
@@ -67,7 +70,7 @@ const startWorker = async () => {
   return { url: `http://localhost:${String(port)}`, stop };
 };
 
-/** One device: a socket to the sync, everything it hears, and what it has put together. */
+/** Connects a device to the sync and records every message it receives and every event it assembles. */
 const device = (base, name, after) =>
   new Promise((resolve, reject) => {
     const socket = new WebSocket(`${base.replace(/^http/, 'ws')}/sync`);
@@ -111,7 +114,7 @@ const until = async (what, ok, ms = 20_000) => {
 };
 
 const note = (text) =>
-  changed(authored, AT, [{ op: 'set', path: ['days', 'mon', 'note'], value: text }]);
+  changedEvent(authored, AT, [{ op: 'set', path: ['days', 'mon', 'note'], value: text }]);
 const order = (d) =>
   d.state.whole.map((e) => `${String(e.seq)}:${e.origin}/${String(e.originStep)}`);
 const lastSeq = (d) => Math.max(0, ...d.state.whole.map((e) => e.seq));
@@ -180,9 +183,9 @@ const sync = async (base) => {
     note: `${'ünïcødé and plain text, '.repeat(40)}${String(n)}`,
   }));
   const document = { weeks };
-  const size = JSON.stringify(seeded(authored, AT, document)).length;
+  const size = JSON.stringify(seededEvent(authored, AT, document)).length;
   const started = Date.now();
-  back.append(3, seeded(authored, AT, document));
+  back.append(3, seededEvent(authored, AT, document));
   await until('the seed on both', () => [phone, back].every((d) => lastSeq(d) === 8), 60_000);
   const [onPhone, onLaptop] = [phone, back].map((d) => d.state.whole.find((e) => e.seq === 8));
   check(

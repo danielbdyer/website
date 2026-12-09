@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { usePressAway } from './pressAway';
 
-/** The settings drawer: open or not, and folding away. */
+/** The settings drawer's state: whether it is open or closing, and functions to show and close it. */
 export interface Drawer {
   readonly open: boolean;
   readonly closing: boolean;
@@ -15,7 +15,7 @@ export function useDrawer(): Drawer {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
 
-  // The drawer rises from the gear; closing plays the exit animation, then unmounts.
+  // Closing plays the exit animation, then unmounts the drawer.
   const close = () => {
     if (!open || closing) return;
     setClosing(true);

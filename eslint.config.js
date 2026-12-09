@@ -7,6 +7,7 @@ import reactCompiler from 'eslint-plugin-react-compiler';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import unicorn from 'eslint-plugin-unicorn';
 import boundaries from 'eslint-plugin-boundaries';
+import house from './eslint/plain-names.js';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -38,10 +39,10 @@ export default tseslint.config(
       // dom-types narrowing) and is dev-only — outside the
       // type-checked surface that lints govern.
       'packages/sky/harness/**',
-      // The planner Worker's end-to-end script: a Node script run by hand,
+      // The planner Worker's end-to-end scripts: Node scripts run by hand,
       // like the house's scripts/ and the planner's bench/, which the
       // linted surface leaves out too.
-      'apps/planner/worker/e2e.mjs',
+      'apps/planner/worker/*e2e.mjs',
       // The planner's ratchet: harvested files not yet changed here.
       ...awaitingRatchet,
     ],
@@ -59,6 +60,15 @@ export default tseslint.config(
         tsconfigRootDir: import.meta.dirname,
       },
     },
+  },
+
+  // ── Names (AGENTS.md directive 19) ─────────────────────────────
+  // A function is named for what it does or returns, and a type for
+  // what it is. A name that is only a past participle (`said`, `kept`,
+  // `Shown`) is refused everywhere the linter reads, tests included.
+  {
+    plugins: { house },
+    rules: { 'house/plain-names': 'error' },
   },
 
   // ── React ────────────────────────────────────────────────────

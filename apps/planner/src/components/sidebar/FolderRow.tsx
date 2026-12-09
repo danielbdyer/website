@@ -16,7 +16,7 @@ interface FolderProps {
   pages: List[];
 }
 
-/** The folder's name, or, while renaming, the field that changes it as it is typed. */
+/** Renders the folder's name or, while renaming, an input that renames the folder as the person types. */
 function FolderName({
   folder,
   renaming,
@@ -70,7 +70,7 @@ interface HeaderProps extends FolderProps {
   setOpen: (open: boolean) => void;
 }
 
-/** The folder's own row: a click opens or closes it, a double-click renames it, a page dropped on it goes in. */
+/** Renders the folder's row. Click opens or closes it, double-click renames it, a dropped page moves in. */
 function FolderHeader({ folder, pages, open, setOpen }: HeaderProps) {
   const [renaming, setRenaming] = useState(false);
   const [over, setOver] = useState(false);
@@ -121,7 +121,7 @@ function FolderHeader({ folder, pages, open, setOpen }: HeaderProps) {
   );
 }
 
-/** An open folder's pages, which take pages dropped among them. */
+/** Renders an open folder's pages, which accept pages dropped between them. */
 function FolderItems({ folder, pages }: FolderProps) {
   const { slot, dropProps } = useRowDrop(folder.id, ':scope > .nav-item');
   return (

@@ -1,7 +1,6 @@
-// The store of one person's log (log.ts), kept in their Durable Object's SQLite. Two tables: every piece a
-// device sent, and every event made whole, with its place in the log. An event's text lives only in its
-// pieces; the events table says which pieces make an event, and where it stands. Written here, so it meets
-// the house's bar from birth.
+// Stores one person's shared log (log.ts) in their PlannerRoom's SQLite. The pieces table holds every
+// piece a device sent. The events table holds each complete event's origin, origin step, piece count and
+// seq. An event's text is stored only in its pieces.
 
 import type { Piece, SharedPiece } from '../src/sync/protocol';
 import type { Store } from './log';
@@ -21,7 +20,7 @@ const pieceOf = (row: Row): Piece => ({
 
 const sharedPieceOf = (row: Row): SharedPiece => ({ ...pieceOf(row), seq: count(row.seq) });
 
-/** The store, over a Durable Object's SQLite: its tables made if they aren't there yet. */
+/** Returns a Store backed by a Durable Object's SQLite, creating the tables if they do not exist. */
 export const sqliteStore = (sql: SqlStorage): Store => {
   const rows = (query: string, ...bindings: readonly SqlStorageValue[]): readonly Row[] =>
     sql.exec(query, ...bindings).toArray();
@@ -42,7 +41,7 @@ export const sqliteStore = (sql: SqlStorage): Store => {
          WHERE e.seq > ? ORDER BY e.seq, p.idx`,
         after,
       ).map(sharedPieceOf),
-    heldOf: (origin, originStep) =>
+    piecesOfEvent: (origin, originStep) =>
       rows(
         `SELECT p.origin, p.origin_step, p.idx, p.count, p.text, e.seq
          FROM pieces p LEFT JOIN events e ON e.origin = p.origin AND e.origin_step = p.origin_step
@@ -50,7 +49,7 @@ export const sqliteStore = (sql: SqlStorage): Store => {
         origin,
         originStep,
       ).map((row) => (typeof row.seq === 'number' ? sharedPieceOf(row) : pieceOf(row))),
-    keep: (piece) => {
+    storePiece: (piece) => {
       sql.exec(
         'INSERT OR IGNORE INTO pieces (origin, origin_step, idx, count, text) VALUES (?, ?, ?, ?, ?)',
         piece.origin,
@@ -60,7 +59,7 @@ export const sqliteStore = (sql: SqlStorage): Store => {
         piece.text,
       );
     },
-    share: (origin, originStep, pieces) =>
+    assignSeq: (origin, originStep, pieces) =>
       count(
         rows(
           'INSERT INTO events (origin, origin_step, count) VALUES (?, ?, ?) RETURNING seq',
@@ -69,7 +68,7 @@ export const sqliteStore = (sql: SqlStorage): Store => {
           pieces,
         )[0]?.seq,
       ),
-    forget: (origin, originStep) => {
+    deleteEvent: (origin, originStep) => {
       sql.exec('DELETE FROM pieces WHERE origin = ? AND origin_step = ?', origin, originStep);
     },
   };

@@ -305,7 +305,7 @@ export const candidatesOf = (
 /** Record what a retrieval surfaced. Every retrieval is an event, with
  *  its context and every candidate in rank order (INV-FAB-010): the raw
  *  material of R(t), the measure of whether the corpus compounds. */
-const surfaced = (
+const recordRetrieval = (
   call: CallContext,
   verb: RetrievalVerb,
   context: string,
@@ -373,7 +373,7 @@ export const slice = define(
         input.topK ?? 12,
       );
       const seen = cut(loaded, aperture(input), scores);
-      yield* surfaced(
+      yield* recordRetrieval(
         call,
         'slice',
         input.because,
@@ -634,7 +634,7 @@ export const recall = define(
       const mine = yield* source.slice(call.space, { viewer: call.space, asOf: call.at });
       const scores = yield* resonate(['reflections'], input.query, 12);
       const nearest = scores.size > 0 ? cut(mine, { query: input.query }, scores) : mine;
-      yield* surfaced(
+      yield* recordRetrieval(
         call,
         'recall',
         input.because,

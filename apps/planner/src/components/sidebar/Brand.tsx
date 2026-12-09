@@ -1,7 +1,7 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { BrandMark } from './BrandMark';
 
-/** The mark, and on a small screen the button that opens the menu under it. */
+/** Renders the mark and, on a small screen, the button that opens the menu. */
 export function Brand({ menuOpen, toggle }: { menuOpen: boolean; toggle: () => void }) {
   return (
     <div className="brand">

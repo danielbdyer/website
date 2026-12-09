@@ -4,7 +4,7 @@ import { Icon } from './Icon';
 import { useNewPage } from './panel';
 import { NewPagePanel } from './NewPagePanel';
 
-/** "New page", and the panel it opens beside the sidebar. */
+/** Renders the "New page" button and the panel it opens beside the sidebar. */
 export function NewPage() {
   const panel = useNewPage();
   return (

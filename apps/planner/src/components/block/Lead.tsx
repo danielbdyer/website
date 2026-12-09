@@ -4,7 +4,7 @@ import { goalHue } from '../../goals';
 import { useStore } from '../../store';
 import type { Item } from './item';
 
-/** Opens and closes a toggle's or a goal's nested lines. */
+/** Expands and collapses a toggle's or a goal's child blocks. */
 function Caret({ item, className }: { item: Item; className: string }) {
   const { block, loc, parentId } = item;
   return (
@@ -33,7 +33,7 @@ function Check({ item }: { item: Item }) {
       onClick={(e) => {
         if (e.shiftKey || e.metaKey || e.ctrlKey || !loc) return;
         const s = useStore.getState();
-        // Part of a selection: one checkbox speaks for all of them.
+        // When several blocks are selected, this checkbox sets all of them.
         if (selection.many) s.setDoneMany(selection.selected, !block.done);
         else s.updateBlock(loc, block.id, { done: !block.done }, parentId);
       }}
@@ -53,7 +53,7 @@ function Check({ item }: { item: Item }) {
   );
 }
 
-/** What stands ahead of a line's text: its goal's dot, a caret, a checkbox or a list marker. */
+/** Renders what comes before a block's text: its goal's dot, a caret, a checkbox or a list marker. */
 export function Lead({ item }: { item: Item }) {
   const { block } = item;
   const { goal, marker } = item.goals;

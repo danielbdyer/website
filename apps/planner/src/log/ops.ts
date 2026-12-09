@@ -1,16 +1,14 @@
-// The grain of the planner's log: the difference between two versions of the document, as a
-// list of operations, and the operations applied back. Written here (DECISIONS.md D-008), so it
-// meets the house's bar from birth.
+// Computes the difference between two versions of the document as a list of ops, and applies ops
+// to a document (DECISIONS.md D-008).
 //
-// A path walks the document by key, and through a list of things with ids by id, never by
-// position. An edit to a block lands on that block wherever it sits by the time the edit is
-// applied, which is what lets two devices' edits meet (Phase 2). A list changes by insert, move
-// and remove, each naming one item and the item it follows, so two devices adding to the same
-// day at once both keep what they added: neither change rewrites the whole list. The store shares every
-// unchanged subtree between versions, so the diff skips them by reference and costs the size of
-// the change, not the size of the document.
+// A path addresses the document by key, and a list of items with ids by id, never by position. An
+// edit to a block applies to that block wherever it is when the edit is applied, so two devices'
+// edits can merge (Phase 2). A list changes by insert, move and remove, each naming one item and the
+// item it follows, so when two devices add to the same day at once, both additions are kept: neither
+// change rewrites the whole list. The store reuses every unchanged subtree between versions, so the
+// diff skips them by reference and costs the size of the change, not the size of the document.
 
-/** One step of a path: a key in an object, or the item with this id in a list of them. */
+/** One segment of a path: a key in an object, or the id of an item in a list. */
 export type Segment = string | { readonly id: string };
 export type Path = readonly Segment[];
 
@@ -21,7 +19,7 @@ export type Op =
       readonly op: 'insert';
       readonly path: Path;
       readonly id: string;
-      /** The item it follows; null for the head of the list. */
+      /** The id of the item it follows; null for the head of the list. */
       readonly after: string | null;
       readonly value: unknown;
     }
@@ -34,19 +32,18 @@ export type Op =
     };
 
 type Rec = Readonly<Record<string, unknown>>;
-type Identified = Rec & { readonly id: string };
+type WithId = Rec & { readonly id: string };
 
 const isRecord = (value: unknown): value is Rec =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const hasId = (value: unknown): value is Identified =>
-  isRecord(value) && typeof value.id === 'string';
+const hasId = (value: unknown): value is WithId => isRecord(value) && typeof value.id === 'string';
 
-/** A list whose items all carry distinct ids: addressed by id, not by position. */
-const isIdList = (value: unknown): value is readonly Identified[] =>
+/** True for a list whose items all have distinct ids. Such a list is addressed by id, not position. */
+const isIdList = (value: unknown): value is readonly WithId[] =>
   Array.isArray(value) &&
   value.every((item) => hasId(item)) &&
-  new Set(value.map((item: Identified) => item.id)).size === value.length;
+  new Set(value.map((item: WithId) => item.id)).size === value.length;
 
 /** Structural equality where a missing key and an `undefined` value are the same thing. */
 export const deepEqual = (a: unknown, b: unknown): boolean => {
@@ -70,7 +67,7 @@ const diffRecords = (prev: Rec, next: Rec, path: Path): readonly Op[] =>
     return diff(before, after, [...path, key]);
   });
 
-/** Indexes of the longest run of `values` that only rises: the items a reorder can leave where they are. */
+/** Returns the indexes of the longest increasing subsequence of `values`: items a reorder need not move. */
 const longestRising = (values: readonly number[]): ReadonlySet<number> => {
   const runs = values.reduce<readonly (readonly number[])[]>((found, value, index) => {
     const best = found
@@ -84,8 +81,8 @@ const longestRising = (values: readonly number[]): ReadonlySet<number> => {
 };
 
 const diffIdLists = (
-  prev: readonly Identified[],
-  next: readonly Identified[],
+  prev: readonly WithId[],
+  next: readonly WithId[],
   path: Path,
 ): readonly Op[] => {
   const before = new Map(prev.map((item) => [item.id, item]));
@@ -109,7 +106,7 @@ const diffIdLists = (
   return [...removed, ...placed, ...edits];
 };
 
-/** What changed from `prev` to `next`, as operations that turn the one into the other. */
+/** Returns the ops that turn `prev` into `next`. */
 export const diff = (prev: unknown, next: unknown, path: Path = []): readonly Op[] => {
   if (prev === next) return [];
   if (isRecord(prev) && isRecord(next)) return diffRecords(prev, next, path);
@@ -117,8 +114,8 @@ export const diff = (prev: unknown, next: unknown, path: Path = []): readonly Op
   return deepEqual(prev, next) ? [] : [{ op: 'set', path, value: next }];
 };
 
-/** `node` with the value at `path` replaced by `change(value)`. A path through an id that is
- *  no longer there changes nothing: the thing it named was removed meanwhile. */
+/** Returns `node` with the value at `path` replaced by `change(value)`. If the path goes through an
+ *  id that is no longer in its list, nothing changes: the item was removed in the meantime. */
 const updateAt = (node: unknown, path: Path, change: (value: unknown) => unknown): unknown => {
   const [head, ...rest] = path;
   if (head === undefined) return change(node);
@@ -140,31 +137,31 @@ const withoutKey = (node: unknown, key: string): unknown => {
 
 const listOf = (node: unknown): readonly unknown[] => (Array.isArray(node) ? node : []);
 
-const without = (list: readonly unknown[], id: string) =>
+const withoutId = (list: readonly unknown[], id: string) =>
   list.filter((item) => !(hasId(item) && item.id === id));
 
-/** `item` placed after the item `after` names: at the head for null, at the end if it is gone. */
-const placedAfter = (list: readonly unknown[], item: unknown, after: string | null) => {
+/** Inserts `item` after the item with id `after`: at the head for null, at the end if it is gone. */
+const insertAfter = (list: readonly unknown[], item: unknown, after: string | null) => {
   if (after === null) return [item, ...list];
   const at = list.findIndex((other) => hasId(other) && other.id === after);
   return at === -1 ? [...list, item] : [...list.slice(0, at + 1), item, ...list.slice(at + 1)];
 };
 
-const found = (list: readonly unknown[], id: string) =>
+const findById = (list: readonly unknown[], id: string) =>
   list.find((item) => hasId(item) && item.id === id);
 
-/** A list operation on the list at its path: insert, move or remove one item by its id. */
+/** Applies a list op (insert, move or remove one item by id) to the list at the op's path. */
 const applyListOp = (doc: unknown, op: Exclude<Op, { op: 'set' | 'unset' }>): unknown =>
   updateAt(doc, op.path, (node) => {
     const list = listOf(node);
-    if (op.op === 'remove') return without(list, op.id);
-    if (op.op === 'insert') return placedAfter(without(list, op.id), op.value, op.after);
-    const item = found(list, op.id);
-    // An item removed meanwhile stays removed: moving it changes nothing.
-    return item === undefined ? list : placedAfter(without(list, op.id), item, op.after);
+    if (op.op === 'remove') return withoutId(list, op.id);
+    if (op.op === 'insert') return insertAfter(withoutId(list, op.id), op.value, op.after);
+    const item = findById(list, op.id);
+    // Moving an item that was already removed changes nothing; it stays removed.
+    return item === undefined ? list : insertAfter(withoutId(list, op.id), item, op.after);
   });
 
-/** One operation, applied without changing `doc`. */
+/** Applies one op and returns a new document; `doc` is not changed. */
 export const applyOp = (doc: unknown, op: Op): unknown => {
   if (op.op !== 'set' && op.op !== 'unset') return applyListOp(doc, op);
   const parent = op.path.slice(0, -1);
@@ -175,5 +172,5 @@ export const applyOp = (doc: unknown, op: Op): unknown => {
   return typeof last === 'string' ? updateAt(doc, parent, (node) => withoutKey(node, last)) : doc;
 };
 
-/** Operations, applied in order. */
+/** Applies ops in order. */
 export const applyOps = (doc: unknown, ops: readonly Op[]): unknown => ops.reduce(applyOp, doc);

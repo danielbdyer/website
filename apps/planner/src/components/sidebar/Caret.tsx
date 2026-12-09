@@ -2,7 +2,7 @@
 import { classes } from './classes';
 import { Icon } from './Icon';
 
-/** The chevron beside a folder, turned down while it is open. */
+/** Renders the chevron beside a folder, pointing down while the folder is open. */
 export function Caret({ open }: { open: boolean }) {
   return (
     <span className={classes('caret', open && 'open')}>

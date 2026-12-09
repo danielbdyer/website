@@ -18,8 +18,8 @@ function Diamond({ cx, cy, s }: { cx: number; cy: number; s: number }) {
 }
 
 /**
- * The rimshot as a mark: a beat, a bigger beat, and the crash, three diamonds
- * rising on a shallow diagonal. The crash has a four-point burst cut out of it.
+ * Renders the badumching mark: three diamonds of increasing size on a shallow upward diagonal.
+ * The largest has a four-point star cut out of it.
  */
 export function BrandMark({ height = 40 }: { height?: number }) {
   const uid = useId().replaceAll(/[^a-zA-Z0-9]/g, '');
@@ -35,15 +35,15 @@ export function BrandMark({ height = 40 }: { height?: number }) {
     >
       <defs>
         {/*
-          One soft wash, the way the today card is lit: darkest at the left where the first
-          beat sits, easing to the plain accent by the crash and a touch lighter at its far tip.
+          A radial gradient like the today card's: darkest at the left, the plain accent at the
+          largest diamond, and slightly lighter at its far tip.
         */}
         <radialGradient id={id('wash')} cx="0" cy="27" r="54" gradientUnits="userSpaceOnUse">
           <stop offset="0" style={{ stopColor: 'color-mix(in srgb, var(--accent) 76%, #000)' }} />
           <stop offset="0.7" style={{ stopColor: 'var(--accent)' }} />
           <stop offset="1" style={{ stopColor: 'color-mix(in srgb, var(--accent) 92%, #fff)' }} />
         </radialGradient>
-        {/* The three diamonds, with the burst cut from the crash, clip the wash. */}
+        {/* The three diamonds, minus the star, mask the gradient. */}
         <mask id={id('mark')}>
           <g fill="#fff">
             <Diamond cx={5} cy={22} s={6} />

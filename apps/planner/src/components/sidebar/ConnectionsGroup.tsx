@@ -4,7 +4,7 @@ import type { CalendarConfig } from '../../types';
 import { classes } from './classes';
 import { DrawerLink } from './DrawerLink';
 
-/** Whether a connection is on, and to what. */
+/** Shows whether a connection is on, and the provider's name. */
 function Provider({ on, name }: { on: boolean; name: string }) {
   return (
     <span className="cal-provider">

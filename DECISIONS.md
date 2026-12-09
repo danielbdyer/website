@@ -147,3 +147,26 @@ How it stands after the move:
 - *The rendered folder in git.* Rejected: what Danny writes never enters git (D-008).
 
 **Reopens when.** A session needs one item rather than its week; or Danny wants the pull to run on its own (a session-start hook, or a schedule).
+
+## D-010 · An MCP server for the planner
+
+**Decision.** The planner's Worker serves a remote MCP server at `/mcp`, so Claude clients (chat, projects, Claude Code) can read and edit the planner for Danny. Scope, per Danny (2026-12-09): anything reading, authoring or editing.
+
+- Read tools: `read_planner` (current week, goals pages, page list, archived weeks), `read_page`, `read_week`, `search`.
+- Block tools: `add_blocks`, `update_block`, `move_block`, `remove_block`. A block can target a day, a page, a journal entry, a board column, a page's scheduled date, a parent block, or a goal.
+- Page tools: `add_goal`, `add_page`, `rename_page`, `set_intention`.
+
+Edits apply directly. Each edit is diffed into ops and appended to the log by the user's `PlannerRoom` as one `planner.changed` event with actor `agent:claude` and the agent's `reason` as `because` (INV-FAB-011). Connected devices receive it like any other event. Goals use the existing model: a `goal` block on a goals page, linked from other blocks by `goalId`. The core is pure and lives in `apps/planner/src/agent/`: `blocks.ts` (finding and replacing blocks), `read.ts` (views), `edits.ts` (edits) and `model.ts` (the data model, rendered into the server's instructions). The instructions describe the model only, not the user or their content.
+
+Auth is an OAuth 2.1 server in the Worker (`@cloudflare/workers-oauth-provider`) with dynamic client registration and client ID metadata documents. Grants are stored in KV (`OAUTH_KV`). The consent page at `/authorize` stays behind Cloudflare Access, and the Worker re-verifies the Access token before showing it. A second Access application bypasses Access for `/mcp`, `/oauth/*` and `/.well-known/*`, which clients call from their own servers. `/mcp` accepts only access tokens issued by the planner's OAuth server, and the token's props name the tenant.
+
+**Because.** Danny keeps parts of his life in Claude conversations and wants an agent there to keep the planner current without copying things over by hand. The first use is his care plan for a broken leg. MCP with OAuth is supported by every Claude client. Writing through the room as events keeps agent edits on the same path as typing: they sync, converge and carry an actor and a reason. Using the planner's existing model keeps agent edits indistinguishable in shape from Danny's own.
+
+**Alternatives.**
+
+- *Proposals that Danny approves before they apply.* Rejected by Danny ("It can be direct"). Every agent edit is a separate, attributed event in the log.
+- *Cloudflare Access as the OAuth server.* Rejected for now: the library runs inside the Worker and needs only one extra Access application.
+- *A separate model for agent-written items.* Rejected: the goals model already covers it.
+- *Instructions that describe the user's context.* Rejected by Danny (2026-12-09). The instructions describe the data model; an agent reads the planner for content.
+
+**Reopens when.** The planner gains typed blocks with fields (Tana-style supertags) that an agent should discover; the instructions are then rendered from the live schema. Or Danny wants to undo an agent edit from Claude, which needs an undo tool.

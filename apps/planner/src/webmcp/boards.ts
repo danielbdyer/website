@@ -8,7 +8,7 @@ import { plain } from './words';
 const cardById = (list: List, id: string): Block | undefined =>
   (list.columns ?? []).flatMap((c) => c.blocks).find((b) => b.id === id);
 
-/** One field of a card, as a listing shows it; nothing for fields a listing leaves out. */
+/** Formats one card field for a listing; returns nothing for fields a listing leaves out. */
 function fieldMeta(list: List, def: CardFieldDef, v: string): string[] {
   if (def.type === 'estimate') {
     const days = parseEstimate(v);
@@ -34,7 +34,7 @@ export function cardMeta(list: List, b: Block): string {
 const isDoneColumn = (c: BoardColumn) => /^done$/i.test(c.name.trim());
 const isCheckedOff = (b: Block) => b.type === 'todo' && b.done === true;
 
-/** A board's cards as planner input: every column but Done, leaving out checked-off to-dos and dividers. */
+/** Returns a board's cards for scheduling: every column but Done, without checked-off to-dos and dividers. */
 export function boardCards(list: List): { cards: WorkbackCard[]; skipped: number } {
   const estimateDef = (list.cardFields ?? []).find((c) => c.type === 'estimate');
   const dependsDef = (list.cardFields ?? []).find((c) => c.type === 'depends');
@@ -62,7 +62,7 @@ export function boardCards(list: List): { cards: WorkbackCard[]; skipped: number
   return { cards, skipped };
 }
 
-/** The plan's tasks as the Gantt page keeps them: each keeps its id and colour from the last run, matched by its card. */
+/** Converts planned tasks to Gantt tasks. A task matched by card to the last run keeps its id and colour. */
 function ganttTasks(tasks: PlannedTask[], prev: GanttTask[]): GanttTask[] {
   const old = (t: PlannedTask) => prev.find((p) => p.cardId === t.cardId);
   const ids = tasks.map((t) => old(t)?.id ?? crypto.randomUUID());
@@ -86,9 +86,9 @@ function ganttTasks(tasks: PlannedTask[], prev: GanttTask[]): GanttTask[] {
 }
 
 /**
- * Put a plan's tasks on the Gantt page built from this board, making the page when there is none:
- * the one named, else the board's page planned the same way (a workback and a forward plan of one
- * board are two pages). Tasks keep their id and colour across re-runs, matched by their card.
+ * Writes a plan's tasks to a Gantt page, creating it if needed: the page named, else the page already
+ * planned from this board the same way (a workback and a forward plan of one board are two pages).
+ * Tasks keep their id and colour across re-runs, matched by their card.
  */
 export function buildPlanPage(
   board: List,

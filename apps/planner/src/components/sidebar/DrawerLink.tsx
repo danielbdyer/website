@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { IconName } from './glyphs';
 import { Icon } from './Icon';
 
-/** A row in the drawer that opens something, with what it is connected to, if anything. */
+/** Renders a settings drawer row that opens a panel; `children` shows its connection, if any. */
 export function DrawerLink({
   icon,
   text,

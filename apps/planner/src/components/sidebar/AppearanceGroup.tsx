@@ -3,10 +3,10 @@ import { useStore } from '../../store';
 import { ACCENTS, isHexColor } from './accents';
 import { classes } from './classes';
 import { DEFAULT_LOOK, LOOKS } from './looks';
-import { Segmented } from './Segmented';
+import { SegmentedControl } from './Segmented';
 import { THEMES } from './themes';
 
-/** A look's button carries the look's own class as well as its state. */
+/** Returns a look button's classes: `look-<id>`, plus `active` when it is chosen. */
 const lookClass = (id: string, active: boolean) => classes('look-' + id, active && 'active');
 
 function Swatches() {
@@ -25,7 +25,7 @@ function Swatches() {
           onClick={() => setAccent(a.id)}
         />
       ))}
-      {/* Any color: the native picker sits invisibly over a rainbow swatch, which takes the chosen color once set. */}
+      {/* An invisible native color picker covers a rainbow swatch, which shows the chosen color. */}
       <span
         className={classes('swatch custom', custom && 'active')}
         style={custom ? { background: accent } : undefined}
@@ -49,14 +49,14 @@ export function AppearanceGroup() {
     <div className="settings-group">
       <div className="panel-title">Appearance</div>
       <Swatches />
-      <Segmented
+      <SegmentedControl
         label="Look"
         choices={LOOKS}
         value={look ?? DEFAULT_LOOK}
         pick={(id) => useStore.getState().setLook(id)}
         classFor={lookClass}
       />
-      <Segmented
+      <SegmentedControl
         label="Theme"
         choices={THEMES}
         value={theme}

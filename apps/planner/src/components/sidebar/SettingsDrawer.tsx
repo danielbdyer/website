@@ -9,7 +9,7 @@ import { PreferenceGroups } from './PreferenceGroups';
 import type { Panel } from './state';
 import { SyncGroup } from './SyncGroup';
 
-/** When the build running here was made, in the reader's own words for a date. */
+/** Returns when the running build was made, formatted for the reader's locale. */
 const buildLabel = (): string => {
   try {
     return new Date(__BUILD__).toLocaleString(undefined, {
@@ -53,7 +53,7 @@ function DrawerFoot({ close }: { close: () => void }) {
   );
 }
 
-/** Settings, risen from the gear. */
+/** Renders the settings drawer, which the gear button opens. */
 export function SettingsDrawer({
   drawer,
   showPanel,

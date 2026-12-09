@@ -1,7 +1,7 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import type { ReactNode } from 'react';
 
-/** A row of the handle menu that unfolds its options in place, so the menu stays short until one is wanted. */
+/** Renders a handle menu row that expands its options in place, which keeps the menu short. */
 export function Fold({
   label,
   current,
@@ -10,7 +10,7 @@ export function Fold({
   children,
 }: {
   label: string;
-  /** What is set now, shown while folded. */
+  /** The current value, shown while collapsed. */
   current?: string | undefined;
   open: boolean;
   onToggle: () => void;

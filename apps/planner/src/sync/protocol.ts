@@ -1,15 +1,14 @@
-// What a device and the planner's server say to each other (EPIC.md Phase 2). The server keeps one log
-// per person and gives each event its place in it, a sequence number; every device folds that log in that
-// order, so once each has heard everything, each holds the same planner. Written here, so it meets the
-// house's bar from birth.
+// The messages a device and the planner's server exchange (EPIC.md Phase 2). The server stores one shared
+// log per person and gives each event its seq. Every device applies that log in seq order, so once each
+// device has received every event, all of them hold the same planner.
 //
-// An event can outgrow what one WebSocket message or one stored row may hold (a planner kept for years is
-// a seed of megabytes), so every event travels as pieces of its JSON text, and is put together again at the
+// An event can be larger than one WebSocket message or one stored row allows (a planner used for years
+// makes a seed of megabytes), so every event is sent as pieces of its JSON text and reassembled at the
 // other end. Most events are one piece.
 
-import { parsePlannerEvent, type PlannerEvent, type Unstepped } from '../log/events';
+import { parsePlannerEvent, type PlannerEvent, type NewEvent } from '../log/events';
 
-/** A piece of one event's JSON text, as a device sends it: which device, which of its steps, which part. */
+/** Part of one event's JSON text, as a device sends it, with its origin, origin step and index. */
 export interface Piece {
   readonly origin: string;
   readonly originStep: number;
@@ -18,13 +17,13 @@ export interface Piece {
   readonly text: string;
 }
 
-/** A piece as the server sends it back: the same, with the event's place in the shared log. */
+/** A piece as the server sends it back, with the event's seq in the shared log. */
 export interface SharedPiece extends Piece {
   readonly seq: number;
 }
 
-/** One event of the shared log, put together, in its place. */
-export interface Shared {
+/** One reassembled event of the shared log, with its seq. */
+export interface SharedEvent {
   readonly seq: number;
   readonly origin: string;
   readonly originStep: number;
@@ -32,15 +31,15 @@ export interface Shared {
 }
 
 export type ClientMessage =
-  /** Sent on connecting: this device, and the last place in the shared log it already holds. */
+  /** Sent on connecting: the device id, and the last seq of the shared log it already holds. */
   | { readonly type: 'hello'; readonly device: string; readonly after: number }
   | { readonly type: 'append'; readonly pieces: readonly Piece[] };
 
 export type ServerMessage =
-  /** The answer to hello: how long the shared log is. Everything after `after` follows as pieces. */
+  /** The reply to hello: the length of the shared log. Every event after `after` follows as pieces. */
   | { readonly type: 'welcome'; readonly head: number }
   | { readonly type: 'shared'; readonly pieces: readonly SharedPiece[] }
-  /** An event the server would not keep, and why; the device keeps it locally and stops sending it. */
+  /** An event the server will not store, with the reason. The device stops sending it. */
   | {
       readonly type: 'refused';
       readonly origin: string;
@@ -48,25 +47,21 @@ export type ServerMessage =
       readonly reason: string;
     };
 
-/** The longest piece of text, in characters: well under a WebSocket message and a stored row. */
+/** Maximum piece length in characters, well under the WebSocket message and stored row limits. */
 export const PIECE_CHARS = 256 * 1024;
-/** The most text one message carries, in characters; a message holds whole pieces only. */
+/** Maximum text per message, in characters. A message holds whole pieces only. */
 export const MESSAGE_CHARS = 768 * 1024;
 
 const slices = (text: string, size: number): readonly string[] =>
   text.length <= size ? [text] : [text.slice(0, size), ...slices(text.slice(size), size)];
 
-/** One event, cut into pieces small enough to send and to store. */
-export const toPieces = (
-  origin: string,
-  originStep: number,
-  event: Unstepped,
-): readonly Piece[] => {
+/** Splits one event into pieces small enough to send and to store. */
+export const toPieces = (origin: string, originStep: number, event: NewEvent): readonly Piece[] => {
   const parts = slices(JSON.stringify(event), PIECE_CHARS);
   return parts.map((text, index) => ({ origin, originStep, index, count: parts.length, text }));
 };
 
-/** Pieces, gathered into messages that each stay under MESSAGE_CHARS (a lone big piece goes alone). */
+/** Groups pieces into messages that each stay under MESSAGE_CHARS. */
 export const toBatches = <P extends Piece>(pieces: readonly P[]): readonly (readonly P[])[] =>
   pieces.reduce<readonly (readonly P[])[]>((batches, piece) => {
     const last = batches.at(-1);
@@ -76,18 +71,18 @@ export const toBatches = <P extends Piece>(pieces: readonly P[]): readonly (read
       : [...batches, [piece]];
   }, []);
 
-/** An event's JSON text, read as a planner event at its place in the shared log; throws if it isn't one. */
+/** Parses an event's JSON text as a planner event with `seq` as its step; throws if it is not valid. */
 export const readEvent = (text: string, seq: number): PlannerEvent =>
   parsePlannerEvent({ ...(JSON.parse(text) as object), step: seq });
 
 const keyOf = (piece: Piece) => `${piece.origin}\u0000${String(piece.originStep)}`;
 
-/** Pieces put together: the events now whole, in the order of the shared log, and the pieces still
- *  waiting for the rest of their event. Pieces arrive in order of seq; a repeated piece changes nothing. */
+/** Reassembles pieces. Returns the complete events in seq order, and the pieces still waiting for
+ *  the rest of their event. Pieces arrive in seq order; a repeated piece changes nothing. */
 export const assemble = (
   waiting: readonly SharedPiece[],
   arrived: readonly SharedPiece[],
-): { readonly whole: readonly Shared[]; readonly waiting: readonly SharedPiece[] } => {
+): { readonly whole: readonly SharedEvent[]; readonly waiting: readonly SharedPiece[] } => {
   const all = [...waiting, ...arrived];
   const byEvent = [...new Set(all.map(keyOf))].map((key) => all.filter((p) => keyOf(p) === key));
   const complete = byEvent.flatMap((pieces) => {

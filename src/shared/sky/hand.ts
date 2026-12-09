@@ -30,7 +30,7 @@ import {
   ZERO,
   cameraOf,
   radiansPerViewboxUnit,
-  type Advanced,
+  type MotionStep,
   type Hand,
   type Motion,
   type MotionEvent,
@@ -232,7 +232,7 @@ export function moveHand(
   graph: ConstellationGraph,
   viewport: Viewport,
   now: number,
-): Advanced {
+): MotionStep {
   const held = handOf(motion);
   if (held?.pointerId !== pointer.id) return { motion, events: [] };
   const dx = pointer.x - held.startX;
@@ -275,7 +275,7 @@ export function releaseHand(
   graph: ConstellationGraph,
   cancelled: boolean,
   now: number,
-): Advanced {
+): MotionStep {
   const hand = handOf(motion);
   if (hand?.pointerId !== pointerId) return { motion, events: [] };
   if (!hand.engaged) return { motion: { ...motion, phase: { kind: 'rest' } }, events: [] };

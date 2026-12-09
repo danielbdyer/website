@@ -11,7 +11,7 @@ import { plain, shortId } from '../words';
 const STATUSES = new Set(['any', 'done', 'open']);
 const SCOPES = new Set(['all', 'week', 'archive', 'pages']);
 
-/** The search as asked, every part checked. */
+/** Validates the search arguments and returns the parsed query. */
 function searchQuery({ query, goal, status, from, to, where, limit }: Args) {
   const words = str(query).toLowerCase().split(/\s+/).filter(Boolean);
   const g = str(goal).trim() ? resolveGoal(str(goal)) : undefined;
@@ -99,7 +99,7 @@ function pageHits(q: Query, data: AppData): Hit[] {
   ]);
 }
 
-/** The hits listed under the place they were found, each place named once as it begins. */
+/** Lists the hits grouped by place, with each place's name before its first hit. */
 const hitLines = (shown: Hit[]): string[] =>
   shown.flatMap((h, i) => [
     ...((shown[i - 1]?.place ?? '') === h.place ? [] : [`${h.place}:`]),

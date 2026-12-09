@@ -9,44 +9,46 @@ import { syncClient } from './client';
 import type { Connection, Listener } from './connection';
 import type { ClientMessage, Piece } from './protocol';
 
-/** The server's store, kept in memory, as the room keeps it in SQLite. */
+/** The server's storage, in memory, standing in for the PlannerRoom's SQLite. */
 const memoryStore = (): Store & { readonly text: () => string } => {
-  const cell: {
+  const stored: {
     pieces: readonly Piece[];
     events: readonly { seq: number; origin: string; originStep: number }[];
   } = { pieces: [], events: [] };
   const same =
     (origin: string, originStep: number) => (p: { origin: string; originStep: number }) =>
       p.origin === origin && p.originStep === originStep;
-  const heldOf = (origin: string, originStep: number) => {
-    const seq = cell.events.find(same(origin, originStep))?.seq;
-    return cell.pieces
+  const piecesOfEvent = (origin: string, originStep: number) => {
+    const seq = stored.events.find(same(origin, originStep))?.seq;
+    return stored.pieces
       .filter(same(origin, originStep))
       .toSorted((a, b) => a.index - b.index)
       .map((p) => (seq === undefined ? p : { ...p, seq }));
   };
   return {
-    head: () => cell.events.at(-1)?.seq ?? 0,
+    head: () => stored.events.at(-1)?.seq ?? 0,
     sharedAfter: (after) =>
-      cell.events
+      stored.events
         .filter((e) => e.seq > after)
-        .flatMap((e) => heldOf(e.origin, e.originStep).flatMap((p) => ('seq' in p ? [p] : []))),
-    heldOf,
-    keep: (piece) => {
-      const known = cell.pieces.some(
+        .flatMap((e) =>
+          piecesOfEvent(e.origin, e.originStep).flatMap((p) => ('seq' in p ? [p] : [])),
+        ),
+    piecesOfEvent: piecesOfEvent,
+    storePiece: (piece) => {
+      const known = stored.pieces.some(
         (p) => same(piece.origin, piece.originStep)(p) && p.index === piece.index,
       );
-      if (!known) cell.pieces = [...cell.pieces, piece];
+      if (!known) stored.pieces = [...stored.pieces, piece];
     },
-    share: (origin, originStep) => {
-      const seq = (cell.events.at(-1)?.seq ?? 0) + 1;
-      cell.events = [...cell.events, { seq, origin, originStep }];
+    assignSeq: (origin, originStep) => {
+      const seq = (stored.events.at(-1)?.seq ?? 0) + 1;
+      stored.events = [...stored.events, { seq, origin, originStep }];
       return seq;
     },
-    forget: (origin, originStep) => {
-      cell.pieces = cell.pieces.filter((p) => !same(origin, originStep)(p));
+    deleteEvent: (origin, originStep) => {
+      stored.pieces = stored.pieces.filter((p) => !same(origin, originStep)(p));
     },
-    text: () => cell.pieces.map((p) => p.text).join(''),
+    text: () => stored.pieces.map((p) => p.text).join(''),
   };
 };
 
@@ -56,7 +58,7 @@ interface Line {
   open: boolean;
 }
 
-/** The server, and a line to it per device that can be cut and mended. */
+/** A fake server, with one connection per device that a test can drop and restore. */
 const theServer = () => {
   const store = memoryStore();
   const all: { lines: readonly Line[] } = { lines: [] };
@@ -104,7 +106,7 @@ const planner = (mon: readonly { id: string; text: string }[], settings = {}): A
 const monOf = (data: AppData | null | undefined) =>
   (data?.week.days.mon ?? []).map((block) => block.text);
 
-/** One device: its own browser storage, its own planner, a line to the server. */
+/** One device: its own browser storage, its own planner and a connection to the server. */
 const aDevice = (
   server: ReturnType<typeof theServer>,
   name: string,
@@ -130,8 +132,8 @@ const aDevice = (
   return { storage, seen, factory };
 };
 
-describe('two devices, one week, through the server', () => {
-  it('a new device takes the planner it finds, and does not lay its empty one over it', async () => {
+describe('sync between two devices through the server', () => {
+  it('a new device uses the planner on the server and does not apply its empty one over it', async () => {
     const server = theServer();
     const laptop = aDevice(server, 'laptop');
     expect(await laptop.storage.load()).toBeNull();
@@ -149,7 +151,7 @@ describe('two devices, one week, through the server', () => {
     expect(server.store.head()).toBe(1);
   });
 
-  it('keeps what each wrote while one was offline, and both end on the same planner', async () => {
+  it('keeps what each device wrote while one was offline, and both end with the same planner', async () => {
     const server = theServer();
     const laptop = aDevice(server, 'laptop');
     await laptop.storage.load();
@@ -161,7 +163,7 @@ describe('two devices, one week, through the server', () => {
       expect(monOf(phone.seen.last)).toEqual(['Morning pages']);
     });
 
-    // The phone goes underground, and both keep writing.
+    // The phone goes offline, and both keep writing.
     const phoneLine = phone.seen.line?.line;
     if (phoneLine !== undefined) phoneLine.open = false;
     const fromPhone = phone.seen.last ?? start;
@@ -182,7 +184,7 @@ describe('two devices, one week, through the server', () => {
       ]),
     );
 
-    // Back above ground: a new line, a new hello.
+    // Back online: a new connection and a new hello.
     if (phoneLine !== undefined) phoneLine.open = true;
     phoneLine?.listener.opened();
     await vi.waitFor(() => {
@@ -191,7 +193,7 @@ describe('two devices, one week, through the server', () => {
     });
   });
 
-  it('never sends the keys a device keeps, and still shows them on that device', async () => {
+  it("never sends a device's secrets, and still shows them on that device", async () => {
     const server = theServer();
     const laptop = aDevice(server, 'laptop');
     await laptop.storage.load();
@@ -209,13 +211,13 @@ describe('two devices, one week, through the server', () => {
     });
     expect(phone.seen.last?.settings.geminiKey).toBeUndefined();
 
-    // The laptop, opened again, shows the shared planner with its own key laid back on.
+    // The laptop, opened again, shows the shared planner with its own key added back.
     const again = aDevice(server, 'laptop', laptop.factory);
     const reopened = await again.storage.load();
     expect(reopened?.settings.geminiKey).toBe('sk-laptop-only');
   });
 
-  it('opens offline as it last heard, with what it wrote since, and sends that once it can', async () => {
+  it('opens offline with its confirmed and pending events, and sends pending ones once online', async () => {
     const server = theServer();
     const laptop = aDevice(server, 'laptop');
     await laptop.storage.load();
@@ -227,11 +229,11 @@ describe('two devices, one week, through the server', () => {
     if (line !== undefined) line.open = false;
     await laptop.storage.save(planner([{ id: 'a', text: 'Morning pages, then tea' }]));
 
-    // The tab closes; it opens again, still offline.
+    // The tab closes and opens again, still offline.
     const reopened = aDevice(server, 'laptop', laptop.factory, false);
     expect(monOf(await reopened.storage.load())).toEqual(['Morning pages, then tea']);
 
-    // Online again, on the real server: what it wrote goes up, and only that.
+    // Online again, on the real server: only its pending events are sent.
     const back = aDevice(server, 'laptop', laptop.factory);
     await back.storage.load();
     await vi.waitFor(() => {

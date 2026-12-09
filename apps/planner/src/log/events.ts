@@ -1,14 +1,14 @@
-// The planner's events, in the fabric's envelope (DECISIONS.md D-007): the planner shares the
-// envelope, its actor grammar and its rule that an agent says why, and keeps its own kinds and
-// its own store. Written here, so it meets the house's bar from birth.
+// The planner's events, in the fabric's envelope (DECISIONS.md D-007). The planner uses the fabric's
+// envelope, its actor format and its rule that an agent event has a `because`, and keeps its own
+// event kinds and its own store.
 
 import { eventEnvelope, isAgent } from '@dbd/fabric/schema';
 import { z } from 'zod';
 import type { Op } from './ops';
 
-/** The one space a planner's log belongs to: the person who writes in it. */
+/** The space every planner event belongs to: the person who writes the planner. */
 export const SPACE = 'danny';
-/** Typing, clicking, dragging: the author of the space. */
+/** The actor for the person's own edits (typing, clicking, dragging). */
 export const AUTHOR = `author:${SPACE}`;
 
 const segment = z.union([z.string(), z.object({ id: z.string() })]);
@@ -29,30 +29,30 @@ const opSchema = z.discriminatedUnion('op', [
 ]);
 
 const plannerUnion = z.discriminatedUnion('kind', [
-  /** A whole document: the log's first event, or a planner brought in from elsewhere. */
+  /** The whole document, as the log's first event or as an imported planner. */
   eventEnvelope.extend({
     kind: z.literal('planner.seeded'),
     payload: z.object({ document: z.record(z.string(), z.unknown()) }),
   }),
-  /** One change to the document, as operations (ops.ts). */
+  /** One change to the document, as a list of ops (ops.ts). */
   eventEnvelope.extend({
     kind: z.literal('planner.changed'),
     payload: z.object({ ops: z.array(opSchema).readonly() }),
   }),
-  /** What is typed on an "+ Add" line before Enter: kept, so nothing lives only in memory. */
+  /** A draft's text, saved so it is not lost before Enter is pressed. */
   eventEnvelope.extend({
     kind: z.literal('planner.drafted'),
     payload: z.object({ place: z.string(), text: z.string() }),
   }),
 ]);
 
-/** A planner event, provenance complete: an agent's carries a `because` (INV-FAB-011). */
+/** Schema for a planner event. An agent's event must have a `because` (INV-FAB-011). */
 export const plannerEventSchema = plannerUnion.superRefine((event, ctx) => {
   if (isAgent(event.actor) && !event.because) {
     ctx.addIssue({
       code: 'custom',
       path: ['because'],
-      message: `INV-FAB-011: an agent event carries a because; ${event.kind} by ${event.actor} has none`,
+      message: `INV-FAB-011: an agent event must have a because; ${event.kind} by ${event.actor} has none`,
     });
   }
 });
@@ -60,14 +60,14 @@ export const plannerEventSchema = plannerUnion.superRefine((event, ctx) => {
 export type PlannerEvent = z.infer<typeof plannerUnion>;
 export type PlannerEventKind = PlannerEvent['kind'];
 
-/** An event as the log is handed it, before the log gives it a step. */
-export type Unstepped = PlannerEvent extends infer E
+/** An event before the log assigns its step. */
+export type NewEvent = PlannerEvent extends infer E
   ? E extends unknown
     ? Omit<E, 'step'>
     : never
   : never;
 
-/** Who is acting, and why, for the events written while they act. */
+/** The actor, and an agent's reason, recorded on the events written while it acts. */
 export interface Attribution {
   readonly actor: string;
   readonly because?: string;
@@ -82,27 +82,32 @@ const envelope = (who: Attribution, at: string) => ({
   ...(who.because === undefined ? {} : { because: who.because }),
 });
 
-export const seeded = (
+export const seededEvent = (
   who: Attribution,
   at: string,
   document: Record<string, unknown>,
-): Unstepped => ({
+): NewEvent => ({
   ...envelope(who, at),
   kind: 'planner.seeded',
   payload: { document },
 });
 
-export const changed = (who: Attribution, at: string, ops: readonly Op[]): Unstepped => ({
+export const changedEvent = (who: Attribution, at: string, ops: readonly Op[]): NewEvent => ({
   ...envelope(who, at),
   kind: 'planner.changed',
   payload: { ops },
 });
 
-export const drafted = (who: Attribution, at: string, place: string, text: string): Unstepped => ({
+export const draftedEvent = (
+  who: Attribution,
+  at: string,
+  place: string,
+  text: string,
+): NewEvent => ({
   ...envelope(who, at),
   kind: 'planner.drafted',
   payload: { place, text },
 });
 
-/** Parse unknown input as one planner event, or throw with every issue named. */
+/** Parses unknown input as one planner event, or throws listing every issue. */
 export const parsePlannerEvent = (input: unknown): PlannerEvent => plannerEventSchema.parse(input);

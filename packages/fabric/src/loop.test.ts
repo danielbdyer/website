@@ -10,7 +10,7 @@ import {
   GRADUATION,
   OPERATOR_SPACE,
   Siblings,
-  changed,
+  countChanges,
   consentOverLog,
   decidePatch,
   describe as describeFabric,
@@ -22,7 +22,7 @@ import {
   proposedVerbs,
   readmeFrom,
   targetOf,
-  unified,
+  unifiedDiff,
   unmeasuredIn,
   type CanonService,
   type Evaluation,
@@ -52,7 +52,7 @@ type Bare = Omit<FabricEvent, 'step' | 'actor'>;
 const stamp = (events: readonly Bare[]): readonly FabricEvent[] =>
   events.map((event, step) => ({ actor: 'runtime', ...event, step }) as FabricEvent);
 
-const seeded = (): readonly FabricEvent[] => {
+const seedEvents = (): readonly FabricEvent[] => {
   const verbs = proposedVerbs();
   return stamp([
     {
@@ -127,7 +127,7 @@ const canonOver = (initial: string): Layer.Layer<CanonService> =>
   );
 
 const runnerWith = (canon: Layer.Layer<CanonService>): Runner => {
-  const log = memoryEventLog(seeded());
+  const log = memoryEventLog(seedEvents());
   return runnerOver(
     Layer.mergeAll(
       log,
@@ -163,7 +163,7 @@ const proposal = {
   hypothesis: 'the next session’s reflection names a reason for each rewrite it observed',
 };
 
-interface Proposed {
+interface ProposedPatch {
   readonly patch: string;
   readonly base: string;
   readonly evaluation: Evaluation;
@@ -182,7 +182,7 @@ describe('the line diff', () => {
       'same:d',
       'added:e',
     ]);
-    expect(changed(hunks)).toEqual({ added: 1, removed: 1 });
+    expect(countChanges(hunks)).toEqual({ added: 1, removed: 1 });
     expect(diffLines('', '')).toEqual([]);
     expect(diffLines('x', 'x')).toEqual([{ kind: 'same', text: 'x' }]);
   });
@@ -190,7 +190,7 @@ describe('the line diff', () => {
   it('renders the changed lines with context and folds the rest', () => {
     const before = Array.from({ length: 12 }, (_, index) => `line ${index}`).join('\n');
     const after = before.replace('line 6', 'line six');
-    const shown = unified(before, after, 1);
+    const shown = unifiedDiff(before, after, 1);
     expect(shown.split('\n')).toEqual([
       '  …',
       '  line 5',
@@ -212,7 +212,7 @@ describe('a patch through the gate', () => {
   it('is proposed against the base read, evaluated, and waits in the operator’s space', async () => {
     const run = runnerWith(canonOver(SKILL));
 
-    const proposed = await answer<Proposed>(handleCall(run, call(), 'propose', proposal));
+    const proposed = await answer<ProposedPatch>(handleCall(run, call(), 'propose', proposal));
     expect(proposed.patch).toMatch(/^patch\//);
     expect(proposed.base).toBe(fingerprint(SKILL));
     expect(proposed.evaluation.passed).toBe(true);
@@ -250,7 +250,7 @@ describe('a patch through the gate', () => {
 
   it('is applied by the operator to the base it named, once, and never by a session (INV-FAB-008)', async () => {
     const run = runnerWith(canonOver(SKILL));
-    const { patch } = await answer<Proposed>(handleCall(run, call(), 'propose', proposal));
+    const { patch } = await answer<ProposedPatch>(handleCall(run, call(), 'propose', proposal));
 
     const decided = await run(decidePatch(patch, 'blessed', OPERATOR_SPACE, LATER));
     expect(decided.applied).toBe(true);
@@ -285,8 +285,8 @@ describe('a patch through the gate', () => {
 
   it('stays waiting when the base moved, and is rejected without touching the node', async () => {
     const run = runnerWith(canonOver(SKILL));
-    const first = await answer<Proposed>(handleCall(run, call(), 'propose', proposal));
-    const second = await answer<Proposed>(
+    const first = await answer<ProposedPatch>(handleCall(run, call(), 'propose', proposal));
+    const second = await answer<ProposedPatch>(
       handleCall(run, call('session/2'), 'propose', {
         ...proposal,
         body: SKILL.replace('Write it plainly.', 'Write it, and read it back.'),
@@ -320,7 +320,7 @@ describe('the loop measured', () => {
 
   it('records an outcome only for an applied patch (INV-FAB-009), and shows the next session what to measure', async () => {
     const run = runnerWith(canonOver(SKILL));
-    const { patch } = await answer<Proposed>(handleCall(run, call(), 'propose', proposal));
+    const { patch } = await answer<ProposedPatch>(handleCall(run, call(), 'propose', proposal));
 
     const early = await handleCall(run, call('session/2', LATER), 'reflect', {
       ...noticed,
@@ -378,7 +378,7 @@ describe('the loop measured', () => {
   });
 
   it('graduates over a window against a floor stated in advance, and gates nothing', () => {
-    const empty = graduation(project(seeded()));
+    const empty = graduation(project(seedEvents()));
     expect(empty).toMatchObject({ ...GRADUATION, proposed: 0, applied: 0, graduated: false });
     expect(empty.rate).toBeUndefined();
 
@@ -404,7 +404,7 @@ describe('the loop measured', () => {
       'contradicted',
     ] as const;
     const loop = stamp([
-      ...seeded().map(({ step: _step, actor: _actor, ...event }) => event as Bare),
+      ...seedEvents().map(({ step: _step, actor: _actor, ...event }) => event as Bare),
       ...outcomes.flatMap((outcome, index): readonly Bare[] => [
         { kind: 'patch.proposed', at: AT, space: OPERATOR_SPACE, payload: patch(index) },
         {
@@ -468,7 +468,7 @@ describe('the canon on disk', () => {
 
   const withSkills = (): readonly FabricEvent[] =>
     stamp([
-      ...seeded().map(({ step: _step, actor: _actor, ...event }) => event as Bare),
+      ...seedEvents().map(({ step: _step, actor: _actor, ...event }) => event as Bare),
       {
         kind: 'source.proposed',
         at: AT,
@@ -511,7 +511,7 @@ describe('the canon on disk', () => {
       Option.isNone(await run(Canon.pipe(Effect.flatMap((canon) => canon.read('skill/absent'))))),
     ).toBe(true);
 
-    const proposed = await answer<Proposed>(handleCall(run, call(), 'propose', proposal));
+    const proposed = await answer<ProposedPatch>(handleCall(run, call(), 'propose', proposal));
     const byName = Object.fromEntries(
       proposed.evaluation.checks.map((check) => [check.name, check.passed]),
     );
@@ -519,13 +519,13 @@ describe('the canon on disk', () => {
     expect(byName).toHaveProperty('markdownlint-cli2');
     expect(byName).toHaveProperty('cspell');
 
-    const unchanged = await answer<Proposed>(
+    const unchanged = await answer<ProposedPatch>(
       handleCall(run, call('session/2'), 'propose', { ...proposal, body: SKILL }),
     );
     expect(unchanged.evaluation.checks.find((check) => check.name === 'changes')?.passed).toBe(
       false,
     );
-    const headless = await answer<Proposed>(
+    const headless = await answer<ProposedPatch>(
       handleCall(run, call('session/3'), 'propose', { ...proposal, body: '# No frontmatter\n' }),
     );
     expect(headless.evaluation.checks.find((check) => check.name === 'frontmatter')?.passed).toBe(

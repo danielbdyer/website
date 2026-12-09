@@ -41,7 +41,7 @@ type Bare = Omit<FabricEvent, 'step' | 'actor'>;
 const stamp = (events: readonly Bare[]): readonly FabricEvent[] =>
   events.map((event, step) => ({ actor: 'runtime', ...event, step }) as FabricEvent);
 
-const opened = (): readonly Bare[] => [
+const openSpaces = (): readonly Bare[] => [
   {
     kind: 'space.opened',
     at: AT,
@@ -56,10 +56,10 @@ const opened = (): readonly Bare[] => [
   },
 ];
 
-const seeded = (blessed: readonly string[]): readonly FabricEvent[] => {
+const seedEvents = (blessed: readonly string[]): readonly FabricEvent[] => {
   const verbs = proposedVerbs();
   return stamp([
-    ...opened(),
+    ...openSpaces(),
     ...verbs.map((verb) => ({
       kind: 'verb.proposed' as const,
       at: AT,
@@ -106,7 +106,7 @@ const answer = async <T>(
 
 describe('refusals are events', () => {
   it('records why a call was not run, and leaves no receipt', async () => {
-    const run = runnerWith(seeded([]));
+    const run = runnerWith(seedEvents([]));
     const refused = await handleCall(run, call, 'slice', {});
     expect(refused.isError).toBe(true);
     const state = project(await run(EventLog.pipe(Effect.flatMap((log) => log.read()))));
@@ -123,9 +123,9 @@ describe('refusals are events', () => {
 
 describe('the description', () => {
   it('is the same for the same log, and carries the schema, the invariants, and the manifest', () => {
-    const state = project(seeded(['slice', 'reflect']));
+    const state = project(seedEvents(['slice', 'reflect']));
     const once = describeFabric(state);
-    const twice = describeFabric(project(seeded(['slice', 'reflect'])));
+    const twice = describeFabric(project(seedEvents(['slice', 'reflect'])));
     expect(twice).toEqual(once);
     expect(once.asOf).toBe(AT);
     expect(once.manifest.verbs.map((verb) => verb.name)).toEqual(['reflect', 'slice']);
@@ -143,7 +143,7 @@ describe('the description', () => {
   });
 
   it('is served as three resources', async () => {
-    const resources = await handleResources(runnerWith(seeded(['slice'])));
+    const resources = await handleResources(runnerWith(seedEvents(['slice'])));
     expect(resources.map((resource) => resource.uri)).toEqual([
       'fabric://manifest',
       'fabric://events.schema',
@@ -231,7 +231,7 @@ describe('the planner on disk', () => {
 
   const PLANNER = path.join('fabric', '.memory', 'planner');
 
-  const rendered = async (root: string): Promise<string> => {
+  const renderPlanner = async (root: string): Promise<string> => {
     const folder = path.join(root, PLANNER);
     await mkdir(path.join(folder, 'weeks'), { recursive: true });
     await mkdir(path.join(folder, 'pages'), { recursive: true });
@@ -251,7 +251,7 @@ describe('the planner on disk', () => {
   };
 
   it('reads weeks and pages as nodes named by their paths', async () => {
-    const folder = await rendered(dirs[0] ?? '');
+    const folder = await renderPlanner(dirs[0] ?? '');
     const parts = await readPlanner(folder, AT);
     expect(
       parts.nodes.map((node) => [node.id, node.title, node.kind, node.createdAt, node.summary]),
@@ -322,10 +322,10 @@ describe('the planner on disk', () => {
 
   it('shows a blessed planner in the operator’s slice', async () => {
     const root = dirs[0] ?? '';
-    await rendered(root);
+    await renderPlanner(root);
     const log = memoryEventLog(
       stamp([
-        ...seeded(['slice']).map(({ step: _step, actor: _actor, ...event }) => event as Bare),
+        ...seedEvents(['slice']).map(({ step: _step, actor: _actor, ...event }) => event as Bare),
         {
           kind: 'source.proposed',
           at: AT,
@@ -515,7 +515,7 @@ describe('the small handshakes with the vendors', () => {
 
 describe('recall without a compiler', () => {
   it('says so, and the invariants hold over the log it leaves', async () => {
-    const run = runnerWith(seeded(['recall', 'reflect']));
+    const run = runnerWith(seedEvents(['recall', 'reflect']));
     await handleCall(run, call, 'reflect', { attempted: 'a', observed: ['b'] });
     const recalled = await answer<{ compiler: string; resonance: unknown[] }>(
       handleCall(run, call, 'recall', { query: 'b', because: 'asking memory' }),

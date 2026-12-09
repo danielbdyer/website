@@ -82,7 +82,7 @@ export function dayKeyForToday(): DayKey {
   return dow === 0 || dow === 6 ? 'weekend' : DAY_KEYS[dow - 1];
 }
 
-/** Whether today falls inside the week on the board; false after a weekend head start, when next week is up already. */
+/** Whether today falls inside the current week; false on a weekend after start_next_week. */
 export function weekBegun(): boolean {
   return toISODate(new Date()) >= useStore.getState().data.week.start;
 }

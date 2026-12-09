@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { attributed } from './agents';
+import { attributeTool } from './agents';
 import { storage } from './storage';
 import type { AppData } from './types';
 import type { ToolSpec } from './webmcp';
@@ -27,11 +27,11 @@ const lastEvent = async () => {
   return events.at(-1);
 };
 
-describe("an assistant's hand on the planner", () => {
-  it('writes the change as the agent’s, with the reason it gave', async () => {
+describe('attributeTool', () => {
+  it('attributes the change to the agent, with the reason it gave', async () => {
     await storage.load();
     await storage.save(planner('Morning pages'));
-    const tool = attributed(writer('Morning pages, done'), 'agent:webmcp');
+    const tool = attributeTool(writer('Morning pages, done'), 'agent:webmcp');
     await tool.execute({ item: 'a', because: 'Danny said the pages are done' });
     await storage.save(planner('Morning pages, done'));
     expect(await lastEvent()).toMatchObject({
@@ -40,8 +40,8 @@ describe("an assistant's hand on the planner", () => {
     });
   });
 
-  it('says which tool acted, and with what, when no reason was given', async () => {
-    const tool = attributed(writer('Walk by the water'), 'agent:webmcp');
+  it('records the tool name and arguments when no reason was given', async () => {
+    const tool = attributeTool(writer('Walk by the water'), 'agent:webmcp');
     await tool.execute({ item: 'a' });
     expect(await lastEvent()).toMatchObject({
       actor: 'agent:webmcp',
@@ -49,9 +49,9 @@ describe("an assistant's hand on the planner", () => {
     });
   });
 
-  it('hands the tool its arguments without the because, and offers the agent one', async () => {
+  it('passes the tool its arguments without because, and adds because to its schema', async () => {
     const seen: unknown[] = [];
-    const tool = attributed(
+    const tool = attributeTool(
       { ...writer(''), execute: (args) => String(seen.splice(0, 0, args).length) },
       'agent:webmcp',
     );
@@ -62,12 +62,12 @@ describe("an assistant's hand on the planner", () => {
     });
   });
 
-  it('leaves a tool that only reads as it is', () => {
+  it('returns a read-only tool unchanged', () => {
     const reader: ToolSpec = { ...writer(''), annotations: { readOnlyHint: true } };
-    expect(attributed(reader, 'agent:webmcp')).toBe(reader);
+    expect(attributeTool(reader, 'agent:webmcp')).toBe(reader);
   });
 
-  it('types as the author again once the tool has run', async () => {
+  it('attributes later edits to the author once the tool has run', async () => {
     await storage.save(planner('typed by hand'));
     expect(await lastEvent()).toMatchObject({ actor: 'author:danny' });
   });

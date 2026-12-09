@@ -27,7 +27,7 @@ import { findItem, resolvePlace, type Place } from '../places';
 import { str, toolError, type Args, type ToolSpec } from '../spec';
 import { esc, plain, shortId } from '../words';
 
-/** An agreed action, checked and placed, ready to add. */
+/** An agreed action, validated and with its location, ready to add. */
 interface Ready {
   text: string;
   extra: { goalId: string; minutes?: number };
@@ -38,7 +38,7 @@ interface Ready {
 
 const WEEKDAYS: DayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri'];
 
-/** What past weeks did for a goal: the six most recent that did anything. */
+/** Lists a goal's items from the six most recent past weeks that have any. */
 function pastLines(archive: Week[], goalId: string): string[] {
   const past = archive
     .flatMap((w) => {
@@ -91,7 +91,7 @@ export const getGoalsTool: ToolSpec = {
 export const setGoalTool: ToolSpec = {
   name: 'set_goal',
   description:
-    'Point an item at one of the goals, or take it off its goal. Find the item by text or id, naming the day or page if needed.',
+    'Link an item to a goal, or unlink it from its goal. Find the item by text or id, naming the day or page if needed.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -104,7 +104,7 @@ export const setGoalTool: ToolSpec = {
   execute: ({ item, where, goal }) => {
     const f = findItem(str(item), str(where) || undefined);
     if (f.block.type === 'goal')
-      throw toolError('That item is a goal itself; goals point at nothing.');
+      throw toolError('That item is a goal; a goal cannot be linked to another goal.');
     const g = str(goal).trim();
     if (/^(none|no goal|clear|off)$/i.test(g)) {
       useStore.getState().updateBlock(f.ref.loc, f.ref.id, { goalId: undefined }, f.ref.parentId);
@@ -112,14 +112,14 @@ export const setGoalTool: ToolSpec = {
     }
     const target = resolveGoal(g);
     useStore.getState().updateBlock(f.ref.loc, f.ref.id, { goalId: target.id }, f.ref.parentId);
-    return `"${plain(f.block.text)}" on ${f.where} now serves "${target.label}".`;
+    return `"${plain(f.block.text)}" on ${f.where} is now linked to "${target.label}".`;
   },
 };
 
 export const goalBalanceTool: ToolSpec = {
   name: 'goal_balance',
   description:
-    'Where a week\'s finished work went, goal by goal: the share of estimated time behind done to-dos for each goal, what was finished without a goal, what is still open per goal, and which goals are starving (nothing planned on the week at all, with when each was last touched). Answers "which goals got nothing this week?" and "where did my time go?". Notes doesn\'t count as planned.',
+    'Where a week\'s finished work went, goal by goal: the share of estimated time behind done to-dos for each goal, what was finished without a goal, what is still open per goal, and which goals have nothing planned on the week at all (with when each was last touched). Answers "which goals got nothing this week?" and "where did my time go?". Notes doesn\'t count as planned.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -250,7 +250,7 @@ export const planGoalTool: ToolSpec = {
       throw toolError(
         'At most 8 items in one plan; agree on the first 8 and add the rest separately.',
       );
-    // Every item is checked before the first is added, so they all land or none do.
+    // Every item is validated before any is added, so either all are added or none are.
     const ready = list.map((it, i): Ready => {
       const text = str(it.text).trim();
       const fail = (why: string) =>

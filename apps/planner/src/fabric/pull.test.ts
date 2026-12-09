@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRemade, sourceOf, toldOf } from './pull';
+import { isReplaceable, sourceOf, summarizeWrite } from './pull';
 
 describe('where the log is read from', () => {
   it('reads the server’s export from its address, whatever path is given', () => {
@@ -21,15 +21,18 @@ describe('where the log is read from', () => {
 
 describe('the folder it makes', () => {
   it('replaces only a folder that holds nothing but what it makes', () => {
-    expect(isRemade([])).toBe(true);
-    expect(isRemade(['weeks', 'pages'])).toBe(true);
-    expect(isRemade(['weeks', 'notes.md'])).toBe(false);
+    expect(isReplaceable([])).toBe(true);
+    expect(isReplaceable(['weeks', 'pages'])).toBe(true);
+    expect(isReplaceable(['weeks', 'notes.md'])).toBe(false);
   });
 
-  it('says what it wrote in one line', () => {
+  it('summarizes what it wrote in one line', () => {
     expect(
-      toldOf(['pages/a.md', 'weeks/2026-12-07.md'], ['2026-12-08T09:00Z', '2026-12-09T07:00Z']),
+      summarizeWrite(
+        ['pages/a.md', 'weeks/2026-12-07.md'],
+        ['2026-12-08T09:00Z', '2026-12-09T07:00Z'],
+      ),
     ).toBe('1 week and 1 page, last written 2026-12-09T07:00Z');
-    expect(toldOf([], [])).toBe('0 weeks and 0 pages');
+    expect(summarizeWrite([], [])).toBe('0 weeks and 0 pages');
   });
 });

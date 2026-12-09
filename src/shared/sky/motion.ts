@@ -148,7 +148,7 @@ export type MotionEvent =
   | { readonly kind: 'released' }
   | { readonly kind: 'aimed'; readonly place: string | null };
 
-export interface Advanced {
+export interface MotionStep {
   readonly motion: Motion;
   readonly events: readonly MotionEvent[];
 }
@@ -240,7 +240,7 @@ export function arrive(
   to: UnitVector3,
   place: Place,
   alongEdgeId?: string,
-): Advanced {
+): MotionStep {
   return {
     motion: { ...motion, pos: to, anchor: to, here: place, phase: { kind: 'rest' } },
     events: [{ kind: 'arrived', place, alongEdgeId }],
@@ -260,7 +260,7 @@ export function travelTo(
   now: number,
   alongEdgeId: string | undefined,
   reduced: boolean,
-): Advanced {
+): MotionStep {
   if (reduced) return arrive({ ...motion, rest: motion.restTarget }, to, place, alongEdgeId);
   const angle = geodesicDistance(motion.pos, to);
   const durationMs =
@@ -289,7 +289,7 @@ export function lookToward(motion: Motion, x: number, y: number): Motion {
 
 // ─── Advancing time ────────────────────────────────────────────────
 
-function advanceTravel(motion: Motion, travel: Travel, now: number): Advanced {
+function advanceTravel(motion: Motion, travel: Travel, now: number): MotionStep {
   const t = clamp01((now - travel.startTime) / travel.durationMs);
   if (t >= 1) return arrive(motion, travel.to, travel.toPlace, travel.alongEdgeId);
   return {
@@ -298,7 +298,7 @@ function advanceTravel(motion: Motion, travel: Travel, now: number): Advanced {
   };
 }
 
-function advanceSettle(motion: Motion, settle: Settle, dt: number): Advanced {
+function advanceSettle(motion: Motion, settle: Settle, dt: number): MotionStep {
   const spring = stepSpring(settle.spring, settle.spec, dt);
   if (springSettled(spring)) {
     if (settle.place !== null) return arrive(motion, settle.to, settle.place, settle.alongEdgeId);
@@ -314,7 +314,7 @@ function advanceSettle(motion: Motion, settle: Settle, dt: number): Advanced {
   };
 }
 
-function advancePhase(motion: Motion, now: number, dt: number): Advanced {
+function advancePhase(motion: Motion, now: number, dt: number): MotionStep {
   const { phase } = motion;
   if (phase.kind === 'travel') return advanceTravel(motion, phase.travel, now);
   if (phase.kind === 'settle') return advanceSettle(motion, phase.settle, dt);
@@ -328,7 +328,7 @@ function ease(current: number, target: number, rate: number, dt: number): number
 /** The sky `now`: the phase advanced, the gaze and rest eased, and the
  *  motion of the surface point since the last advance measured for the
  *  atmosphere's streak. */
-export function advance(motion: Motion, now: number): Advanced {
+export function advance(motion: Motion, now: number): MotionStep {
   const dt = motion.time === 0 ? 0 : Math.min((now - motion.time) / 1000, MAX_DT_SECONDS);
   const stepped = advancePhase(motion, now, dt);
   const m = stepped.motion;

@@ -3,7 +3,14 @@ import { useStore } from '../../store';
 import type { DayKey, List } from '../../types';
 import { toISODate } from '../../week';
 import { DAY_LABEL, dayKeyForToday, nextDay, weekBegun } from '../days';
-import { allItems, findItem, openEntry, resolvePlace, type Found, type Place } from '../places';
+import {
+  allItems,
+  findItem,
+  openEntry,
+  resolvePlace,
+  type FoundBlock,
+  type Place,
+} from '../places';
 import { str, toolError, type ToolSpec } from '../spec';
 import { esc, plain } from '../words';
 
@@ -12,9 +19,9 @@ const RESTS = new Set(['tomorrow', 'notes', 'keep']);
 /** A day being closed: what was done, what moves, what stays, and the journal line. */
 interface Closing {
   label: string;
-  finished: Found[];
-  open: Found[];
-  stays: Found[];
+  finished: FoundBlock[];
+  open: FoundBlock[];
+  stays: FoundBlock[];
   toKey: DayKey | null;
   weekEnds: boolean;
   mode: string;
@@ -29,12 +36,12 @@ function restingDay(mode: string, weekEnds: boolean, dayKey: DayKey): DayKey | n
   return mode === 'notes' || weekEnds ? 'notes' : nextDay(dayKey);
 }
 
-const names = (fs: Found[]) => fs.map((f) => `"${plain(f.block.text)}"`).join(', ');
+const names = (fs: FoundBlock[]) => fs.map((f) => `"${plain(f.block.text)}"`).join(', ');
 
 function movedLine(c: Closing): string {
   if (c.open.length === 0) return '- Nothing left to move';
   if (c.toKey)
-    return `- ${c.going ? 'Moved' : 'Move'} ${c.open.length} to ${DAY_LABEL[c.toKey]}: ${names(c.open)}${c.weekEnds && c.mode === 'tomorrow' ? ' (the week is ending, so they wait in Notes)' : ''}`;
+    return `- ${c.going ? 'Moved' : 'Move'} ${c.open.length} to ${DAY_LABEL[c.toKey]}: ${names(c.open)}${c.weekEnds && c.mode === 'tomorrow' ? ' (the week is ending, so they go to Notes)' : ''}`;
   return `- ${c.open.length} open to-do${c.open.length === 1 ? ' stays' : 's stay'} on ${c.label}: ${names(c.open)}`;
 }
 
@@ -123,7 +130,7 @@ export const closeDayTool: ToolSpec = {
     const today = dayKeyForToday();
     if (!str(day).trim() && !weekBegun())
       throw toolError(
-        'Next week is on the board ahead of time, so there is no today on it yet. Say which day to close.',
+        'Next week was started early, so today is not in it yet. Say which day to close.',
       );
     const place: Place = str(day).trim()
       ? resolvePlace(str(day))
@@ -160,7 +167,7 @@ export const closeDayTool: ToolSpec = {
     if (!closing.going) {
       return [
         ...lines,
-        'Read this back and ask. Call again with confirmed: true to do it; undo_last takes the whole thing back.',
+        'Read this back and ask. Call again with confirmed: true to do it; undo_last undoes all of it.',
       ].join('\n');
     }
     closeIt(closing);

@@ -9,11 +9,11 @@ export const esc = (s: string) =>
 
 const escAttr = (s: string) => esc(s).replaceAll('"', '&quot;');
 
-/** A pasted address, as a link that reads as what was pasted. */
+/** Returns a link to `url` whose text is the pasted text. */
 export const linkHtml = (url: string, text: string) =>
   `<a href="${escAttr(url)}">${esc(text.trim())}</a>`;
 
-/** Follow a link inside a block: any plain click opens it in a new tab; ⌥-click just places the caret. */
+/** Opens a link in a block in a new tab on a plain click; ⌥-click only places the caret. */
 export function openLinkOnClick(e: MouseEvent<HTMLElement>) {
   const anchor = (e.target as HTMLElement).closest('a');
   if (!anchor || !e.currentTarget.contains(anchor) || e.altKey) return;

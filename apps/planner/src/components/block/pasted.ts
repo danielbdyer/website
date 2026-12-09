@@ -5,7 +5,7 @@ import { newBlock, useStore } from '../../store';
 import type { Block, BlockType } from '../../types';
 import { isListType } from './kinds';
 
-/** A block ready for the store, from a parsed paste. */
+/** Converts a parsed paste item into a block for the store. */
 export function toBlock(p: Pasted): Block {
   const b = newBlock(p.type, p.text);
   if (p.type === 'todo') b.done = !!p.done;
@@ -16,16 +16,16 @@ export function toBlock(p: Pasted): Block {
   return b;
 }
 
-/** Plain paragraphs pasted into a list item take the list's kind, as they would in a document. */
+/** Plain paragraphs pasted into a list item take the list item's type, as in a document editor. */
 export function adoptType(pasted: Pasted[], host: BlockType): Pasted[] {
   if (!isListType(host)) return pasted;
   return pasted.map((p) => (p.type === 'text' ? { ...p, type: host } : p));
 }
 
-/** Pictures still being prepared, by block id: the block is on the page already, with a shimmer where the picture will land. */
+/** Ids of image blocks whose image is still being read. The block shows a shimmer until it is ready. */
 export const pendingImages = new Set<string>();
 
-/** Prepare a picture for the block `id`; it lands in the block when ready, wherever the block is by then. */
+/** Reads the image file for block `id` and sets it on the block when ready, wherever the block is then. */
 export function startImage(file: File, id: string) {
   pendingImages.add(id);
   void fileToDataUrl(file)
@@ -33,12 +33,12 @@ export function startImage(file: File, id: string) {
     .catch(() => null)
     .finally(() => {
       pendingImages.delete(id);
-      // The block is on the page with nothing in it yet; a render shows the picture (or clears the shimmer).
+      // Trigger a render so the block shows the image, or drops the shimmer if reading failed.
       useStore.setState({});
     });
 }
 
-/** Image blocks for pictures pasted as files: they go in at once, and fill in as each is prepared. */
+/** Creates image blocks for pasted image files; each shows its image once the file is read. */
 export function imageBlocks(files: File[]): Block[] {
   return files.map((f) => {
     const b = newBlock('image');

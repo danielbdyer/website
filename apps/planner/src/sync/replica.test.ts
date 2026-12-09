@@ -1,17 +1,25 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { changed, seeded, type PlannerEvent } from '../log/events';
+import { changedEvent, seededEvent, type PlannerEvent } from '../log/events';
 import { diff } from '../log/ops';
 import type { Piece, SharedPiece } from './protocol';
-import { heard, joined, outbox, replicaOf, view, wrote, type Replica } from './replica';
+import {
+  receivePieces,
+  joinSharedLog,
+  pendingPieces,
+  createReplica,
+  view,
+  addPending,
+  type Replica,
+} from './replica';
 
-/** The server, as the protocol describes it: each event kept once, in arrival order. */
+/** A fake server, as the protocol describes it: each event stored once, in arrival order. */
 interface Server {
   readonly log: readonly SharedPiece[];
 }
 
-const received = (server: Server, pieces: readonly Piece[]): Server =>
+const receive = (server: Server, pieces: readonly Piece[]): Server =>
   pieces.reduce<Server>((state, piece) => {
     const known = state.log.some(
       (p) => p.origin === piece.origin && p.originStep === piece.originStep,
@@ -23,7 +31,7 @@ const received = (server: Server, pieces: readonly Piece[]): Server =>
 interface Device {
   readonly replica: Replica;
   readonly online: boolean;
-  /** How much of the server's log has reached this device. */
+  /** How many entries of the server's log this device has received. */
   readonly delivered: number;
   readonly step: number;
 }
@@ -81,7 +89,7 @@ const docOf = (replica: Replica): Doc => docSchema.parse(view(replica).document)
 const blocks = (doc: Doc) => [...doc.week.mon, ...doc.week.tue];
 
 /** The person's edit on this device's view, as the store would make it. */
-const edited = (doc: Doc, act: Action, fresh: string): Doc => {
+const editDocument = (doc: Doc, act: Action, fresh: string): Doc => {
   const all = blocks(doc);
   const target = all.length > 0 && 'pick' in act ? all[act.pick % all.length] : undefined;
   const onDays = (change: (list: readonly Block[]) => readonly Block[]) => ({
@@ -132,23 +140,29 @@ const hear = (world: World, index: number, count: number): World => {
   if (!d?.online) return world;
   const upTo = Math.min(world.server.log.length, d.delivered + count);
   const pieces = world.server.log.slice(d.delivered, upTo);
-  return withDevice(world, index, () => ({ replica: heard(d.replica, pieces), delivered: upTo }));
+  return withDevice(world, index, () => ({
+    replica: receivePieces(d.replica, pieces),
+    delivered: upTo,
+  }));
 };
 
 const send = (world: World, index: number): World => {
   const d = world.devices[index];
-  return !d?.online ? world : { ...world, server: received(world.server, outbox(d.replica)) };
+  return !d?.online ? world : { ...world, server: receive(world.server, pendingPieces(d.replica)) };
 };
 
 const write = (world: World, index: number, act: Action): World => {
   const d = world.devices[index];
   if (d === undefined) return world;
   const before = docOf(d.replica);
-  const after = edited(before, act, `d${String(index)}-${String(d.step)}`);
+  const after = editDocument(before, act, `d${String(index)}-${String(d.step)}`);
   const ops = diff(before, after);
   if (ops.length === 0) return world;
-  const event: PlannerEvent = { ...changed(who, at(d.step), ops), step: d.step + 1 };
-  return withDevice(world, index, () => ({ replica: wrote(d.replica, event), step: d.step + 1 }));
+  const event: PlannerEvent = { ...changedEvent(who, at(d.step), ops), step: d.step + 1 };
+  return withDevice(world, index, () => ({
+    replica: addPending(d.replica, event),
+    step: d.step + 1,
+  }));
 };
 
 const step = (world: World, act: Action): World => {
@@ -158,29 +172,29 @@ const step = (world: World, act: Action): World => {
   return write(world, act.device, act);
 };
 
-/** Everyone back online, sending and hearing until nothing is left to say. */
+/** Brings every device back online and exchanges messages until nothing is left to send. */
 const settle = (world: World): World => {
   const online: World = { ...world, devices: world.devices.map((d) => ({ ...d, online: true })) };
   const sent = online.devices.reduce<World>((w, _d, i) => send(w, i), online);
   return sent.devices.reduce<World>((w, _d, i) => hear(w, i, Number.MAX_SAFE_INTEGER), sent);
 };
 
-/** The first device seeds the planner and shares it; the others join and hear it. */
+/** The first device seeds the planner and shares it; the others join and receive it. */
 const start = (): World => {
   const seed: PlannerEvent = {
-    ...seeded(who, at(0), { week: { mon: [{ id: 'm', text: 'Morning pages' }], tue: [] } }),
+    ...seededEvent(who, at(0), { week: { mon: [{ id: 'm', text: 'Morning pages' }], tue: [] } }),
     step: 1,
   };
   const first: Device = {
-    replica: wrote(replicaOf('d0'), seed),
+    replica: addPending(createReplica('d0'), seed),
     online: true,
     delivered: 0,
     step: 1,
   };
-  const server = received({ log: [] }, outbox(first.replica));
+  const server = receive({ log: [] }, pendingPieces(first.replica));
   const others = [1, 2].map(
     (n): Device => ({
-      replica: joined(replicaOf(`d${String(n)}`), server.log.length),
+      replica: joinSharedLog(createReplica(`d${String(n)}`), server.log.length),
       online: true,
       delivered: 0,
       step: 0,
@@ -189,13 +203,13 @@ const start = (): World => {
   return settle({ server, devices: [first, ...others] });
 };
 
-describe('two devices, one week', () => {
+describe('replicas on several devices', () => {
   it('converge on the server’s planner, whatever the interleaving and whoever was offline', () => {
     fc.assert(
       fc.property(fc.array(action, { maxLength: 60 }), (actions) => {
         const end = settle(actions.reduce(step, start()));
-        // The server's planner: what a fresh device hears, with nothing of its own.
-        const server = view(heard(replicaOf('fresh'), end.server.log)).document;
+        // The server's planner: what a new device with no pending events receives.
+        const server = view(receivePieces(createReplica('fresh'), end.server.log)).document;
         end.devices.forEach((d) => {
           expect(d.replica.pending).toEqual([]);
           expect(view(d.replica).document).toEqual(server);
@@ -210,7 +224,7 @@ describe('two devices, one week', () => {
       fc.property(fc.array(action, { maxLength: 60 }), (actions) => {
         const end = settle(actions.reduce(step, start()));
         const finalIds = new Set(
-          blocks(docOf(end.devices[0]?.replica ?? replicaOf('x'))).map((b) => b.id),
+          blocks(docOf(end.devices[0]?.replica ?? createReplica('x'))).map((b) => b.id),
         );
         const removed = new Set(
           end.server.log.flatMap((p) => {
@@ -238,10 +252,10 @@ describe('two devices, one week', () => {
     );
   });
 
-  it('shows typing at once, before the server has heard it', () => {
+  it('shows typing at once, before the server has received it', () => {
     const world = start();
     const typed = write(world, 1, { kind: 'type', device: 1, pick: 0, text: '!' });
-    expect(blocks(docOf(typed.devices[1]?.replica ?? replicaOf('x')))[0]?.text).toBe(
+    expect(blocks(docOf(typed.devices[1]?.replica ?? createReplica('x')))[0]?.text).toBe(
       'Morning pages!',
     );
     expect(typed.server.log).toHaveLength(world.server.log.length);

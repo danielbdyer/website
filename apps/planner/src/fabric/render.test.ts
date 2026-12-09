@@ -1,17 +1,17 @@
-// The planner as the fabric's folder (DECISIONS.md D-009): what Danny wrote carries across as
-// markdown, under the day it sits in; each file says when it was written and by whom; an agent's
-// line says so; and the same log gives the same folder, byte for byte.
+// Rendering the planner as the fabric's folder (DECISIONS.md D-009): text is converted to markdown
+// under its day; each file records when it was written and by whom; a line an agent added is marked;
+// and the same log gives the same folder, byte for byte.
 
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { changed, seeded, type PlannerEvent, type Unstepped, AUTHOR } from '../log/events';
+import { changedEvent, seededEvent, type PlannerEvent, type NewEvent, AUTHOR } from '../log/events';
 import { provenanceOf } from './provenance';
 import { dayName, folderOf } from './render';
 import { markdownOf, plainOf } from './text';
 
 const AGENT = 'agent:session-7';
 
-const stepped = (events: readonly Unstepped[]): readonly PlannerEvent[] =>
+const withSteps = (events: readonly NewEvent[]): readonly PlannerEvent[] =>
   events.map((event, index): PlannerEvent => ({ ...event, step: index + 1 }));
 
 const emptyDays = { mon: [], tue: [], wed: [], thu: [], fri: [], weekend: [], notes: [] };
@@ -62,24 +62,28 @@ const planner = {
   settings: {},
 };
 
-const log = stepped([
-  seeded({ actor: AUTHOR }, '2026-12-07T08:00:00.000Z', planner),
-  changed({ actor: AUTHOR }, '2026-12-08T09:30:00.000Z', [
+const log = withSteps([
+  seededEvent({ actor: AUTHOR }, '2026-12-07T08:00:00.000Z', planner),
+  changedEvent({ actor: AUTHOR }, '2026-12-08T09:30:00.000Z', [
     { op: 'set', path: ['week', 'days', 'mon', { id: 'b2' }, 'done'], value: false },
   ]),
-  changed({ actor: AGENT, because: 'Danny asked for a reminder' }, '2026-12-09T07:15:00.000Z', [
-    {
-      op: 'insert',
-      path: ['week', 'days', 'tue'],
-      id: 'b6',
-      after: null,
-      value: { id: 'b6', type: 'todo', text: 'Stretch before the standup' },
-    },
-  ]),
+  changedEvent(
+    { actor: AGENT, because: 'Danny asked for a reminder' },
+    '2026-12-09T07:15:00.000Z',
+    [
+      {
+        op: 'insert',
+        path: ['week', 'days', 'tue'],
+        id: 'b6',
+        after: null,
+        value: { id: 'b6', type: 'todo', text: 'Stretch before the standup' },
+      },
+    ],
+  ),
 ]);
 
-describe('a line of the editor, as markdown', () => {
-  it('keeps emphasis, links and characters, and lets every other tag go', () => {
+describe('editor HTML to markdown', () => {
+  it('keeps emphasis, links and characters, and drops every other tag', () => {
     expect(markdownOf('<b>bold</b> <em>soft</em> <s>gone</s> <code>x</code>')).toBe(
       '**bold** *soft* ~~gone~~ `x`',
     );
@@ -87,18 +91,18 @@ describe('a line of the editor, as markdown', () => {
     expect(markdownOf('<a href="https://a.b/c">there</a>')).toBe('[there](https://a.b/c)');
   });
 
-  it('gives a title or a summary as plain words, cut to length', () => {
+  it('returns plain text for a title or summary, cut to length', () => {
     expect(plainOf('<b>A</b> <a href="y">x</a>  <i>b</i>')).toBe('A x b');
     expect(plainOf('a'.repeat(300), 10)).toBe(`${'a'.repeat(9)}…`);
   });
 
-  it('names a day the same way on every machine', () => {
+  it('formats a day the same way on every machine', () => {
     expect(dayName('2026-12-07')).toBe('7 December 2026');
   });
 });
 
-describe('who wrote what, and when', () => {
-  it('dates everything a seed held, and everything a change touched', () => {
+describe('provenance', () => {
+  it('dates every id in a seed and every id a change touched', () => {
     const provenance = provenanceOf(log);
     expect(provenance.get('b1')).toEqual({
       first: '2026-12-07T08:00:00.000Z',
@@ -115,7 +119,7 @@ describe('who wrote what, and when', () => {
 describe('the folder', () => {
   const folder = folderOf(log);
 
-  it('holds a file per week written in, and per page, in order of path', () => {
+  it('has a file per week with content, and per page, sorted by path', () => {
     expect([...folder.keys()]).toEqual([
       'pages/morning.md',
       'weeks/2026-11-23.md',
@@ -123,7 +127,7 @@ describe('the folder', () => {
     ]);
   });
 
-  it('writes the week as Danny wrote it, under its days, with its frontmatter', () => {
+  it('renders the week under its days, with its frontmatter', () => {
     expect(folder.get('weeks/2026-12-07.md')).toBe(
       [
         '---',
@@ -156,7 +160,7 @@ describe('the folder', () => {
     );
   });
 
-  it('writes a journal by its entries, and a picture by its caption, never its bytes', () => {
+  it('renders a journal by its entries, and an image by its caption, never its bytes', () => {
     const page = folder.get('pages/morning.md') ?? '';
     expect(page).toContain('kind: "journal"');
     expect(page).toContain('summary: "Slept well."');
@@ -164,9 +168,9 @@ describe('the folder', () => {
     expect(page).not.toContain('base64');
   });
 
-  it('leaves out a page with nothing written in it', () => {
-    const blank = stepped([
-      seeded({ actor: AUTHOR }, '2026-12-07T00:00:00.000Z', {
+  it('leaves out a page with no content', () => {
+    const blank = withSteps([
+      seededEvent({ actor: AUTHOR }, '2026-12-07T00:00:00.000Z', {
         ...planner,
         lists: [{ id: 'icebox', name: 'Icebox', items: [{ id: 'x', type: 'todo', text: '' }] }],
       }),
@@ -179,8 +183,8 @@ describe('the folder', () => {
   });
 
   it('reads a planner saved before blocks had types', () => {
-    const old = stepped([
-      seeded({ actor: AUTHOR }, '2026-01-05T00:00:00.000Z', {
+    const old = withSteps([
+      seededEvent({ actor: AUTHOR }, '2026-01-05T00:00:00.000Z', {
         week: { id: 'w', start: '2026-01-05', days: { mon: [{ id: 'x', text: 'bare' }] } },
         lists: [],
       }),
@@ -189,10 +193,10 @@ describe('the folder', () => {
   });
 });
 
-describe('the same log, the same folder', () => {
+describe('rendering the same log again', () => {
   const words = fc.stringMatching(/^[a-z][a-z ]{0,20}[a-z]$/);
 
-  it('rebuilds byte for byte, and loses no line written', () => {
+  it('gives the same bytes, and drops no line', () => {
     fc.assert(
       fc.property(fc.array(words, { minLength: 1, maxLength: 12 }), (texts) => {
         const blocks = texts.map((text, index) => ({
@@ -200,8 +204,8 @@ describe('the same log, the same folder', () => {
           type: 'todo',
           text,
         }));
-        const events = stepped([
-          seeded({ actor: AUTHOR }, '2026-12-07T00:00:00.000Z', {
+        const events = withSteps([
+          seededEvent({ actor: AUTHOR }, '2026-12-07T00:00:00.000Z', {
             week: { id: 'w', start: '2026-12-07', days: { ...emptyDays, wed: blocks } },
             archive: [],
             lists: [],

@@ -56,7 +56,7 @@ type Bare = Omit<FabricEvent, 'step' | 'actor'>;
 const stamp = (events: readonly Bare[]): readonly FabricEvent[] =>
   events.map((event, step) => ({ actor: 'runtime', ...event, step }) as FabricEvent);
 
-const opened = (): readonly Bare[] => [
+const openSpaces = (): readonly Bare[] => [
   { kind: 'space.opened', at: AT, space: 'danny', payload: operator },
   { kind: 'space.opened', at: AT, space: 'agent', payload: agent },
 ];
@@ -73,7 +73,7 @@ describe('the vocabularies', () => {
 describe('the log', () => {
   it('replays to the same state, and survives JSON (INV-FAB-005)', () => {
     const events = stamp([
-      ...opened(),
+      ...openSpaces(),
       { kind: 'verb.proposed', at: AT, space: 'danny', payload: verb() },
       {
         kind: 'verb.blessed',
@@ -94,7 +94,7 @@ describe('the log', () => {
 
   it('leaves unknown ids alone rather than inventing them', () => {
     const events = stamp([
-      ...opened(),
+      ...openSpaces(),
       {
         kind: 'verb.blessed',
         at: AT,
@@ -130,7 +130,7 @@ describe('the manifest', () => {
 
   it('reports a call to a verb that is not in it', () => {
     const events = stamp([
-      ...opened(),
+      ...openSpaces(),
       { kind: 'verb.proposed', at: AT, space: 'danny', payload: verb() },
       {
         kind: 'verb.called',
@@ -156,7 +156,7 @@ describe('the manifest', () => {
 
   it('is blessed only by the sovereign of the verb’s space (INV-FAB-002)', () => {
     const events = stamp([
-      ...opened(),
+      ...openSpaces(),
       { kind: 'verb.proposed', at: AT, space: 'danny', payload: verb() },
       {
         kind: 'verb.blessed',
@@ -173,7 +173,7 @@ describe('the manifest', () => {
 
 describe('crossing the wall', () => {
   const crossing = (): readonly Bare[] => [
-    ...opened(),
+    ...openSpaces(),
     { kind: 'reflection.recorded', at: AT, space: 'agent', payload: reflection() },
     {
       kind: 'bridge.proposed',

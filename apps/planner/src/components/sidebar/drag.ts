@@ -5,26 +5,26 @@ import type { DragEvent } from 'react';
 export const PAGE_DRAG = 'application/x-badumching-page';
 export const FOLDER_DRAG = 'application/x-badumching-folder';
 
-/** Where a dragged page or folder would land among a list of sidebar rows, and the line to draw. */
+/** The index where a dragged page or folder would be dropped among sidebar rows, and the drop line's top. */
 export interface RowSlot {
   index: number;
   top: number;
 }
 
-/** A row picked up: what it is, under its kind, and that it moves. */
+/** Starts dragging a row: stores its id under `kind` and allows only a move. */
 export function startRowDrag(e: DragEvent, kind: string, id: string) {
   e.dataTransfer.setData(kind, id);
-  // eslint-disable-next-line no-param-reassign -- a drag says what it allows by writing it on the event's dataTransfer
+  // eslint-disable-next-line no-param-reassign -- the drag API takes the allowed effect as a property of dataTransfer
   e.dataTransfer.effectAllowed = 'move';
 }
 
-/** The line a row is measured by: a folder's header, or the row itself. */
+/** Returns the box a row is measured by: a folder's header, or the row itself. */
 const line = (row: HTMLElement) =>
   (row.querySelector<HTMLElement>(':scope > .folder-row') ?? row).getBoundingClientRect();
 
 /**
- * The slot under the pointer among a container's rows: how many rows have their middle above it.
- * A folder counts by its header line, so its open contents don't stretch it.
+ * Returns the drop slot under the pointer: the number of rows whose middle is above it.
+ * A folder is measured by its header, so its open contents don't count.
  */
 export function rowSlot(
   container: HTMLElement,

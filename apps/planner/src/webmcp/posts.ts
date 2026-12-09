@@ -42,7 +42,7 @@ export const platformNames = (list: List, b: Block): string =>
     })
     .join(', ');
 
-/** Platform names as the page shows them → tag ids, adding any the page has not seen. */
+/** Converts platform names to tag ids, adding a tag for any name the page does not have yet. */
 export function resolvePlatforms(list: List, names: string): string[] {
   return csv(names).map((n) => {
     const hit = (currentList(list.id).tags ?? []).find(
@@ -73,7 +73,7 @@ const WEEKDAY_INDEX: Record<string, number> = {
   sat: 6,
 };
 
-/** A day as the user said it: YYYY-MM-DD, today, tomorrow, a weekday (the next one), or "next day with room" for `post`. */
+/** Parses a post date: YYYY-MM-DD, today, tomorrow, a weekday (the next one), or "next day with room". */
 export function postDate(value: string, list: List, post: Block): string {
   const q = value.trim().toLowerCase();
   const today = toISODate(new Date());
@@ -126,7 +126,10 @@ export const campaignLines = (plan: CampaignPlan): string[] =>
       `${i + 1}. ${p.label} · ${fmtPostDay(p.date)} · ${p.platforms.join(', ')}: "${p.text}"`,
   );
 
-/** Files a campaign's posts on the page as drafts, each with a note on its role and `extra` under it; one line per post back. */
+/**
+ * Adds a campaign's posts to the page as drafts, each with a note on its role and `extra` under it.
+ * Returns one line per post.
+ */
 export function placeCampaign(
   list: List,
   what: string,
@@ -184,7 +187,7 @@ export function beatKey(raw: string): BeatKey {
   return key as BeatKey;
 }
 
-/** One post by text or id, wherever it sits on the page: a lane or a day. */
+/** Finds a post by text or id, in a lane or on a date. */
 export function findPost(list: List, query: string): Placed {
   const q = query.trim();
   if (!q) throw toolError('Say which post, by its text or the id from get_items.');
@@ -243,7 +246,7 @@ function socialWeek(list: List, ws: string, today: string): string {
   return `${formatWeekRange(ws)}${tally ? ` (${tally})` : ''}: ${shown}`;
 }
 
-/** A social page for an agent: the lanes, what still needs a yes, and five weeks day by day. */
+/** Lists a social page for an agent: the lanes, posts awaiting confirmation, and five weeks by date. */
 export function listSocial(list: List, from?: string): string {
   const today = toISODate(new Date());
   const start = from ? weekStart(parseISODate(from)) : weekStart();
@@ -267,7 +270,7 @@ export function listSocial(list: List, from?: string): string {
     `${p.date} ${describePost(list, p, today, false)}${stateOf(p.block, p.date!, today) === 'lapsed' ? ' (still a draft)' : ''}`;
   const waiting =
     late.length > 0
-      ? [`Waiting for a yes, the day passed (did they go out?): ${late.map(row).join('; ')}`]
+      ? [`Day passed, not yet confirmed (did they go out?): ${late.map(row).join('; ')}`]
       : [];
   const weeks = Array.from({ length: 5 }, (_, w) =>
     socialWeek(list, toISODate(dayDate(start, w * 7)), today),

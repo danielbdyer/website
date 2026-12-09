@@ -4,10 +4,10 @@ import { goalHue } from '../../goals';
 import { TAG_COLORS, useStore } from '../../store';
 import { linkGoal, moveTo } from './actions';
 import { Fold } from './Fold';
-import type { Placed } from './item';
+import type { EditableItem } from './item';
 import { destinations, TAKES } from './options';
 
-export function GoalFold({ item }: { item: Placed }) {
+export function GoalFold({ item }: { item: EditableItem }) {
   const { block, menu } = item;
   const { all, goal } = item.goals;
   return (
@@ -32,7 +32,7 @@ export function GoalFold({ item }: { item: Placed }) {
   );
 }
 
-export function MoveFold({ item }: { item: Placed }) {
+export function MoveFold({ item }: { item: EditableItem }) {
   const { menu } = item;
   return (
     <Fold label="Move to…" open={menu.fold === 'move'} onToggle={() => menu.toggleFold('move')}>
@@ -45,7 +45,7 @@ export function MoveFold({ item }: { item: Placed }) {
   );
 }
 
-export function DurationFold({ item }: { item: Placed }) {
+export function DurationFold({ item }: { item: EditableItem }) {
   const { block, loc, parentId, menu } = item;
   return (
     <Fold
@@ -80,7 +80,7 @@ export function DurationFold({ item }: { item: Placed }) {
 }
 
 /** A goal's colour, from the tag palette. */
-export function Colours({ item }: { item: Placed }) {
+export function Colours({ item }: { item: EditableItem }) {
   const { block, loc, parentId, menu } = item;
   return (
     <>

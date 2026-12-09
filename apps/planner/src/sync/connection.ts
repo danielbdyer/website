@@ -1,13 +1,12 @@
-// The line to the planner's server: one WebSocket, opened again after it drops, sooner when the
-// browser says it's back online, never faster than a growing pause while the server can't be reached.
-// What it hears is checked against the protocol before anything reads it. Written here, so it meets
-// the house's bar from birth.
+// The WebSocket connection to the planner's server. After a drop it reconnects at once when the
+// browser reports it is back online, and otherwise after a delay that doubles on each failed attempt.
+// Incoming messages are validated against the protocol before anything reads them.
 
 import { z } from 'zod';
 import type { ClientMessage, ServerMessage } from './protocol';
 
 export interface Connection {
-  /** Send now, if the line is open. What can't be sent is sent again after the next hello. */
+  /** Sends now if the socket is open. Anything that cannot be sent is resent after the next hello. */
   readonly send: (message: ClientMessage) => void;
   readonly close: () => void;
 }
@@ -40,7 +39,7 @@ const serverMessage = z.discriminatedUnion('type', [
   }),
 ]);
 
-/** A message from the server, or nothing when it isn't one. */
+/** Parses a message from the server; returns undefined if it is not valid. */
 export const readServerMessage = (data: unknown): ServerMessage | undefined => {
   if (typeof data !== 'string') return undefined;
   try {
@@ -54,20 +53,25 @@ export const readServerMessage = (data: unknown): ServerMessage | undefined => {
 const FIRST_PAUSE_MS = 1000;
 const LONGEST_PAUSE_MS = 30_000;
 
-interface Line {
+interface ConnectionState {
   socket: WebSocket | undefined;
   pause: number;
   timer: ReturnType<typeof setTimeout> | undefined;
   closed: boolean;
 }
 
-/** Open a line to `url`, and keep it open until `close`. */
+/** Opens a WebSocket to `url` and reconnects it until `close` is called. */
 export const connect = (
   url: string,
   listener: Listener,
   socketOf: (url: string) => WebSocket = (to) => new WebSocket(to),
 ): Connection => {
-  const line: Line = { socket: undefined, pause: FIRST_PAUSE_MS, timer: undefined, closed: false };
+  const line: ConnectionState = {
+    socket: undefined,
+    pause: FIRST_PAUSE_MS,
+    timer: undefined,
+    closed: false,
+  };
   const later = () => {
     clearTimeout(line.timer);
     if (line.closed) return;

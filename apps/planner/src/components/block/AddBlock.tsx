@@ -24,7 +24,7 @@ interface AddBlockProps {
   extra?: Partial<Block>;
 }
 
-/** Where an "+ Add" line puts what is entered into it. */
+/** Where an "+ Add" line adds blocks, and the defaults they start with. */
 interface AddPlace {
   loc: Loc;
   parentId: string | undefined;
@@ -43,7 +43,7 @@ function addTyped({ loc, parentId, defaultType, extra }: AddPlace, typed: string
   useStore.getState().addBlock(loc, esc(timed.text), parsed.type, parentId, seeded);
 }
 
-/** One plain line, typed into the field as usual rather than made into items. */
+/** True when the paste is one plain line, which goes into the field instead of becoming blocks. */
 const isPlainLine = (pasted: Pasted[], first: Pasted) =>
   pasted.length === 1 &&
   !first.children?.length &&
@@ -51,7 +51,7 @@ const isPlainLine = (pasted: Pasted[], first: Pasted) =>
   first.type !== 'table' &&
   !/<[a-z]/i.test(first.text);
 
-/** A paste into an "+ Add" line; true when it went in as blocks along with what was typed. */
+/** Handles a paste into an "+ Add" line. Returns true when the typed text was added as blocks with it. */
 function pasteIntoAdd(
   e: ClipboardEvent<HTMLInputElement>,
   place: AddPlace,
@@ -73,8 +73,8 @@ function pasteIntoAdd(
     s.addBlock(loc, (typed ? esc(typed) + '<br>' : '') + one, defaultType, parentId, extra);
     return true;
   }
-  // Several lines, a formatted line, a picture or a table become items straight away; one plain
-  // line is typed into the field as usual.
+  // Several lines, a formatted line, an image or a table are added as blocks at once; one plain
+  // line is pasted into the field as usual.
   const pasted = parseClipboard(e.clipboardData);
   const [first] = pasted;
   if (!first || isPlainLine(pasted, first)) return false;
@@ -108,7 +108,7 @@ export function AddBlock({
       value={text}
       onChange={(e) => {
         const v = e.target.value;
-        // Three dashes on their own: a divider goes in at once, and the field waits for the next item.
+        // Three or more dashes alone add a divider at once and clear the field.
         if (RULE_TYPED.test(v.trim())) {
           useStore.getState().addBlock(loc, '', 'rule', parentId);
           setText('');

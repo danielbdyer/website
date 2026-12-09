@@ -6,7 +6,7 @@ import { isBlankHtml } from '../../text';
 import type { KeyEvent, LineKey, Press } from './keys';
 import { isListType, nextTypeAfter, NO_TEXT } from './kinds';
 
-// In a document, Enter on an empty list item steps out of the list: up a level, then to text.
+// In a document, Enter on an empty list item leaves the list: it outdents, or at the top level becomes text.
 function leaveList({ loc, block, parentId }: Press) {
   const s = useStore.getState();
   if (parentId) {
@@ -22,7 +22,7 @@ function newLine(press: Press) {
   const s = useStore.getState();
   const nextType = nextTypeAfter(block.type);
   if (plain !== '' && caretAtStart(el)) {
-    // At the very start: a new empty line opens above, and this one stays put with the caret.
+    // At the very start: insert an empty block above, and keep the caret in this one.
     s.insertBlocks(loc, index, [newBlock(nextType)], parentId, false);
     return;
   }
@@ -31,7 +31,7 @@ function newLine(press: Press) {
     s.insertAfter(loc, block.id, nextType, parentId);
     return;
   }
-  // Mid-line: the text after the caret goes down to a new line of the same kind (a caption's to text).
+  // Mid-text: move the text after the caret to a new block of the same type (text, for a caption).
   const tail = newBlock(block.type === 'image' ? 'text' : block.type, after);
   el.innerHTML = before;
   s.spliceAfter(loc, block.id, { text: press.withTime(before) }, [tail], parentId, {
@@ -40,7 +40,7 @@ function newLine(press: Press) {
   });
 }
 
-// ⌘↩ / Ctrl+Enter is left for the page (a social page opens the idea with it).
+// ⌘↩ / Ctrl+Enter is left to the page (a social page uses it to open the idea).
 export const enterKey: LineKey = (e, press) => {
   if (!isEnter(e) || e.shiftKey || e.metaKey || e.ctrlKey) return false;
   e.preventDefault();
@@ -49,7 +49,7 @@ export const enterKey: LineKey = (e, press) => {
   return true;
 };
 
-// Empty: the line goes, and the caret lands at the end of the one above.
+// Empty block: delete it and put the caret at the end of the block above.
 function removeEmpty(e: KeyEvent, { loc, block, parentId, siblings, index }: Press) {
   const s = useStore.getState();
   const prev = siblings[index - 1];
@@ -59,14 +59,14 @@ function removeEmpty(e: KeyEvent, { loc, block, parentId, siblings, index }: Pre
       s.outdentBlock(loc, block.id, parentId);
       s.setFocus(block.id);
     } else if (block.type !== 'text' && block.type !== 'h1' && block.type !== 'h2') {
-      // The first line of a page is not deleted, only turned back into text.
+      // The first block of a page is not deleted, only turned back into text.
       e.preventDefault();
       s.convertBlock(loc, block.id, 'text', parentId);
     }
     return;
   }
   e.preventDefault();
-  // Under a divider: the divider goes and this line stays, so the caret has somewhere to be.
+  // Under a divider: delete the divider and keep this block, so the caret stays in it.
   if (prev.type === 'rule') {
     s.deleteBlock(loc, prev.id, parentId);
     return;
@@ -78,15 +78,15 @@ function removeEmpty(e: KeyEvent, { loc, block, parentId, siblings, index }: Pre
 function backspaceAtStart(e: KeyEvent, { el, loc, block, parentId, siblings, index, doc }: Press) {
   const s = useStore.getState();
   const prev = siblings[index - 1];
-  // At the start of a line under a divider, anywhere: the divider goes.
+  // At the start of a block under a divider, on any page: delete the divider.
   if (prev?.type === 'rule' && caretAtStart(el)) {
     e.preventDefault();
     s.deleteBlock(loc, prev.id, parentId);
     return;
   }
   if (!doc || !caretAtStart(el)) return;
-  // At the start of a line in a document: a list item becomes text first, then text joins the line
-  // above. Under a table or a calendar there is no line to join, so the caret stays where it is.
+  // At the start of a block in a document: a list item first becomes text, then text merges into the
+  // block above. A table or calendar above has no text to merge into, so nothing happens.
   e.preventDefault();
   if (block.type !== 'text') {
     s.convertBlock(loc, block.id, 'text', parentId);
@@ -106,7 +106,7 @@ export const backspaceKey: LineKey = (e, press) => {
   return true;
 };
 
-// Forward delete at the end of a line pulls the next line up onto it.
+// Forward delete at the end of a block merges the next block into it.
 export const deleteKey: LineKey = (e, { el, doc, loc, parentId, siblings, index }) => {
   if (e.key !== 'Delete' || !doc || e.metaKey || e.altKey || e.ctrlKey || !caretAtEnd(el))
     return false;

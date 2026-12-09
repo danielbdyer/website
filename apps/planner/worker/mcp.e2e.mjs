@@ -1,0 +1,290 @@
+// End-to-end test of the MCP server against `wrangler dev` (EPIC.md Milestone 5): OAuth discovery,
+// client registration, consent, token exchange, then MCP tool calls, checking that a device connected
+// to the sync receives each edit as an `agent:claude` event. Run by hand from the house's root, not part
+// of planner:check:
+//
+//   pnpm exec tsx apps/planner/worker/mcp.e2e.mjs
+//
+// It starts `wrangler dev` on a spare port with fresh local state, Access off and DEV_TENANT set, and
+// stops it at the end.
+
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { authored, seededEvent } from '../src/log/events.ts';
+import { assemble, toPieces } from '../src/sync/protocol.ts';
+
+const PLANNER = path.join(import.meta.dirname, '..');
+const REDIRECT_URI = 'http://127.0.0.1:9/callback';
+
+const checks = [];
+const check = (name, ok, detail = '') => {
+  checks.push({ name, ok });
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail === '' ? '' : ` (${detail})`}`);
+};
+
+const startWorker = async () => {
+  const port = 8900 + Math.floor(Math.random() * 100);
+  const state = mkdtempSync(path.join(tmpdir(), 'planner-mcp-'));
+  const args = [
+    'exec',
+    'wrangler',
+    'dev',
+    '--port',
+    String(port),
+    '--persist-to',
+    state,
+    // Keep the local origin in request.url; the OAuth metadata is built from it.
+    '--infer-origin-from-routes=false',
+    ...['DEV_TENANT:test@example.com', 'ACCESS_TEAM_DOMAIN:', 'ACCESS_AUD:'].flatMap((value) => [
+      '--var',
+      value,
+    ]),
+  ];
+  const child = spawn('pnpm', args, {
+    cwd: PLANNER,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true,
+  });
+  const output = [];
+  child.stdout.on('data', (chunk) => output.push(String(chunk)));
+  child.stderr.on('data', (chunk) => output.push(String(chunk)));
+  const stop = () => {
+    try {
+      process.kill(-child.pid, 'SIGTERM');
+    } catch {
+      // already exited
+    }
+    rmSync(state, { recursive: true, force: true });
+  };
+  const deadline = Date.now() + 60_000;
+  while (!output.join('').includes('Ready on')) {
+    if (Date.now() > deadline || child.exitCode !== null) {
+      stop();
+      throw new Error(`wrangler dev did not start:\n${output.join('')}`);
+    }
+    await sleep(200);
+  }
+  return { url: `http://127.0.0.1:${String(port)}`, stop, output };
+};
+
+const waitFor = async (what, ok, ms = 20_000) => {
+  const deadline = Date.now() + ms;
+  while (!ok()) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await sleep(25);
+  }
+};
+
+const SEED_DOCUMENT = {
+  version: 1,
+  week: {
+    id: 'w1',
+    start: '2026-12-07',
+    days: { mon: [], tue: [], wed: [], thu: [], fri: [], weekend: [], notes: [] },
+  },
+  archive: [],
+  lists: [{ id: 'p1', name: 'Reading', kind: 'doc', items: [] }],
+  folders: [],
+  routines: [],
+  settings: {},
+};
+
+/** Connects a sync client that seeds the planner and records every shared event. */
+const connectDevice = (base) =>
+  new Promise((resolve, reject) => {
+    const socket = new WebSocket(`${base.replace(/^http/, 'ws')}/sync`);
+    const state = { waiting: [], whole: [] };
+    socket.addEventListener('message', (event) => {
+      const message = JSON.parse(String(event.data));
+      if (message.type !== 'shared') return;
+      const { whole, waiting } = assemble(state.waiting, message.pieces);
+      state.waiting = waiting;
+      state.whole = [...state.whole, ...whole];
+    });
+    socket.addEventListener('error', () => reject(new Error('device could not connect')));
+    socket.addEventListener('open', () => {
+      socket.send(JSON.stringify({ type: 'hello', device: 'laptop', after: 0 }));
+      const event = seededEvent(authored, '2026-12-08T09:00:00.000Z', SEED_DOCUMENT);
+      socket.send(JSON.stringify({ type: 'append', pieces: toPieces('laptop', 1, event) }));
+      resolve({ state, close: () => socket.close() });
+    });
+  });
+
+const cookieHeader = (response) =>
+  response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(';')[0])
+    .join('; ');
+
+const postJson = async (url, body) =>
+  (
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  ).json();
+
+const postForm = (url, fields, headers = {}) =>
+  fetch(url, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...headers },
+    body: new URLSearchParams(fields),
+  });
+
+/** Runs the OAuth flow a client such as Claude follows, and returns an access token. */
+const getAccessToken = async (base) => {
+  const resource = await (await fetch(`${base}/.well-known/oauth-protected-resource/mcp`)).json();
+  check(
+    'protected resource metadata names the authorization server',
+    resource.authorization_servers?.[0] === base,
+  );
+  const server = await (await fetch(`${base}/.well-known/oauth-authorization-server`)).json();
+  check(
+    'authorization server metadata has a registration endpoint',
+    typeof server.registration_endpoint === 'string',
+  );
+  const client = await postJson(server.registration_endpoint, {
+    client_name: 'An app',
+    redirect_uris: [REDIRECT_URI],
+    token_endpoint_auth_method: 'none',
+  });
+  const verifier = randomBytes(32).toString('base64url');
+  const authorizeUrl = new URL(server.authorization_endpoint);
+  Object.entries({
+    response_type: 'code',
+    client_id: client.client_id,
+    redirect_uri: REDIRECT_URI,
+    scope: 'planner',
+    state: 'xyz',
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+    resource: resource.resource,
+  }).forEach(([key, value]) => authorizeUrl.searchParams.set(key, value));
+  const consent = await fetch(authorizeUrl);
+  const html = await consent.text();
+  check('consent page shows the client name', html.includes('Allow An app to read and edit'));
+  const handle = /name="handle" value="([^"]+)"/.exec(html)?.[1] ?? '';
+  const approved = await postForm(
+    authorizeUrl,
+    { handle, decision: 'approve' },
+    { Cookie: cookieHeader(consent) },
+  );
+  const redirect = new URL(approved.headers.get('Location') ?? 'http://none');
+  check(
+    'approving redirects with a code',
+    redirect.searchParams.has('code'),
+    String(approved.status),
+  );
+  const tokens = await (
+    await postForm(server.token_endpoint, {
+      grant_type: 'authorization_code',
+      code: redirect.searchParams.get('code') ?? '',
+      redirect_uri: REDIRECT_URI,
+      client_id: client.client_id,
+      code_verifier: verifier,
+      resource: resource.resource,
+    })
+  ).json();
+  check('code exchanges for an access token', typeof tokens.access_token === 'string');
+  return tokens.access_token;
+};
+
+/** Sends one MCP JSON-RPC request and returns the parsed response. */
+const mcpRequest = async (base, token, id, method, params = {}) => {
+  const response = await fetch(`${base}/mcp`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      'MCP-Protocol-Version': '2025-06-18',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+  });
+  return response.json();
+};
+
+const resultText = (response) => response.result?.content?.[0]?.text ?? JSON.stringify(response);
+
+const callTool = (base, token, id, name, args = {}) =>
+  mcpRequest(base, token, id, 'tools/call', { name, arguments: args }).then(resultText);
+
+const exerciseTools = async (base, token, device) => {
+  const init = await mcpRequest(base, token, 1, 'initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'e2e', version: '1' },
+  });
+  check('initialize returns the server name', init.result?.serverInfo?.name === 'planner');
+  check('instructions do not mention the user', !/danny/i.test(init.result?.instructions ?? ''));
+  const list = await mcpRequest(base, token, 2, 'tools/list');
+  const names = (list.result?.tools ?? []).map((tool) => tool.name);
+  check('tools/list returns 12 tools', names.length === 12, names.join(', '));
+  const goal = await callTool(base, token, 3, 'add_goal', {
+    page: 'Health',
+    name: 'Rest',
+    reason: 'Test: add a goal.',
+  });
+  check('add_goal creates a goals page', goal.includes('new goals page Health'), goal);
+  const added = await callTool(base, token, 4, 'add_blocks', {
+    blocks: [
+      { text: 'Nap after lunch', day: 'wed', goal: 'Rest' },
+      { text: 'Gilead', type: 'bullet', page: 'Reading' },
+    ],
+    reason: 'Test: add two blocks.',
+  });
+  check('add_blocks adds both blocks', added.split('\n').length === 2, added);
+  const overview = await callTool(base, token, 5, 'read_planner');
+  check(
+    'read_planner shows the block and its goal',
+    overview.includes('Nap after lunch') && overview.includes('goal: Rest'),
+  );
+  await waitFor('the agent event on the device', () => device.state.whole.length >= 3);
+  const last = device.state.whole.at(-1)?.event;
+  check(
+    'the device receives the edit as agent:claude with its reason',
+    last?.actor === 'agent:claude' && last?.because === 'Test: add two blocks.',
+  );
+  const missing = await mcpRequest(base, token, 6, 'tools/call', {
+    name: 'remove_block',
+    arguments: { id: 'missing', reason: 'Test: unknown id.' },
+  });
+  check(
+    'an unknown id returns a tool error',
+    missing.result?.isError === true,
+    resultText(missing),
+  );
+};
+
+const main = async () => {
+  const worker = await startWorker();
+  try {
+    const anonymous = await fetch(`${worker.url}/mcp`, { method: 'POST' });
+    check(
+      '/mcp without a token returns 401 with resource metadata',
+      anonymous.status === 401 &&
+        (anonymous.headers.get('WWW-Authenticate') ?? '').includes('oauth-protected-resource'),
+    );
+    const device = await connectDevice(worker.url);
+    await waitFor('the seed event', () => device.state.whole.length === 1);
+    const token = await getAccessToken(worker.url);
+    await exerciseTools(worker.url, token, device);
+    device.close();
+  } catch (error) {
+    check('run completed', false, error instanceof Error ? error.message : String(error));
+    console.log(worker.output.join('').slice(-3000));
+  } finally {
+    worker.stop();
+  }
+  const failed = checks.filter((one) => !one.ok).length;
+  console.log(`${String(checks.length - failed)} of ${String(checks.length)} checks passed`);
+  process.exitCode = failed === 0 ? 0 : 1;
+};
+
+await main();

@@ -7,7 +7,7 @@ import { isIsoDate } from './days';
 import { firstHits, toolError } from './spec';
 import { plain, shortId } from './words';
 
-/** A page by name, optionally of one kind; misses list what exists. */
+/** Finds a page by name, optionally of one kind. If none matches, the error lists the pages. */
 export function pageByName(name: string, kind?: List['kind']): List {
   const q = name.trim().toLowerCase();
   const { data } = useStore.getState();
@@ -49,7 +49,7 @@ export function findTask(query: string, page?: string): { list: List; task: Gant
   );
 }
 
-/** A routine by its text (or id prefix); misses list what exists. */
+/** Finds a routine by its text or id prefix. If none matches, the error lists the routines. */
 export function findRoutine(query: string): Routine {
   const q = query.trim().toLowerCase();
   const { routines } = useStore.getState().data;
@@ -71,7 +71,7 @@ export function findRoutine(query: string): Routine {
   throw toolError(`No routine matching "${query}". Routines: ${names(routines) || '(none)'}.`);
 }
 
-/** Two pages with a "Launch" each: "Launch on Q4 plan", "Launch · Q4 plan" or "Launch (Q4 plan)" picks one. */
+/** Finds a goal named with its page: "Launch on Q4 plan", "Launch · Q4 plan" or "Launch (Q4 plan)". */
 function goalOnPage(all: Goal[], q: string): Goal | undefined {
   const qualified = /^(.+?)\s*(?:\((.+)\)|·\s*(.+)|\bon\s+(.+))$/.exec(q);
   if (!qualified) return undefined;
@@ -83,7 +83,7 @@ function goalOnPage(all: Goal[], q: string): Goal | undefined {
   return hits.length === 1 ? hits[0] : undefined;
 }
 
-/** A goal by what the user called it; misses list what exists, and none at all says how to start. */
+/** Finds a goal by name. If none matches, the error lists the goals, or says how to add one if none exist. */
 export function resolveGoal(name: string): Goal {
   const q = name.trim().toLowerCase();
   const all = goalsOf(useStore.getState().data);
@@ -112,7 +112,7 @@ export function resolveGoal(name: string): Goal {
   throw toolError(`No goal matching "${name}". Goals: ${labels(all)}.`);
 }
 
-/** An archived week by its Monday, any date inside it, or (empty) the most recent one. */
+/** Finds an archived week by any date inside it, or the most recent one when `when` is empty. */
 export function archivedWeek(when: string): Week {
   const { archive } = useStore.getState().data;
   if (archive.length === 0)
@@ -148,5 +148,5 @@ const openTodos = (blocks: Block[]): Block[] =>
     ...(b.children?.length ? openTodos(b.children) : []),
   ]);
 
-/** Open to-dos in Notes at any depth: what the Monday review asks about. */
+/** Returns the open to-dos in Notes at any depth, which the Monday review asks about. */
 export const notesToTriage = (): Block[] => openTodos(useStore.getState().data.week.days.notes);

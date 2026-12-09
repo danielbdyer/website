@@ -5,7 +5,7 @@ import { goalsPages } from '../../goals';
 import { useStore } from '../../store';
 import { describeSync, useSyncStatus } from '../../sync/status';
 import { GOAL_MARKERS, goalMarkerOf, type Settings, type Theme } from '../../types';
-import { isSaid, str, toolError, type ToolSpec } from '../spec';
+import { isDefined, str, toolError, type ToolSpec } from '../spec';
 
 const THEMES: Record<string, Theme> = {
   light: 'light',
@@ -74,7 +74,7 @@ function checkedOffChange(c: string): string | undefined {
   return `checked-off to-dos ${rise ? 'rise to the top' : 'stay put'}`;
 }
 
-/** The setting as an agent reads it: lower case, without the spaces around it. */
+/** Normalizes a setting value: trimmed and lower case. */
 const setting = (v: unknown) => str(v).trim().toLowerCase();
 
 const coverOf = (s: Settings) => {
@@ -85,7 +85,7 @@ const coverOf = (s: Settings) => {
 export const setAppearanceTool: ToolSpec = {
   name: 'set_appearance',
   description:
-    'Change how the planner looks: light, auto or dark theme; the accent colour (iris, teal, green, amber, rose, graphite, or any hex colour); the look, house (the default: umber on paper, the material of the house this planner lives in), clean (the paper design) or modern (tonal, dark-first); and whether imported meetings show their times. Set one or several at once.',
+    'Change how the planner looks: light, auto or dark theme; the accent colour (iris, teal, green, amber, rose, graphite, or any hex colour); the look: house (the default, umber on paper, matching the site this planner is part of), clean (the paper design) or modern (tonal, dark-first); and whether imported meetings show their times. Set one or several at once.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -98,8 +98,7 @@ export const setAppearanceTool: ToolSpec = {
       look: {
         type: 'string',
         enum: ['house', 'clean', 'modern'],
-        description:
-          "The look: house (the default: the material of Danny's house), clean or modern.",
+        description: "The look: house (the default, matching Danny's site), clean or modern.",
       },
       meeting_times: {
         type: 'string',
@@ -115,7 +114,7 @@ export const setAppearanceTool: ToolSpec = {
       accentChange(setting(accent)),
       lookChange(setting(look)),
       meetingTimesChange(setting(meeting_times)),
-    ].filter(isSaid);
+    ].filter(isDefined);
     if (changes.length === 0)
       throw toolError('Say what to change: theme, accent, look, or meeting_times.');
     return `Appearance updated: ${changes.join(', ')}.`;
@@ -181,7 +180,7 @@ export const setPreferencesTool: ToolSpec = {
       goalLabelsChange(setting(goal_labels)),
       weekdayHoursChange(weekday_hours),
       checkedOffChange(setting(checked_off)),
-    ].filter(isSaid);
+    ].filter(isDefined);
     if (changes.length === 0)
       throw toolError('Say what to change: goal_labels, weekday_hours, or checked_off.');
     return `Preferences updated: ${changes.join(', ')}.`;
@@ -191,7 +190,7 @@ export const setPreferencesTool: ToolSpec = {
 export const openSettingsTool: ToolSpec = {
   name: 'open_settings',
   description:
-    "Open Settings for the user, or one of its connection panels: calendar sync (Google or Outlook sign-in), sync (Settings itself, which says how the planner is kept across devices), or voice & chat (the assistant's key). Signing in and keys are done by the user in the panel; this only opens it.",
+    "Open Settings for the user, or one of its connection panels: calendar sync (Google or Outlook sign-in), sync (Settings itself, which shows whether the planner syncs across devices), or voice & chat (the assistant's key). Signing in and keys are done by the user in the panel; this only opens it.",
   inputSchema: {
     type: 'object',
     properties: {

@@ -1,6 +1,6 @@
-// What Danny wrote, as markdown: the editor keeps a line as inline HTML (bold, italic, strike,
-// code, links, colour), and the fabric reads markdown. Emphasis and links carry across; every
-// other tag gives way to its text. Pure. Written here, so it meets the house's bar from birth.
+// Converts the planner's text to markdown: the editor stores a line as inline HTML (bold, italic,
+// strike, code, links, colour), and the fabric reads markdown. Emphasis and links are converted; every
+// other tag is replaced by its text. Pure.
 
 const ENTITIES: Readonly<Record<string, string>> = {
   amp: '&',
@@ -12,7 +12,7 @@ const ENTITIES: Readonly<Record<string, string>> = {
   '#39': "'",
 };
 
-const decoded = (text: string): string =>
+const decodeEntities = (text: string): string =>
   text
     .replaceAll(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
     .replaceAll(/&([a-z]+|#39);/gi, (whole, name: string) => ENTITIES[name.toLowerCase()] ?? whole);
@@ -28,14 +28,14 @@ const MARKS: readonly (readonly [RegExp, string])[] = [
 const LINK = /<a\b[^>]*\bhref\s*=\s*"([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi;
 const TAG = /<[^>]+>/g;
 
-/** A line of the editor's inline HTML, as markdown. */
+/** Converts a line of the editor's inline HTML to markdown. */
 export const markdownOf = (html: string): string => {
   const linked = html.replaceAll(LINK, (_, href: string, label: string) => `[${label}](${href})`);
   const marked = MARKS.reduce((text, [pattern, mark]) => text.replaceAll(pattern, mark), linked);
-  return decoded(marked.replaceAll(TAG, '')).trim();
+  return decodeEntities(marked.replaceAll(TAG, '')).trim();
 };
 
-/** A line as plain words, for a title or a summary: no marks, one line, at most `most` characters. */
+/** Converts a line to plain text for a title or summary: no marks, one line, at most `most` characters. */
 export const plainOf = (html: string, most = 200): string => {
   const plain = markdownOf(html)
     .replaceAll(/\[([^\]]*)\]\([^)]*\)/g, '$1')

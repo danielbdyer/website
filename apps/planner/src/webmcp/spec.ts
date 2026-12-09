@@ -1,6 +1,6 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 
-/** What a tool is called with: the agent's arguments, as it sent them. */
+/** The arguments the agent sent to a tool. */
 export type Args = Record<string, unknown>;
 
 export interface ToolSpec {
@@ -16,7 +16,7 @@ export interface ToolSpec {
   execute: (args: Args) => string | Promise<string>;
 }
 
-/** A tool problem the agent can act on: the message says what to do instead. */
+/** Creates an error the agent can act on; the message says what to do instead. */
 export function toolError(message: string): Error {
   const error = new Error(message);
   error.name = 'ToolError';
@@ -27,35 +27,35 @@ export function toolError(message: string): Error {
 export const isToolError = (error: unknown): error is Error =>
   error instanceof Error && error.name === 'ToolError';
 
-/** An argument as text: a string as given, nothing as empty, anything else as JavaScript writes it. */
+/** Converts an argument to text: a string as is, null or undefined as empty, anything else with String(). */
 export function str(v: unknown): string {
   if (typeof v === 'string') return v;
-  // eslint-disable-next-line @typescript-eslint/no-base-to-string -- an agent's argument can be anything JSON holds, and how JavaScript writes it as text is the reading wanted: a list as its items, anything else as itself
+  // eslint-disable-next-line @typescript-eslint/no-base-to-string -- an agent's argument can be any JSON value, and String() gives the text wanted: a list as its items, anything else as itself
   return v == null ? '' : String(v);
 }
 
-/** A comma-separated list as its trimmed, non-empty parts. */
+/** Splits a comma-separated list into its trimmed, non-empty parts. */
 export const csv = (s: string): string[] =>
   s.split(',').flatMap((part) => {
     const t = part.trim();
     return t ? [t] : [];
   });
 
-/** For filtering out the parts of a reply that had nothing to say. */
-export const isSaid = (s: string | undefined): s is string => s !== undefined;
+/** Type guard for filtering out the undefined parts of a reply. */
+export const isDefined = (s: string | undefined): s is string => s !== undefined;
 
-/** Lookups tried in turn: the first that finds anything decides, and the ones after it are not tried. */
+/** Runs lookups in order and returns the first non-empty result; later lookups are not run. */
 export const firstHits = <T>(...tiers: (() => T[])[]): T[] =>
   tiers.reduce<T[]>((found, tier) => (found.length > 0 ? found : tier()), []);
 
-/** Things grouped by a key: groups in the order their first member came, members in their own order. */
+/** Groups items by a key. Groups are in order of their first member; members keep their order. */
 export const groupBy = <T, K>(xs: T[], key: (x: T) => K): Map<K, T[]> =>
   xs.reduce((groups, x) => {
     const k = key(x);
     return groups.set(k, [...(groups.get(k) ?? []), x]);
   }, new Map<K, T[]>());
 
-/** A step whose failure the agent can act on: what it throws comes back as a tool problem, `after` saying what to do. */
+/** Runs `step` and rethrows any error as a tool error, with `after` appended to say what to do. */
 export function asToolError<T>(step: () => T, after = ''): T {
   try {
     return step();

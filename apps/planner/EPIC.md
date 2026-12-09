@@ -22,7 +22,7 @@ So the epic runs to its end, and every milestone that works is shown working, wi
 2. **The planner wears the house.** Umber, paper, the house's serifs, in light and dark. *(shown 2026-12-08: a fresh planner opens in the House look, light and dark; Sarah's Clean and Modern stay one tap away in Settings.)* `src/house.css` lays the house's material over her layout without changing a shape: the site's palette and grain, Newsreader for headings and Literata for what's read, labels in small capitals, the day's number in italic, a warm light on today. Where her default cover photo stayed with her, the house hangs its own sky (dawn on paper by day, stars by night) with the site's figure turning once a minute. `src/house.ts` crossfades the colors over half a second when the theme or the look really changes, never on opening. Getting there brought Sarah's Sidebar and App to the house's bar first, each checked step by step in a browser against the original.
 3. **Two devices, one week.** *(shown 2026-12-08: two browsers against the planner's Worker under `wrangler dev`. The second opened on the first one's week. Taken offline, it kept "Call Mom about the cello" while the first added "Walk by the water", and Settings said "offline, 26 changes kept here to send". Back online, both held all three, in step. Then ", then tea" typed on one appeared on the other as it was typed.)* Two browsers converge through a Durable Object, and edits made offline land on reconnect.
 4. **The fabric reads the week.** *(shown 2026-12-09: in a browser against the Worker under `wrangler dev`, three lines typed on Monday, and "Stretch before the standup" added on Tuesday by an agent through the planner's WebMCP tool, with its reason. `to-fabric` pulled the log from the server and, again, from a file holding the same export: the two folders were identical byte for byte, and so was a third run. The week's file read as written, its frontmatter naming when it was first and last written and by whom, the agent's line marked "added by agent:webmcp". In a throwaway fabric, never Danny's own, the planner was proposed and blessed, and a `slice` over the fabric's MCP server held the week and the pages with something in them.)* A session's slice shows what Danny wrote.
-5. **Made his.** The debt grammar softened, voice first-class, and the planner's functions at the house's bar.
+5. **Made his.** The debt grammar softened, voice first-class, and the planner's functions at the house's bar. The first piece Danny chose is an MCP server, so Claude can read and edit the planner for him (see "Alongside: the MCP server").
 
 ---
 
@@ -86,7 +86,7 @@ The planner shares the fabric's envelope, not its store. The fabric's own projec
 
 *Done when:* every keystroke on both paths persists; p99 is at most 16 ms at five years' size and stays flat as the planner grows; the same log always projects the same planner (a property test); and a log exported, then imported into a fresh process, projects an identical planner.
 
-### Phase 2 — Cloudflare in place of Supabase *(done 2026-12-08; deploying waits on Danny's Cloudflare setup)*
+### Phase 2 — Cloudflare in place of Supabase *(done 2026-12-08; live at planner.danielbdyer.com since 2026-12-09)*
 
 - One Worker (`worker/index.ts`, `wrangler.jsonc`), and one Durable Object per person (`worker/room.ts`). The Durable Object keeps the log in its own SQLite (`worker/sqlite.ts`) and gives each event its place, so every device folds the same log in the same order.
 - Hibernating WebSockets replace Supabase Realtime. A room with no one typing costs nothing.
@@ -97,7 +97,7 @@ How a device takes part (`src/sync/`). The device's own log doubles as its outbo
 
 `sync.ts`, `supabase.ts`, the account screens and the sign-in handoff are gone, and with them the last-write merge of whole documents and the backups it needed: the log is the backup now. Settings says, in one line, how the planner is kept.
 
-To deploy, Danny sets up, once: an Access application (self-hosted, email one-time code, a policy allowing his address) on the planner's hostname, with its AUD tag and the team host going into `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` in `wrangler.jsonc`; an R2 bucket, `planner-images`; and a route or custom domain for the `planner` Worker, the same hostname Access covers. Then `pnpm --filter @dbd/planner build`, and `npx wrangler deploy` from `apps/planner`, which applies the Durable Object's first migration. Locally, `pnpm --filter @dbd/planner worker:dev` runs the whole thing with `.dev.vars` (from `.dev.vars.example`) naming the person. `DEV_TENANT` is never set in production.
+How it's deployed. Cloudflare's Workers Builds builds the `planner` Worker from `main` of this repository and deploys it on every merge (build `pnpm --filter @dbd/planner build`, deploy `pnpm --filter @dbd/planner exec wrangler deploy`). The deploy attaches planner.danielbdyer.com itself (`wrangler.jsonc`), with no `workers.dev` address or preview URLs, so Cloudflare Access is the only way in. Access's application "planner" uses Danny's reusable "Just Me" policy and his Cloudflare sign-in, for 30 days at a time; its team host and audience tag are in `wrangler.jsonc`, and the Worker checks both on every request it serves past the door. Images go to the R2 bucket `planner-images`. The pnpm the build uses is `package.json`'s `packageManager`. Locally, `pnpm --filter @dbd/planner worker:dev` runs the whole thing with `.dev.vars` (from `.dev.vars.example`) naming the person. `DEV_TENANT` is never set in production.
 
 *Done when:* two devices converge whatever the interleaving (a property test: `src/sync/replica.test.ts`, three devices, 400 random schedules of edits, outages and partial deliveries), edits made offline land on reconnect (`src/sync/client.test.ts` and the two-browser demonstration), and no Supabase dependency remains.
 
@@ -113,6 +113,20 @@ The fabric gains a `planner` source (`DECISIONS.md` D-009), so a session's `slic
 For Danny, once: `pnpm fabric propose source planner fabric/.memory/planner`, then `pnpm fabric bless source/planner/planner`. Then, whenever he wants the fabric to see the week, `pnpm --filter @dbd/planner to-fabric <the planner's address>`.
 
 *Done when:* a session's `slice` of Danny's space, with the planner blessed, shows the week he wrote, with when he wrote it and which lines an agent added; and the folder is rebuilt identically from the same log.
+
+### Alongside: the MCP server *(built 2026-12-09)*
+
+Claude clients (chat, projects, Claude Code) connect to `https://planner.danielbdyer.com/mcp` and can read and edit the planner (`DECISIONS.md` D-010). Scope, per Danny: anything reading, authoring or editing.
+
+- **Tools.** Reading: `read_planner`, `read_page`, `read_week`, `search`. Blocks: `add_blocks`, `update_block`, `move_block`, `remove_block`. Pages: `add_goal`, `add_page`, `rename_page`, `set_intention`. Every write takes a `reason`.
+- **Edits are events.** `PlannerRoom.edit` applies the edit to the current projection, diffs it into ops and appends one `planner.changed` event by `agent:claude`. Connected devices receive it immediately.
+- **Pure core.** `src/agent/blocks.ts`, `read.ts`, `edits.ts`, `model.ts`, at the house's bar, with tests.
+- **Auth.** OAuth 2.1 in the Worker (`@cloudflare/workers-oauth-provider`), KV `OAUTH_KV`, consent at `/authorize` behind Access. A second Access application bypasses Access for `/mcp`, `/oauth/*` and `/.well-known/*`.
+- **Checked by** `src/agent/edits.test.ts` and `worker/mcp.e2e.mjs`. The e2e runs the OAuth flow against `wrangler dev` and makes MCP calls, and a connected device receives the edits as `agent:claude`.
+
+To connect: in Claude, Settings → Connectors → Add custom connector, URL `https://planner.danielbdyer.com/mcp`. In Claude Code: `claude mcp add --transport http planner https://planner.danielbdyer.com/mcp`, then `/mcp` to sign in.
+
+*Next, held:* the instructions rendered from a live schema once the planner has typed blocks (Tana-style supertags), so an agent can discover them. Danny's direction is a Workflowy–Tana–badumching hybrid that agents can operate remotely.
 
 ### Alongside, from now — Making it Danny's
 
@@ -143,6 +157,8 @@ Every harvested file a change touches carries the notice that it was modified (s
 - **The bench in CI.** *Trigger:* Phase 1 touching the write path.
 - **The pull, on its own.** `to-fabric` runs when Danny runs it; a session sees the week as it was at the last pull. *Trigger:* a session reading a week that's out of date, or Danny wanting it at session start (D-009 reopens).
 - **An export in parts.** `GET /export` answers the whole log in one response, and Settings reads the whole log into one file. Five years of typing renders in under a second, so neither strains yet. *Trigger:* an export past tens of megabytes, or one the Worker can't hold in memory.
+- **Supertags, and instructions from the live schema.** The MCP server's instructions come from `src/agent/model.ts`, a static description of the model. *Trigger:* the first typed block with fields.
+- **Undo from Claude.** An agent edit is one event, but no tool takes it back yet. *Trigger:* Danny wanting to undo an agent edit from a Claude client.
 - **The budget on this machine.** The container that measured Phase 2 misses 16 ms by about 2 ms on every build, the one before the sync included (see "With the sync"). *Trigger:* a measurement on Danny's own machine, or a container that measures as the earlier one did.
 
 ---

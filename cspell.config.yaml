@@ -156,6 +156,14 @@ words:
   - supabase
   - webmcp
   - workback
+  # The planner's MCP server (DECISIONS.md D-010): libraries and terms it names
+  - cfworker
+  - Cimd
+  - Streamable
+  - supertag
+  - supertags
+  - Supertags
+  - Workflowy
   # The planner's Worker (apps/planner/worker): SQL, headers and hosts it names
   - AUTOINCREMENT
   - cloudflareaccess

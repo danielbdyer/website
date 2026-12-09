@@ -438,11 +438,11 @@ function arrivalSettled(container: HTMLElement): Promise<void> {
   if (!running) return Promise.resolve();
   return new Promise((resolve) => {
     const fallback = setTimeout(resolve, 2000);
-    const settled = () => {
+    const settle = () => {
       clearTimeout(fallback);
       resolve();
     };
-    running.finished.then(settled, settled);
+    running.finished.then(settle, settle);
   });
 }
 

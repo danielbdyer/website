@@ -22,7 +22,7 @@ const node = (id: string, axes: string[] = []) => ({
   createdAt: AT,
 });
 
-const grounded = (): Slice => ({
+const groundedSlice = (): Slice => ({
   space: 'site',
   asOf: AT,
   axes: [axis('craft', 0), axis('body', 45)],
@@ -44,13 +44,13 @@ describe('the vocabularies', () => {
 
 describe('a grounded slice', () => {
   it('parses to itself', () => {
-    const slice = grounded();
+    const slice = groundedSlice();
     expect(parseSlice(slice)).toEqual(slice);
     expect(groundingIssues(slice)).toEqual([]);
   });
 
   it('survives the round trip through JSON', () => {
-    const slice = grounded();
+    const slice = groundedSlice();
     const text = JSON.stringify(slice);
     expect(parseSlice(JSON.parse(text))).toEqual(slice);
   });
@@ -58,7 +58,7 @@ describe('a grounded slice', () => {
   it('fills in what a source may leave out: axes and ghosts', () => {
     const { axes: _axes, ...bare } = node('garden/c');
     const parsed = parseSlice({
-      ...grounded(),
+      ...groundedSlice(),
       nodes: [bare],
       edges: [],
       pending: { unresolved: 2 },
@@ -70,9 +70,9 @@ describe('a grounded slice', () => {
 
   it('may carry a ghost with its evidence, and a resonance that is not declared', () => {
     const parsed = parseSlice({
-      ...grounded(),
+      ...groundedSlice(),
       edges: [
-        ...grounded().edges,
+        ...groundedSlice().edges,
         {
           subject: 'garden/a',
           predicate: 'resonates',
@@ -104,7 +104,7 @@ describe('a grounded slice', () => {
 describe('the invariants', () => {
   it('INV-SLC-001: an edge that names a node outside the slice is refused', () => {
     const slice: Slice = {
-      ...grounded(),
+      ...groundedSlice(),
       edges: [
         { subject: 'garden/a', predicate: 'references', object: 'salon/x', origin: 'declared' },
       ],
@@ -116,7 +116,7 @@ describe('the invariants', () => {
   });
 
   it('INV-SLC-002: a node that names an axis outside the slice is refused', () => {
-    const slice: Slice = { ...grounded(), nodes: [node('garden/a', ['craft', 'weather'])] };
+    const slice: Slice = { ...groundedSlice(), nodes: [node('garden/a', ['craft', 'weather'])] };
     expect(groundingIssues({ ...slice, edges: [] })).toEqual([
       'INV-SLC-002: node garden/a names an axis not in the slice: weather',
     ]);
@@ -125,7 +125,7 @@ describe('the invariants', () => {
 
   it('INV-SLC-003: a resonance is never declared', () => {
     const slice: Slice = {
-      ...grounded(),
+      ...groundedSlice(),
       edges: [
         { subject: 'garden/a', predicate: 'resonates', object: 'study/b', origin: 'declared' },
       ],
@@ -142,20 +142,20 @@ describe('the invariants', () => {
   it('refuses a predicate outside the closed set, and an azimuth off the compass', () => {
     expect(
       sliceSchema.safeParse({
-        ...grounded(),
+        ...groundedSlice(),
         edges: [
           { subject: 'garden/a', predicate: 'mentions', object: 'study/b', origin: 'declared' },
         ],
       }).success,
     ).toBe(false);
-    expect(sliceSchema.safeParse({ ...grounded(), axes: [axis('craft', 360)] }).success).toBe(
+    expect(sliceSchema.safeParse({ ...groundedSlice(), axes: [axis('craft', 360)] }).success).toBe(
       false,
     );
   });
 
   it('reports every issue at once, so a source can fix them together', () => {
     const slice: Slice = {
-      ...grounded(),
+      ...groundedSlice(),
       nodes: [node('garden/a', ['weather'])],
       edges: [
         { subject: 'garden/a', predicate: 'resonates', object: 'study/b', origin: 'declared' },

@@ -28,7 +28,7 @@ export function shortcutAlign(e: KeyboardEvent<HTMLElement>): { align: Align | u
   return null;
 }
 
-/** "#query" just before the caret: the goal picker's filter, or null when there is none. */
+/** Returns the "#query" before the caret, used to filter the goal picker, or null if there is none. */
 export function goalQueryIn(plain: string): string | null {
   const m = /(^|\s)#([^\s#]*)$/.exec(plain);
   // A lone "#" at the start is the heading shortcut, not a goal.

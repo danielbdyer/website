@@ -3,7 +3,7 @@ import type { ChangeEvent } from 'react';
 import { DEFAULT_DAY_HOURS } from '../../capacity';
 import { useStore } from '../../store';
 import { GOAL_MARKERS, goalMarkerOf } from '../../types';
-import { Segmented, type Choice } from './Segmented';
+import { SegmentedControl, type Choice } from './Segmented';
 
 const CHECKED_OFF: Choice<boolean>[] = [
   { id: false, label: 'Stays put' },
@@ -44,7 +44,7 @@ export function PreferenceGroups() {
     <>
       <div className="settings-group">
         <div className="panel-title">Goal labels</div>
-        <Segmented
+        <SegmentedControl
           label="How items show their goal"
           choices={GOAL_MARKERS}
           value={goalMarkerOf(settings.goalMarker)}
@@ -57,7 +57,7 @@ export function PreferenceGroups() {
       </div>
       <div className="settings-group">
         <div className="panel-title">Checked off</div>
-        <Segmented
+        <SegmentedControl
           label="Where a to-do goes when it is checked off"
           choices={CHECKED_OFF}
           value={!!settings.doneToTop}
@@ -66,7 +66,7 @@ export function PreferenceGroups() {
       </div>
       <div className="settings-group">
         <div className="panel-title">Meeting times</div>
-        <Segmented
+        <SegmentedControl
           label="Whether imported meetings show their time"
           choices={MEETING_TIMES}
           value={!!settings.hideMeetingTimes}

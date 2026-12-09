@@ -1,5 +1,5 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
-import { redoLastTool, remembered, undoLastTool } from './webmcp/history';
+import { redoLastTool, recordForUndo, undoLastTool } from './webmcp/history';
 import { addColumnTool, setCardFieldTool } from './webmcp/tools/boards';
 import { mineIdeasTool, planCampaignTool } from './webmcp/tools/campaigns';
 import { closeDayTool } from './webmcp/tools/closeDay';
@@ -122,4 +122,4 @@ const RAW_SPECS: ToolSpec[] = [
 ];
 
 /** Every tool, with changes to the document remembered so undo_last can take a whole call back. */
-export const TOOL_SPECS: ToolSpec[] = RAW_SPECS.map(remembered);
+export const TOOL_SPECS: ToolSpec[] = RAW_SPECS.map(recordForUndo);

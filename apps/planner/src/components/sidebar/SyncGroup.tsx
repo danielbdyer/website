@@ -1,12 +1,12 @@
-// Where the planner is kept: on this device alone, or shared with the person's other devices
-// through the planner's server (src/sync). Nothing to sign in to here: the server stands behind
-// Cloudflare Access, which asks once, at the door. Written here, so it meets the house's bar from birth.
+// Shows where the planner is stored: on this device only, or shared with the person's other devices
+// through the planner's server (src/sync). There is no sign-in here: the server is behind
+// Cloudflare Access, which asks once.
 import { describeSync, useSyncStatus } from '../../sync/status';
 import { classes } from './classes';
 
 const DOTS = { off: false, connecting: false, offline: 'err', on: 'on' } as const;
 
-/** One quiet line: how the planner is kept, and whether anything is still on its way. */
+/** Shows in one line whether the planner syncs across devices, and whether events are still pending. */
 export function SyncGroup() {
   const status = useSyncStatus();
   return (

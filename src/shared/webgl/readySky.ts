@@ -38,7 +38,7 @@ function unit(v: Vec3): UnitVector3 {
  *  looking up by `pitch` (radians, up positive). The basis is a
  *  right-handed frame with right = up × forward, so a positive turn
  *  about right takes forward toward down; up is the negative turn. */
-function pitched(basis: CameraBasis, pitch: number): CameraBasis {
+function pitchBasis(basis: CameraBasis, pitch: number): CameraBasis {
   if (pitch === 0) return basis;
   return {
     right: basis.right,
@@ -59,7 +59,7 @@ function restFrame(
   pitch: number,
 ): AtmosphereFrameInput {
   const { camera, basis: level } = getSkyCamera();
-  const basis = pitched(level, pitch);
+  const basis = pitchBasis(level, pitch);
   const inner = fitViewboxToCanvas(width, height, VIEWBOX, 'cover');
   const fit = {
     scale: inner.scale * dpr,

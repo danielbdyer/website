@@ -47,7 +47,7 @@ describe('undo_last', () => {
     expect(s.historyLength()).toBe(50)
     await call('add_items', { items: [{ text: 'from the tool', where: 'Monday' }] })
     expect(monday()).toContain('from the tool')
-    expect(await call('undo_last')).toMatch(/^Put back: Added 1 item/)
+    expect(await call('undo_last')).toMatch(/^Undone: Added 1 item/)
     expect(monday()).not.toContain('from the tool')
     expect(monday()).toHaveLength(60)
   })
@@ -61,7 +61,7 @@ describe('undo_last', () => {
     s.replaceData({ ...data() })
     s.addBlock({ kind: 'day', day: 'mon' }, 'later 1', 'todo')
     s.addBlock({ kind: 'day', day: 'mon' }, 'later 2', 'todo')
-    expect(await call('undo_last')).toMatch(/can no longer be put back/)
+    expect(await call('undo_last')).toMatch(/can no longer be undone/)
     expect(monday()).toEqual(['tool one', 'by hand', 'later 1', 'later 2'])
   })
 
@@ -71,7 +71,7 @@ describe('undo_last', () => {
     // The second item is bad, so the first must not land either.
     await expect(call('plan_goal', { goal: 'Ship', confirmed: true, items: [{ text: 'a', where: 'Monday' }, { text: 'b', where: 'Monday', estimate: 'soon' }] })).rejects.toThrow(/Item 2 \("b"\).*Nothing was added/)
     expect(monday()).toEqual([])
-    expect(await call('undo_last')).toMatch(/^Nothing to put back/)
+    expect(await call('undo_last')).toMatch(/^Nothing to undo/)
   })
 })
 

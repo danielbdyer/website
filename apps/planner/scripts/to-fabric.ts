@@ -1,22 +1,22 @@
-// The planner's log, written as the folder the fabric reads (DECISIONS.md D-009).
+// Writes the planner's log as the folder the fabric reads (DECISIONS.md D-009).
 //
 //   pnpm --filter @dbd/planner to-fabric <server address or downloaded log> [folder]
 //
 // From the server, it reads `GET /export` with the person's own Cloudflare Access token: the one in
 // CF_ACCESS_TOKEN, or the one `cloudflared access token` gives once `cloudflared access login` has
 // been run for the planner's address. From a file, it reads a log downloaded from Settings › Kept.
-// The folder (by default the house's fabric/.memory/planner, which git ignores) is made anew each
-// time, whole: the same log always makes the same folder.
+// The folder (by default the house's fabric/.memory/planner, which git ignores) is replaced in full
+// each time, so the same log always gives the same folder.
 
 import { execFileSync } from 'node:child_process';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { eventsOf } from '../src/fabric/export';
-import { isRemade, sourceOf, toldOf, type LogSource } from '../src/fabric/pull';
+import { isReplaceable, sourceOf, summarizeWrite, type LogSource } from '../src/fabric/pull';
 import { folderOf } from '../src/fabric/render';
 
 const HOUSE = path.resolve(import.meta.dirname, '../../..');
-/** Where the person ran it from: pnpm runs a package's script in the package, and says where it began. */
+/** The directory it was run from: pnpm runs a script in its package and sets INIT_CWD to the original. */
 const HERE = process.env.INIT_CWD ?? process.cwd();
 const FOLDER = path.join(HOUSE, 'fabric/.memory/planner');
 
@@ -40,7 +40,7 @@ const read = async (source: LogSource): Promise<unknown> => {
   });
   if (!response.ok)
     throw new Error(
-      `${source.url} answered ${String(response.status)}: ${await response.text()}${
+      `${source.url} returned ${String(response.status)}: ${await response.text()}${
         token === undefined ? ' (no Access token: run `cloudflared access login` first)' : ''
       }`,
     );
@@ -51,8 +51,8 @@ const entriesOf = async (folder: string): Promise<readonly string[]> =>
   readdir(folder).catch(() => []);
 
 const write = async (folder: string, files: ReadonlyMap<string, string>): Promise<void> => {
-  if (!isRemade(await entriesOf(folder)))
-    throw new Error(`${folder} holds more than weeks/ and pages/; to-fabric leaves it as it is`);
+  if (!isReplaceable(await entriesOf(folder)))
+    throw new Error(`${folder} has more than weeks/ and pages/; to-fabric will not replace it`);
   const next = `${folder}.next`;
   await rm(next, { recursive: true, force: true });
   await Promise.all(
@@ -82,5 +82,5 @@ const folder = path.resolve(HERE, out);
 await write(folder, files);
 const touched = [...files.values()].flatMap((text) => /^touched: "(.*)"$/m.exec(text)?.[1] ?? []);
 console.log(
-  `${path.relative(process.cwd(), folder) || '.'}: ${toldOf([...files.keys()], touched)}`,
+  `${path.relative(process.cwd(), folder) || '.'}: ${summarizeWrite([...files.keys()], touched)}`,
 );
