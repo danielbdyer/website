@@ -4,7 +4,7 @@ import { stripDuration } from '../../capacity';
 import { moveCaretVertically } from '../../caret';
 import { imageFiles } from '../../images';
 import { isEnter } from '../../keys';
-import { asOneBlock, parseClipboard, type Pasted } from '../../paste';
+import { asOneBlock, parseClipboard, type PastedBlock } from '../../paste';
 import { newBlock, useStore, type Loc } from '../../store';
 import type { Block, BlockType } from '../../types';
 import { draftPlace, useDraft } from './draft';
@@ -44,7 +44,7 @@ function addTyped({ loc, parentId, defaultType, extra }: AddPlace, typed: string
 }
 
 /** True when the paste is one plain line, which goes into the field instead of becoming blocks. */
-const isPlainLine = (pasted: Pasted[], first: Pasted) =>
+const isPlainLine = (pasted: PastedBlock[], first: PastedBlock) =>
   pasted.length === 1 &&
   !first.children?.length &&
   first.type !== 'image' &&

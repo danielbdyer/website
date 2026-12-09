@@ -2,7 +2,7 @@
 import type { ClipboardEvent } from 'react';
 import { splitAtCaret } from '../../caret';
 import { imageFiles } from '../../images';
-import { asOneBlock, parseClipboard, type Pasted } from '../../paste';
+import { asOneBlock, parseClipboard, type PastedBlock } from '../../paste';
 import { newBlock, useStore, type Focus } from '../../store';
 import { isBlankHtml, looksLikeUrl, normalizeUrl, textLength } from '../../text';
 import type { Block, BlockType } from '../../types';
@@ -33,7 +33,7 @@ function pasteLink(url: string, text: string) {
 }
 
 // One flat block is inserted at the caret, keeping this block's type (an empty block takes its type).
-function pasteOne(line: Line, first: Pasted) {
+function pasteOne(line: Line, first: PastedBlock) {
   const { el, loc, block, parentId } = line;
   if (isEmpty(el) && first.type !== block.type) {
     el.innerHTML = first.text;
@@ -64,7 +64,7 @@ function carryAfter(
 }
 
 /** Returns the first pasted block's type and contents, to apply to the empty block it is pasted into. */
-const takenFrom = (first: Pasted): Partial<Block> => ({
+const takenFrom = (first: PastedBlock): Partial<Block> => ({
   type: first.type,
   done: first.type === 'todo' ? !!first.done : undefined,
   ...(first.src ? { src: first.src } : {}),
@@ -73,7 +73,7 @@ const takenFrom = (first: Pasted): Partial<Block> => ({
 });
 
 // Several blocks: the first is joined to this block at the caret, and the rest are inserted after it.
-function pasteMany(line: Line, first: Pasted, rest: Pasted[]) {
+function pasteMany(line: Line, first: PastedBlock, rest: PastedBlock[]) {
   const { el, loc, block, parentId } = line;
   const empty = isEmpty(el);
   const { before, after } = splitAtCaret(el, true);
