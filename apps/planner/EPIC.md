@@ -86,7 +86,7 @@ The planner shares the fabric's envelope, not its store. The fabric's own projec
 
 *Done when:* every keystroke on both paths persists; p99 is at most 16 ms at five years' size and stays flat as the planner grows; the same log always projects the same planner (a property test); and a log exported, then imported into a fresh process, projects an identical planner.
 
-### Phase 2 — Cloudflare in place of Supabase *(done 2026-12-08; deploying waits on Danny's Cloudflare setup)*
+### Phase 2 — Cloudflare in place of Supabase *(done 2026-12-08; live at planner.danielbdyer.com since 2026-12-09)*
 
 - One Worker (`worker/index.ts`, `wrangler.jsonc`), and one Durable Object per person (`worker/room.ts`). The Durable Object keeps the log in its own SQLite (`worker/sqlite.ts`) and gives each event its place, so every device folds the same log in the same order.
 - Hibernating WebSockets replace Supabase Realtime. A room with no one typing costs nothing.
@@ -97,7 +97,7 @@ How a device takes part (`src/sync/`). The device's own log doubles as its outbo
 
 `sync.ts`, `supabase.ts`, the account screens and the sign-in handoff are gone, and with them the last-write merge of whole documents and the backups it needed: the log is the backup now. Settings says, in one line, how the planner is kept.
 
-To deploy, Danny sets up, once: an Access application (self-hosted, email one-time code, a policy allowing his address) on the planner's hostname, with its AUD tag and the team host going into `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` in `wrangler.jsonc`; an R2 bucket, `planner-images`; and a route or custom domain for the `planner` Worker, the same hostname Access covers. Then `pnpm --filter @dbd/planner build`, and `npx wrangler deploy` from `apps/planner`, which applies the Durable Object's first migration. Locally, `pnpm --filter @dbd/planner worker:dev` runs the whole thing with `.dev.vars` (from `.dev.vars.example`) naming the person. `DEV_TENANT` is never set in production.
+How it's deployed. Cloudflare's Workers Builds builds the `planner` Worker from `main` of this repository and deploys it on every merge (build `pnpm --filter @dbd/planner build`, deploy `pnpm --filter @dbd/planner exec wrangler deploy`). The deploy attaches planner.danielbdyer.com itself (`wrangler.jsonc`), with no `workers.dev` address or preview URLs, so Cloudflare Access is the only way in. Access's application "planner" uses Danny's reusable "Just Me" policy and his Cloudflare sign-in, for 30 days at a time; its team host and audience tag are in `wrangler.jsonc`, and the Worker checks both on every request it serves past the door. Images go to the R2 bucket `planner-images`. The pnpm the build uses is `package.json`'s `packageManager`. Locally, `pnpm --filter @dbd/planner worker:dev` runs the whole thing with `.dev.vars` (from `.dev.vars.example`) naming the person. `DEV_TENANT` is never set in production.
 
 *Done when:* two devices converge whatever the interleaving (a property test: `src/sync/replica.test.ts`, three devices, 400 random schedules of edits, outages and partial deliveries), edits made offline land on reconnect (`src/sync/client.test.ts` and the two-browser demonstration), and no Supabase dependency remains.
 
