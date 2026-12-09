@@ -5,7 +5,7 @@
     "log": "fabric/spaces/<space>.jsonl",
     "session": "fabric/.session"
   },
-  "asOf": "2026-12-08T06:41:33.496Z",
+  "asOf": "2026-12-09T00:19:31.719Z",
   "spaces": [
     {
       "id": "agent",
@@ -20,7 +20,7 @@
   ],
   "manifest": {
     "space": "danny",
-    "asOf": "2026-12-08T06:41:33.496Z",
+    "asOf": "2026-12-09T00:19:31.719Z",
     "verbs": [
       {
         "id": "verb/reflect",
@@ -160,7 +160,7 @@
     "spaceKinds": ["operator", "agent"],
     "decisions": ["blessed", "rejected"],
     "changeTargets": ["prompt", "skill", "verb", "policy"],
-    "sourceKinds": ["vault", "works", "skills"],
+    "sourceKinds": ["vault", "works", "skills", "planner"],
     "eventKinds": [
       "space.opened",
       "verb.proposed",
@@ -644,7 +644,7 @@
                 "type": "string"
               },
               "kind": {
-                "enum": ["vault", "works", "skills"],
+                "enum": ["vault", "works", "skills", "planner"],
                 "type": "string"
               },
               "origin": {
@@ -1625,7 +1625,7 @@
   "compounding": {
     "k": 3,
     "window": 8,
-    "retrievals": 5,
+    "retrievals": 7,
     "used": 0,
     "rate": 0,
     "hitAtK": 0,
@@ -1635,7 +1635,7 @@
       {
         "session": "6c22ede3-37eb-5e29-b131-fd3ce3251093",
         "at": "2026-12-08T04:17:51.010Z",
-        "retrievals": 5,
+        "retrievals": 7,
         "used": 0
       }
     ],

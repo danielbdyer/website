@@ -132,3 +132,18 @@ How it stands after the move:
 - *The house's formatter on her files.* Rejected: the first edit to any of them would rewrite the whole file and bury the change.
 
 **Reopens when.** A harvested file is rewritten whole and wants the house's format; the ratchet's ignore list empties, the day the planner is all Danny's; or the planner needs the root, or a runtime the site must share. Held alongside, each until Danny's word: the license for what is written here, beside Sarah's Apache-2.0; and what the Microsoft sign-in library and three.js are used for.
+
+## D-009 · The planner, a source the fabric reads
+
+**Decision.** `SOURCE_KINDS` gains a fourth, closed member: `planner`. A planner source is a folder of markdown, one file per week (`weeks/<monday>.md`, this week and every archived one) and one per page that holds something (`pages/<page id>.md`). Each file carries frontmatter: `title`; `kind` (`week`, or the page's kind); `written` and `touched`, the first and last time anything in it was written, read off the log; `summary`, the week's intention or the page's first line; and `by`, the actors who wrote in it. The body is what Danny wrote, as he wrote it, under the day or the entry it sits in. Node ids are `planner/<path without .md>`, the same rule for the adapter and for qmd. The folder is rendered from the planner's log by `pnpm --filter @dbd/planner to-fabric`, reading the Worker's `GET /export`, or a file holding the same export. Its default home is `fabric/.memory/planner/`: ignored by git, rebuilt at will, never canonical. Like every source, it is proposed (`pnpm fabric propose source planner fabric/.memory/planner`) and read only once Danny blesses it.
+
+**Because.** EPIC.md Phase 3: a session's `slice` and `recall` should see what Danny wrote, and the fabric should never ask him for structure to see it. The three sources the fabric reads already share one shape, markdown with frontmatter, and qmd indexes markdown by path. So the planner joins in that shape and needs no adapter of a new kind. The planner owns what its document means, so it does the rendering; the fabric reads a neutral folder and never imports the planner. A week is the unit Danny plans in, and it keeps a five-year planner to a few hundred nodes rather than tens of thousands. The log, not the document, says when something was written and by whom, so an agent's additions stay legible as an agent's.
+
+**Alternatives.**
+
+- *A node per item.* Rejected for now: tens of thousands of nodes over five years, each too small to mean much alone. A week holds its items in their days. Reopens if a session needs to cite one item.
+- *The fabric reads the planner's log and folds it itself.* Rejected: the fabric would import the planner's document shape and its ops, and the dependency would run from the foundation up to an app.
+- *Live reads from the Durable Object in every `slice`.* Rejected: a `slice` would wait on the network and need a credential in every session. A pull, run when wanted, keeps the fabric local and the session deterministic.
+- *The rendered folder in git.* Rejected: what Danny writes never enters git (D-008).
+
+**Reopens when.** A session needs one item rather than its week; or Danny wants the pull to run on its own (a session-start hook, or a schedule).

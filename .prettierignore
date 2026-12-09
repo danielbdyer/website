@@ -24,4 +24,5 @@ apps/planner/src/components/*
 !apps/planner/src/house.ts
 !apps/planner/src/house.css
 !apps/planner/src/sync/
+!apps/planner/src/fabric/
 !apps/planner/src/webmcp/

@@ -10,6 +10,7 @@
 // device that sends again what it already sent hears the event's place again, and only it hears it.
 
 import { z } from 'zod';
+import type { PlannerEvent } from '../src/log/events';
 import {
   PIECE_CHARS,
   readEvent,
@@ -78,11 +79,11 @@ const keyOf = (piece: Piece) => `${piece.origin}\u0000${String(piece.originStep)
 const isCount = (count: number) => Number.isInteger(count) && count >= 1 && count <= MOST_PIECES;
 
 /** Pieces gathered by the event they belong to, in the order each event first appears. */
-const byEvent = (pieces: readonly Piece[]): readonly (readonly Piece[])[] => [
+const byEvent = <P extends Piece>(pieces: readonly P[]): readonly (readonly P[])[] => [
   ...pieces
     .reduce(
       (events, piece) => events.set(keyOf(piece), [...(events.get(keyOf(piece)) ?? []), piece]),
-      new Map<string, readonly Piece[]>(),
+      new Map<string, readonly P[]>(),
     )
     .values(),
 ];
@@ -196,3 +197,15 @@ export const answer = (
     }
   }
 };
+
+/** The whole shared log, as events in order of place: what an export carries (DECISIONS.md D-009). */
+export const sharedEvents = (store: Store): readonly PlannerEvent[] =>
+  byEvent(store.sharedAfter(0)).flatMap((pieces) => {
+    const [first] = pieces;
+    if (first === undefined) return [];
+    const text = pieces
+      .toSorted((a, b) => a.index - b.index)
+      .map((piece) => piece.text)
+      .join('');
+    return [readEvent(text, first.seq)];
+  });

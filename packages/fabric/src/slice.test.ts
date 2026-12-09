@@ -2,6 +2,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import { Effect, Layer, Option } from 'effect';
 import type { Slice } from '@dbd/slice';
 import {
@@ -26,9 +27,9 @@ import {
 } from './index';
 import { noCanon } from './node/canon';
 import { noMemoryCompile, recollectionFrom } from './node/compile';
-import { graphSourceOver } from './node/graph-source';
+import { graphSourceFor, graphSourceOver } from './node/graph-source';
 import { hitsFrom, nodeIdFromUri, reflectionMarkdown } from './node/qmd';
-import { readSkills, readVault, readWorks } from './node/sources';
+import { readPlanner, readSkills, readSource, readVault, readWorks } from './node/sources';
 import { fingerprint } from './node/fingerprint';
 import { handleCall, handleResources, runnerOver, type Runner } from './server';
 import type { CallContext } from './verbs';
@@ -219,6 +220,155 @@ describe('the sources on disk', () => {
   });
 });
 
+describe('the planner on disk', () => {
+  const dirs: string[] = [];
+  beforeEach(async () => {
+    dirs.splice(0, dirs.length, await mkdtemp(path.join(tmpdir(), 'fabric-planner-')));
+  });
+  afterEach(async () => {
+    await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
+  });
+
+  const PLANNER = path.join('fabric', '.memory', 'planner');
+
+  const rendered = async (root: string): Promise<string> => {
+    const folder = path.join(root, PLANNER);
+    await mkdir(path.join(folder, 'weeks'), { recursive: true });
+    await mkdir(path.join(folder, 'pages'), { recursive: true });
+    await writeFile(
+      path.join(folder, 'weeks', '2026-11-30.md'),
+      "---\ntitle: The week of November 30\nkind: week\nwritten: '2026-11-30T08:00:00.000Z'\nsummary: Rest before the push.\n---\n\n## Monday\n\n- call the tuner\n",
+    );
+    await writeFile(
+      path.join(folder, 'weeks', '2026-12-07.md'),
+      '---\ntitle: The week of December 7\nkind: week\nwritten: 2026-12-07T09:30:00.000Z\nsummary: Carry the planner into the fabric.\nby: [operator]\n---\n\n## Monday\n\n- read D-009\n',
+    );
+    await writeFile(
+      path.join(folder, 'pages', 'abc123.md'),
+      '---\nkind: list\nsummary: ""\n---\n\nbooks to return\n',
+    );
+    return folder;
+  };
+
+  it('reads weeks and pages as nodes named by their paths', async () => {
+    const folder = await rendered(dirs[0] ?? '');
+    const parts = await readPlanner(folder, AT);
+    expect(
+      parts.nodes.map((node) => [node.id, node.title, node.kind, node.createdAt, node.summary]),
+    ).toEqual([
+      ['planner/pages/abc123', 'abc123', 'list', AT, undefined],
+      [
+        'planner/weeks/2026-11-30',
+        'The week of November 30',
+        'week',
+        '2026-11-30T08:00:00.000Z',
+        'Rest before the push.',
+      ],
+      [
+        'planner/weeks/2026-12-07',
+        'The week of December 7',
+        'week',
+        '2026-12-07T09:30:00.000Z',
+        'Carry the planner into the fabric.',
+      ],
+    ]);
+    expect(parts.nodes.every((node) => node.group === 'planner' && node.axes.length === 0)).toBe(
+      true,
+    );
+    expect(parts.axes).toEqual([]);
+    expect(parts.edges).toEqual([]);
+  });
+
+  it('names a node by one rule, for the adapter and for qmd (D-009)', async () => {
+    const stem = fc
+      .tuple(fc.constantFrom('weeks', 'pages'), fc.stringMatching(/^[a-z0-9][a-z0-9-]{0,11}$/))
+      .map(([folder, leaf]) => `${folder}/${leaf}`);
+    await fc.assert(
+      fc.asyncProperty(fc.uniqueArray(stem, { minLength: 1, maxLength: 6 }), async (stems) => {
+        const folder = await mkdtemp(path.join(tmpdir(), 'fabric-planner-named-'));
+        await Promise.all(
+          stems.map(async (entry) => {
+            await mkdir(path.join(folder, path.dirname(entry)), { recursive: true });
+            await writeFile(path.join(folder, `${entry}.md`), '---\nkind: week\n---\n');
+          }),
+        );
+        const parts = await readPlanner(folder, AT);
+        await rm(folder, { recursive: true, force: true });
+        expect(parts.nodes.map((node) => node.id)).toEqual(
+          stems
+            .map((entry) => nodeIdFromUri(`qmd://planner/${entry}.md`) ?? '')
+            .toSorted((a, b) => a.localeCompare(b)),
+        );
+      }),
+      { numRuns: 20 },
+    );
+  });
+
+  it('reads nothing from a planner folder that is not there', async () => {
+    const source = {
+      id: 'source/planner/planner',
+      space: OPERATOR_SPACE,
+      kind: 'planner' as const,
+      path: PLANNER,
+      origin: 'declared' as const,
+      blessedAt: AT,
+    };
+    expect(await readSource(dirs[0] ?? '', source, AT)).toEqual({
+      axes: [],
+      nodes: [],
+      edges: [],
+    });
+  });
+
+  it('shows a blessed planner in the operator’s slice', async () => {
+    const root = dirs[0] ?? '';
+    await rendered(root);
+    const log = memoryEventLog(
+      stamp([
+        ...seeded(['slice']).map(({ step: _step, actor: _actor, ...event }) => event as Bare),
+        {
+          kind: 'source.proposed',
+          at: AT,
+          space: OPERATOR_SPACE,
+          payload: {
+            id: 'source/planner/planner',
+            space: OPERATOR_SPACE,
+            kind: 'planner',
+            path: PLANNER,
+            origin: 'declared',
+          },
+        },
+        {
+          kind: 'source.blessed',
+          at: AT,
+          space: OPERATOR_SPACE,
+          payload: { source: 'source/planner/planner', by: OPERATOR_SPACE, at: AT },
+        },
+      ]),
+    );
+    const run = runnerOver(
+      Layer.mergeAll(
+        log,
+        Layer.provide(consentOverLog, log),
+        Layer.provide(graphSourceFor(root), log),
+        noMemoryCompile,
+        noResonance,
+        Layer.succeed(Siblings, { list: () => Effect.succeed([]) }),
+        noCanon,
+      ),
+    );
+    const seen = await answer<{ nodes: { id: string; group: string }[] }>(
+      handleCall(run, call, 'slice', { space: OPERATOR_SPACE, because: 'what Danny wrote' }),
+    );
+    // Newest first, as the slice cuts; the page carries no `written`, so it is as old as asOf.
+    expect(seen.nodes.filter((node) => node.group === 'planner').map((node) => node.id)).toEqual([
+      'planner/weeks/2026-12-07',
+      'planner/weeks/2026-11-30',
+      'planner/pages/abc123',
+    ]);
+  });
+});
+
 describe('merging and cutting', () => {
   const node = (id: string, createdAt = AT, summary = '') => ({
     id,
@@ -293,6 +443,7 @@ describe('the small handshakes with the vendors', () => {
     expect(nodeIdFromUri('qmd://works/garden/small-weather.md')).toBe('garden/small-weather');
     expect(nodeIdFromUri('qmd://skills/coding/SKILL.md')).toBe('skill/coding');
     expect(nodeIdFromUri('qmd://skills/coding/notes.md')).toBeUndefined();
+    expect(nodeIdFromUri('qmd://planner/weeks/2026-12-07.md')).toBe('planner/weeks/2026-12-07');
     expect(nodeIdFromUri('qmd://reflections/abc123.md')).toBe('reflection/abc123');
     expect(nodeIdFromUri('file:///elsewhere.md')).toBeUndefined();
     const hits = hitsFrom(

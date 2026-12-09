@@ -5,7 +5,8 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
-import { answer, readClientMessage, type Reply, type Store } from './log';
+import { exportOf } from '../src/fabric/export';
+import { answer, readClientMessage, sharedEvents, type Reply, type Store } from './log';
 import { sqliteStore } from './sqlite';
 
 const send = (socket: WebSocket, message: Reply['message']) => {
@@ -75,7 +76,11 @@ export class PlannerRoom extends DurableObject<Env> {
   }
 
   override fetch(request: Request): Response {
-    return connect(this.ctx, request);
+    return new URL(request.url).pathname === '/export'
+      ? Response.json(exportOf(sharedEvents(this.store), new Date().toISOString()), {
+          headers: { 'Cache-Control': 'no-store' },
+        })
+      : connect(this.ctx, request);
   }
 
   override webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): void {

@@ -15,8 +15,8 @@ import type { Reflection } from '../schema';
 // hit by a `qmd://<collection>/<path>` URI, and the fabric's node ids
 // are functions of those paths, so a hit maps to a node with nothing
 // guessed. Collections are the sources: the vault, the works, the
-// skills, and the reflections the fabric writes out as markdown for
-// qmd to read. `refresh` re-indexes and re-embeds; `nearest` asks.
+// skills, the planner's weeks and pages, and the reflections the fabric
+// writes out as markdown for qmd to read. `refresh` re-indexes and re-embeds; `nearest` asks.
 //
 // Everything qmd needs that the log holds is materialized under
 // `fabric/.memory/`, which is ignored by git and rebuilt at will.
@@ -45,6 +45,7 @@ const namers: Record<string, (stem: string) => string | undefined> = {
     const [name, leaf] = stem.split('/');
     return leaf === 'SKILL' && name ? `skill/${name}` : undefined;
   },
+  planner: (stem) => `planner/${stem}`,
   reflections: (stem) => `reflection/${path.basename(stem)}`,
 };
 

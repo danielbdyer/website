@@ -36,10 +36,12 @@ export type Decision = (typeof DECISIONS)[number];
 export const CHANGE_TARGETS = ['prompt', 'skill', 'verb', 'policy'] as const;
 export type ChangeTarget = (typeof CHANGE_TARGETS)[number];
 
-/** Where a space's contents come from besides the log. Each kind has one
- *  adapter in the rim; the operator blesses a source into his space the
- *  way he blesses a verb, and blessing a source is disclosing it. */
-export const SOURCE_KINDS = ['vault', 'works', 'skills'] as const;
+/** Where a space's contents come from besides the log: the vault's
+ *  claims, the house's works, the skills, and the planner's weeks and
+ *  pages (D-009). Each kind has one adapter in the rim; the operator
+ *  blesses a source into his space the way he blesses a verb, and
+ *  blessing a source is disclosing it. */
+export const SOURCE_KINDS = ['vault', 'works', 'skills', 'planner'] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 /** Who wrote an event when no session or sovereign did. */
@@ -250,7 +252,8 @@ export type Reflection = z.infer<typeof reflectionSchema>;
 // ─── Sources ──────────────────────────────────────────────────────
 
 /** A place a space reads from: a vault of claims, a house of works, a
- *  folder of skills. Read only once blessed. */
+ *  folder of skills, the planner's weeks and pages. Read only once
+ *  blessed. */
 export const sourceSchema = z.object({
   id,
   space: id,

@@ -1,6 +1,7 @@
 // The planner's Worker (EPIC.md Phase 2): the built planner, served as it is; the sync, handed to the
-// person's own room; and their images, kept in R2 under their name. Only the person Cloudflare Access let
-// in reaches the sync or the images (auth.ts). Written here, so it meets the house's bar from birth.
+// person's own room; their log, exported whole for the fabric (DECISIONS.md D-009); and their images,
+// kept in R2 under their name. Only the person Cloudflare Access let in reaches the sync, the log or
+// the images (auth.ts). Written here, so it meets the house's bar from birth.
 
 import { tenantOf } from './auth';
 import type { Env } from './env';
@@ -15,11 +16,13 @@ const IMAGE_KEY = /^[0-9a-f]{64}$/;
 
 type Route =
   | { readonly kind: 'sync' }
+  | { readonly kind: 'export' }
   | { readonly kind: 'image'; readonly key: string }
   | { readonly kind: 'assets' };
 
 const routeOf = (pathname: string): Route => {
   if (pathname === '/sync') return { kind: 'sync' };
+  if (pathname === '/export') return { kind: 'export' };
   const image = IMAGE_PATH.exec(pathname)?.[1];
   return image === undefined ? { kind: 'assets' } : { kind: 'image', key: image };
 };
@@ -85,14 +88,28 @@ const sync = (request: Request, env: Env, tenant: string) => {
   return env.ROOM.get(env.ROOM.idFromName(tenant)).fetch(request);
 };
 
+/** The person's whole log, keys stripped, for the fabric to read (DECISIONS.md D-009). */
+const exported = (request: Request, env: Env, tenant: string) =>
+  request.method === 'GET'
+    ? env.ROOM.get(env.ROOM.idFromName(tenant)).fetch(request)
+    : said(405, 'the log is exported with GET');
+
 export default {
   async fetch(request, env) {
     const route = routeOf(new URL(request.url).pathname);
     if (route.kind === 'assets') return env.ASSETS.fetch(request);
     const tenant = await tenantOf(request, env);
     if (tenant === undefined) return said(401, 'sign in through Cloudflare Access');
-    return route.kind === 'sync'
-      ? sync(request, env, tenant)
-      : image(request, env, tenant, route.key);
+    switch (route.kind) {
+      case 'sync': {
+        return sync(request, env, tenant);
+      }
+      case 'export': {
+        return exported(request, env, tenant);
+      }
+      case 'image': {
+        return image(request, env, tenant, route.key);
+      }
+    }
   },
 } satisfies ExportedHandler<Env>;

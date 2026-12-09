@@ -12,7 +12,9 @@
     "bench": "pnpm build && node bench/keystroke.mjs",
     "harvest:check": "node scripts/harvest.mjs check",
     "worker:dev": "wrangler dev",
-    "worker:check": "tsc -p worker"
+    "worker:check": "tsc -p worker",
+    "scripts:check": "tsc -p scripts",
+    "to-fabric": "tsx scripts/to-fabric.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.124.0",

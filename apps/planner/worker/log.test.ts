@@ -9,7 +9,17 @@ import {
   type ServerMessage,
   type SharedPiece,
 } from '../src/sync/protocol';
-import { answer, append, readClientMessage, welcome, type Reply, type Store } from './log';
+import { eventsOf, exportOf } from '../src/fabric/export';
+import { folderOf } from '../src/fabric/render';
+import {
+  answer,
+  append,
+  readClientMessage,
+  sharedEvents,
+  welcome,
+  type Reply,
+  type Store,
+} from './log';
 
 const AT = '2026-12-08T09:00:00.000Z';
 
@@ -242,5 +252,35 @@ describe('reading what a device sends', () => {
     expect(readClientMessage('{"type":"hello","device":"phone","after":-1}')).toBeUndefined();
     expect(readClientMessage('{"type":"goodbye"}')).toBeUndefined();
     expect(readClientMessage('{"type":"append","pieces":[{"origin":"p"}]}')).toBeUndefined();
+  });
+});
+
+describe('the log, exported for the fabric', () => {
+  it('carries every event whole, in the order of the log, and holds no key', () => {
+    const store = memoryStore();
+    const planner = {
+      week: {
+        id: 'w',
+        start: '2026-12-07',
+        days: { mon: [{ id: 'b', type: 'todo', text: 'tea' }] },
+      },
+      lists: [],
+      settings: { anthropicKey: 'sk-never', look: 'house' },
+      padding: 'x'.repeat(PIECE_CHARS * 2),
+    };
+    append(store, toPieces('laptop', 1, seeded(authored, AT, planner)));
+    append(store, toPieces('phone', 1, note('a')));
+    const wire = JSON.stringify(exportOf(sharedEvents(store), AT));
+    const events = eventsOf(JSON.parse(wire));
+    expect(events.map((event) => [event.step, event.kind])).toEqual([
+      [1, 'planner.seeded'],
+      [2, 'planner.changed'],
+    ]);
+    expect(wire).not.toContain('sk-never');
+    expect(folderOf(events).get('weeks/2026-12-07.md')).toContain('- [ ] tea');
+  });
+
+  it('is empty for a person who has written nothing yet', () => {
+    expect(sharedEvents(memoryStore())).toEqual([]);
   });
 });

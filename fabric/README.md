@@ -1,6 +1,6 @@
 # The fabric, described
 
-*Generated from the log by `pnpm fabric describe`; do not edit. As of 2026-12-08T06:41:33.496Z. The specification is `FABRIC.md` one level up; this page is what a system that only has this folder needs.*
+*Generated from the log by `pnpm fabric describe`; do not edit. As of 2026-12-09T00:19:31.719Z. The specification is `FABRIC.md` one level up; this page is what a system that only has this folder needs.*
 
 ## What this is
 
@@ -49,9 +49,9 @@ A corpus compounds when outputs become inputs: something stored is surfaced in a
 
 | Retrievals | Used | Rate | Hit@3 | MRR | Missed | Proposals decided | Blessed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | 0 | 0.00 | 0.00 | 0.00 | 5 | 0 | none yet |
+| 7 | 0 | 0.00 | 0.00 | 0.00 | 5 | 0 | none yet |
 
-By session, oldest first, the last 8: 0/5.
+By session, oldest first, the last 8: 0/7.
 
 ## Speaking to it
 
@@ -67,7 +67,7 @@ By session, oldest first, the last 8: 0/5.
 - **spaceKinds:** `operator`, `agent`
 - **decisions:** `blessed`, `rejected`
 - **changeTargets:** `prompt`, `skill`, `verb`, `policy`
-- **sourceKinds:** `vault`, `works`, `skills`
+- **sourceKinds:** `vault`, `works`, `skills`, `planner`
 - **eventKinds:** `space.opened`, `verb.proposed`, `verb.blessed`, `verb.retired`, `verb.called`, `verb.refused`, `source.proposed`, `source.blessed`, `reflection.recorded`, `bridge.proposed`, `bridge.resolved`, `reference.cited`, `patch.proposed`, `patch.evaluated`, `patch.resolved`, `patch.outcome`, `retrieval.surfaced`
 
 ## Invariants
