@@ -2,6 +2,7 @@
   "name": "danielbdyer-website",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22.0.0",
     "pnpm": ">=10.0.0"
@@ -29,6 +30,7 @@
     "lint:html": "html-validate dist/client/**/*.html",
     "lint:audit": "audit-ci --config audit-ci.json",
     "test:coverage": "vitest run --coverage",
+    "push": "node ./scripts/push.mjs",
     "doctor": "pnpm typecheck && pnpm lint && pnpm test:fast --run && pnpm planner:check",
     "format": "prettier --write src/",
     "test": "pnpm lint && pnpm build && vitest run && pnpm test:smoke",

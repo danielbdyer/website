@@ -45,9 +45,8 @@ jobs:
           # Fetch full history + token that can push back to the branch.
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      # The version is package.json's packageManager, the one source CI and Cloudflare share.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - uses: actions/setup-node@v4
         with:
