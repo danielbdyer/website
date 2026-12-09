@@ -39,7 +39,7 @@ const CAMERA: Camera = {
 };
 const BASIS = cameraBasis(CAMERA);
 
-function timed(fn: () => void): number {
+function timeMs(fn: () => void): number {
   const start = globalThis.performance.now();
   fn();
   return globalThis.performance.now() - start;
@@ -52,7 +52,7 @@ describe('atmosphere frame-path performance', () => {
     const points = generatePoints(140);
     const out = new Float32Array(points.length * 2);
     const fit = fitViewboxToCanvas(2560, 1440, 1000, 'cover');
-    const elapsed = timed(() => {
+    const elapsed = timeMs(() => {
       for (let i = 0; i < 60_000; i++) {
         projectPointsToCanvas(points, CAMERA, BASIS, IDENTITY_AFFINE, fit, 1000, out);
       }
@@ -63,7 +63,7 @@ describe('atmosphere frame-path performance', () => {
   test('blendSkyPalettes — 100_000 fade frames stays under 600ms', () => {
     const light = buildSkyPalette(() => '#a08664', false);
     const dark = buildSkyPalette(() => '#14110e', true);
-    const elapsed = timed(() => {
+    const elapsed = timeMs(() => {
       for (let i = 0; i < 100_000; i++) {
         blendSkyPalettes(light, dark, (i % 100) / 100);
       }

@@ -106,7 +106,7 @@ function write(seat: HTMLElement, rect: SeatRect): void {
   style.setProperty('height', `${rect.h.toFixed(2)}px`);
 }
 
-function seated(): boolean {
+function isSeated(): boolean {
   return document.documentElement.classList.contains(SEATED);
 }
 
@@ -157,7 +157,7 @@ export function presenceFor(reveal: number): number {
  *  go if the pull comes all the way back to rest. */
 export function seatWithReveal(reveal: number): void {
   if (reveal <= 0.001) {
-    if (seated()) releaseSeat();
+    if (isSeated()) releaseSeat();
     return;
   }
   seatInSky(presenceFor(reveal));

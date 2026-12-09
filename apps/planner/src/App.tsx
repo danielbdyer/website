@@ -20,7 +20,7 @@ import { pendingReview } from './week'
 import { ACCENTS, isHexColor } from './components/sidebar/accents'
 import { favicon } from './app/favicon'
 import { DEFAULT_LOOK } from './components/sidebar/looks'
-import { watchTheRoom } from './house'
+import { watchThemeChanges } from './house'
 import { useShortcuts } from './app/shortcuts'
 import { useHostImages, useMeetingImport, useReviewPrompt, useRollover, useSlimImages } from './app/effects'
 
@@ -73,7 +73,7 @@ export default function App() {
   useMeetingImport()
   useAppearance(settings)
   // After the first appearance is set, so opening the planner never fades in: only a change does.
-  useEffect(() => watchTheRoom(), [])
+  useEffect(() => watchThemeChanges(), [])
 
   const appClass = assistantOpen ? 'app assistant-open' : 'app'
   return (

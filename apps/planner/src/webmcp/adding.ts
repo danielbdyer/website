@@ -10,7 +10,7 @@ import { openEntry, resolvePlace, type Place } from './places';
 import { str, toolError, type Args } from './spec';
 import { BLOCK_TYPE, esc, plain, shortId } from './words';
 
-export interface Prepared {
+export interface PreparedBlock {
   loc: Loc;
   parentId?: string;
   block: Block;
@@ -25,7 +25,7 @@ export interface Prepared {
 }
 
 /** Where a prepared item goes, starting the journal entry it was waiting on. Call only once nothing can fail any more. */
-export function landing(p: Prepared): Loc {
+export function landing(p: PreparedBlock): Loc {
   return p.entryDay && p.list ? openEntry(p.list.id, p.entryDay) : p.loc;
 }
 
@@ -64,7 +64,7 @@ function checkPlace(place: Place, kind: Block['type']): Loc {
 }
 
 /** Check one item's fields and work out where it goes; nothing is added yet. */
-export function prepareAdd(a: Args, fallbackWhere = ''): Prepared {
+export function prepareAdd(a: Args, fallbackWhere = ''): PreparedBlock {
   const t = str(a.text).trim();
   const kind = BLOCK_TYPE[str(a.type).trim().toLowerCase() || 'todo'];
   if (!kind)
@@ -107,10 +107,10 @@ export function prepareAdd(a: Args, fallbackWhere = ''): Prepared {
 }
 
 /** The page a prepared item's calendar day belongs to, when it lands on one. */
-export const calendarPageOf = (p: Prepared): List | undefined =>
+export const calendarPageOf = (p: PreparedBlock): List | undefined =>
   p.loc.kind === 'schedule' && p.list && canHoldCalendar(p.list) ? p.list : undefined;
 
-export const describeAdded = (p: Prepared) =>
+export const describeAdded = (p: PreparedBlock) =>
   `"${plain(p.block.text)}"${p.block.minutes ? ` (${formatMinutes(p.block.minutes)})` : ''}${p.goalName && !p.underGoal ? ` [goal: ${p.goalName}]` : ''} (id ${shortId(p.block.id)})`;
 
 /**

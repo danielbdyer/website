@@ -3,7 +3,7 @@ import { useStore } from '../../store';
 import { ACCENTS, isHexColor } from './accents';
 import { classes } from './classes';
 import { DEFAULT_LOOK, LOOKS } from './looks';
-import { Segmented } from './Segmented';
+import { SegmentedControl } from './Segmented';
 import { THEMES } from './themes';
 
 /** A look's button carries the look's own class as well as its state. */
@@ -49,14 +49,14 @@ export function AppearanceGroup() {
     <div className="settings-group">
       <div className="panel-title">Appearance</div>
       <Swatches />
-      <Segmented
+      <SegmentedControl
         label="Look"
         choices={LOOKS}
         value={look ?? DEFAULT_LOOK}
         pick={(id) => useStore.getState().setLook(id)}
         classFor={lookClass}
       />
-      <Segmented
+      <SegmentedControl
         label="Theme"
         choices={THEMES}
         value={theme}

@@ -9,7 +9,7 @@ import type { Env } from './env';
 import { applyEdit, type Edit } from '../src/agent/edits';
 import { renderView, type View } from '../src/agent/read';
 import { exportOf } from '../src/fabric/export';
-import { changed } from '../src/log/events';
+import { changedEvent } from '../src/log/events';
 import { diff } from '../src/log/ops';
 import { EMPTY, project, type Projection } from '../src/log/project';
 import { toPieces } from '../src/sync/protocol';
@@ -38,7 +38,7 @@ const greetedSockets = (state: DurableObjectState): readonly WebSocket[] =>
   state.getWebSockets().filter((socket) => socket.deserializeAttachment() !== null);
 
 /** A message from one device, answered. A device remembers it said hello, across hibernation. */
-const hear = (
+const handleMessage = (
   store: Store,
   state: DurableObjectState,
   socket: WebSocket,
@@ -63,10 +63,10 @@ const AGENT_ORIGIN = 'mcp';
 const appendAgentEdit = (
   store: Store,
   state: DurableObjectState,
-  ops: Parameters<typeof changed>[2],
+  ops: Parameters<typeof changedEvent>[2],
   because: string,
 ) => {
-  const event = changed({ actor: AGENT_ACTOR, because }, new Date().toISOString(), ops);
+  const event = changedEvent({ actor: AGENT_ACTOR, because }, new Date().toISOString(), ops);
   const replies = append(store, toPieces(AGENT_ORIGIN, store.head() + 1, event));
   const refused = replies.find((reply) => reply.message.type === 'refused');
   if (refused?.message.type === 'refused') throw new Error(refused.message.reason);
@@ -88,7 +88,7 @@ const connect = (state: DurableObjectState, request: Request): Response => {
 };
 
 /** A device closing, answered in kind; a code no one may send (1005, 1006, 1015) is answered with 1000. */
-const closeBack = (socket: WebSocket, code: number) => {
+const closeSocket = (socket: WebSocket, code: number) => {
   try {
     socket.close([1005, 1006, 1015].includes(code) ? 1000 : code, 'goodbye');
   } catch {
@@ -138,10 +138,10 @@ export class PlannerRoom extends DurableObject<Env> {
   }
 
   override webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): void {
-    hear(this.store, this.ctx, socket, data);
+    handleMessage(this.store, this.ctx, socket, data);
   }
 
   override webSocketClose(socket: WebSocket, code: number): void {
-    closeBack(socket, code);
+    closeSocket(socket, code);
   }
 }

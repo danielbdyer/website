@@ -5,7 +5,7 @@ import { Effect, Option } from 'effect';
 import { canonicalJson } from './canonical';
 import { compounding } from './compounding';
 import { describe, eventJsonSchema, graduation, readmeFrom } from './describe';
-import { unified } from './diff';
+import { unifiedDiff } from './diff';
 import {
   homeOf,
   patchesPendingIn,
@@ -319,7 +319,7 @@ const patchLines = async (patch: PatchRecord): Promise<string> => {
       : '  evaluation: none yet',
     ...checkLines,
     '',
-    ...unified(before, patch.body)
+    ...unifiedDiff(before, patch.body)
       .split('\n')
       .map((line) => `  ${line}`),
   ].join('\n');
@@ -489,7 +489,9 @@ const showLog = async (): Promise<void> => {
 };
 
 /** The three files the description becomes, as they should read now. */
-const rendered = async (): Promise<readonly { readonly file: string; readonly text: string }[]> => {
+const renderDescription = async (): Promise<
+  readonly { readonly file: string; readonly text: string }[]
+> => {
   const description = describe(await state());
   const { manifest, eventsSchema, readme } = paths(root);
   return [
@@ -500,7 +502,7 @@ const rendered = async (): Promise<readonly { readonly file: string; readonly te
 };
 
 const describeCommand = async (flag: string | undefined): Promise<void> => {
-  const files = await rendered();
+  const files = await renderDescription();
   if (flag === '--check') {
     const drifted = await Promise.all(
       files.map(async ({ file, text }) => {

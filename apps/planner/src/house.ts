@@ -5,17 +5,17 @@
 
 import './house.css';
 
-const DIMMING_MS = 500;
+const CROSSFADE_MS = 500;
 const WATCHED = ['data-theme', 'data-look'];
 
 const reducedMotion = () => globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const changed = (root: HTMLElement, name: string | null, was: string | null): boolean =>
+const attributeChanged = (root: HTMLElement, name: string | null, was: string | null): boolean =>
   name !== null && root.getAttribute(name) !== was;
 
 /** Watch <html> for a change of theme or look, and the system's own light and dark, and hold the
  *  transition class on <html> while its colors change; then let hover be quick again. Once, at start. */
-export const watchTheRoom = (root: HTMLElement = document.documentElement): (() => void) => {
+export const watchThemeChanges = (root: HTMLElement = document.documentElement): (() => void) => {
   const timer: { current?: ReturnType<typeof setTimeout> } = {};
   const onChange = () => {
     if (reducedMotion()) return;
@@ -23,11 +23,13 @@ export const watchTheRoom = (root: HTMLElement = document.documentElement): (() 
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       root.classList.remove('theme-transitioning');
-    }, DIMMING_MS);
+    }, CROSSFADE_MS);
   };
   // The app sets these on every change of settings; only a real change of value dims the room.
   const observer = new MutationObserver((records) => {
-    if (records.some(({ attributeName, oldValue }) => changed(root, attributeName, oldValue))) {
+    if (
+      records.some(({ attributeName, oldValue }) => attributeChanged(root, attributeName, oldValue))
+    ) {
       onChange();
     }
   });

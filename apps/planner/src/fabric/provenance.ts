@@ -6,7 +6,7 @@
 import type { PlannerEvent } from '../log/events';
 import type { Op } from '../log/ops';
 
-export interface Written {
+export interface Authorship {
   /** The first time this was written, and who wrote it then. */
   readonly first: string;
   readonly firstBy: string;
@@ -16,7 +16,7 @@ export interface Written {
   readonly by: readonly string[];
 }
 
-export type Provenance = ReadonlyMap<string, Written>;
+export type Provenance = ReadonlyMap<string, Authorship>;
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null;
@@ -37,7 +37,7 @@ const idsOf = (op: Op): readonly string[] => {
   return [...walked, ...named, ...set];
 };
 
-const touched = (event: PlannerEvent): readonly string[] => {
+const idsChangedBy = (event: PlannerEvent): readonly string[] => {
   switch (event.kind) {
     case 'planner.seeded': {
       return idsIn(event.payload.document);
@@ -51,7 +51,7 @@ const touched = (event: PlannerEvent): readonly string[] => {
   }
 };
 
-const noted = (known: Written | undefined, at: string, actor: string): Written =>
+const addAuthorship = (known: Authorship | undefined, at: string, actor: string): Authorship =>
   known === undefined
     ? { first: at, firstBy: actor, last: at, by: [actor] }
     : {
@@ -64,9 +64,9 @@ const noted = (known: Written | undefined, at: string, actor: string): Written =
 export const provenanceOf = (events: readonly PlannerEvent[]): Provenance =>
   events.reduce(
     (written, event) =>
-      [...new Set(touched(event))].reduce(
-        (known, id) => known.set(id, noted(known.get(id), event.at, event.actor)),
+      [...new Set(idsChangedBy(event))].reduce(
+        (known, id) => known.set(id, addAuthorship(known.get(id), event.at, event.actor)),
         written,
       ),
-    new Map<string, Written>(),
+    new Map<string, Authorship>(),
   );

@@ -4,7 +4,7 @@ import type { CardFieldDef, List } from '../../types';
 import { formatEstimate, parseEstimate } from '../../workback';
 import { isIsoDate } from '../days';
 import { pageByName } from '../find';
-import { findItem, type Found } from '../places';
+import { findItem, type FoundBlock } from '../places';
 import { resolvePlatforms } from '../posts';
 import { csv, str, toolError, type ToolSpec } from '../spec';
 import { plain } from '../words';
@@ -16,7 +16,7 @@ interface FieldValue {
 }
 
 /** What a card's field holds once the value given is read the way the field reads it. */
-function fieldValue(list: List, card: Found, def: CardFieldDef, raw: string): FieldValue {
+function fieldValue(list: List, card: FoundBlock, def: CardFieldDef, raw: string): FieldValue {
   if (raw && def.type === 'date' && !isIsoDate(raw))
     throw toolError(`${def.name} needs a date written as YYYY-MM-DD.`);
   if (raw && def.type === 'estimate') {

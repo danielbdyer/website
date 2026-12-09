@@ -3,7 +3,7 @@
 // never holds them; what the person sees is the shared planner with this device's keys laid back on.
 // Written here, so it meets the house's bar from birth.
 
-import type { Unstepped } from '../log/events';
+import type { NewEvent } from '../log/events';
 import type { Op } from '../log/ops';
 
 /** The settings that are this device's alone (types.ts: "stored locally only"). */
@@ -25,7 +25,7 @@ const withoutSecrets = (settings: unknown): unknown =>
     : settings;
 
 /** A document with its keys taken out. */
-const bare = (document: unknown): unknown =>
+const withoutKeys = (document: unknown): unknown =>
   isRecord(document) && 'settings' in document
     ? { ...document, settings: withoutSecrets(document.settings) }
     : document;
@@ -35,7 +35,7 @@ const shareableOp = (op: Op): readonly Op[] => {
   const [first, second] = op.path;
   if (first === 'settings' && isSecret(second)) return [];
   if (op.op !== 'set') return [op];
-  if (op.path.length === 0) return [{ ...op, value: bare(op.value) }];
+  if (op.path.length === 0) return [{ ...op, value: withoutKeys(op.value) }];
   if (op.path.length === 1 && first === 'settings') {
     return [{ ...op, value: withoutSecrets(op.value) }];
   }
@@ -43,10 +43,10 @@ const shareableOp = (op: Op): readonly Op[] => {
 };
 
 /** An event as it may be shared, or nothing when all it changed was a key. */
-export const shareable = (event: Unstepped): Unstepped | undefined => {
+export const toShareable = (event: NewEvent): NewEvent | undefined => {
   switch (event.kind) {
     case 'planner.seeded': {
-      const document = bare(event.payload.document);
+      const document = withoutKeys(event.payload.document);
       return isRecord(document) ? { ...event, payload: { document } } : event;
     }
     case 'planner.changed': {

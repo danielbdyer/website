@@ -8,7 +8,7 @@ import {
   landing,
   prepareAdd,
   unplacedDays,
-  type Prepared,
+  type PreparedBlock,
 } from '../adding';
 import { isIsoDate } from '../days';
 import { describe } from '../describe';
@@ -23,7 +23,7 @@ import {
   pickItem,
   resolvePlace,
   sameLocLoose,
-  type Found,
+  type FoundBlock,
   type Place,
 } from '../places';
 import { listSocial } from '../posts';
@@ -44,13 +44,13 @@ function dealtWhat(loose: number, all: number): string {
 }
 
 /** Every item checked before any lands: they all land, or none do and the answer names the problem. */
-function prepareAll(list: Args[], fallback: string, dealt?: { where: string[] }): Prepared[] {
-  const named = (it: Args) => !!str(it.where).trim();
+function prepareAll(list: Args[], fallback: string, dealt?: { where: string[] }): PreparedBlock[] {
+  const namesPlace = (it: Args) => !!str(it.where).trim();
   return list.map((it, i) => {
     // An item that names nowhere takes the next of the days dealt out.
-    const dealtTo = dealt?.where[list.slice(0, i).filter((x) => !named(x)).length] ?? '';
+    const dealtTo = dealt?.where[list.slice(0, i).filter((x) => !namesPlace(x)).length] ?? '';
     try {
-      return prepareAdd(it, named(it) ? '' : fallback || dealtTo);
+      return prepareAdd(it, namesPlace(it) ? '' : fallback || dealtTo);
     } catch (error) {
       const what = str(it.text).trim();
       throw toolError(
@@ -63,7 +63,7 @@ function prepareAll(list: Args[], fallback: string, dealt?: { where: string[] })
 const CLEAR = /^(none|clear|0)$/i;
 
 /** An edit's fields, every one checked before anything changes, so a bad one leaves the item as it was. */
-function checkEdit(f: Found, { text, type, estimate, repeat }: Args) {
+function checkEdit(f: FoundBlock, { text, type, estimate, repeat }: Args) {
   const newText = str(text).trim();
   const newType = str(type).trim().toLowerCase();
   const est = str(estimate).trim();
@@ -103,7 +103,7 @@ function checkEdit(f: Found, { text, type, estimate, repeat }: Args) {
 }
 
 /** Make a checked edit, field by field; what changed, in words. */
-function applyEdit(f: Found, e: ReturnType<typeof checkEdit>): string[] {
+function applyEdit(f: FoundBlock, e: ReturnType<typeof checkEdit>): string[] {
   const store = useStore.getState();
   const { loc, parentId, id } = f.ref;
   const repeatChange = (): string | undefined => {
@@ -143,7 +143,7 @@ function anchorIn(dest: Place, anchor: string): { index?: number; name: string }
   if (!anchor) return { name: '' };
   // Looked for among the destination's own top-level items, whatever kind of place it is.
   const loc = dest.loc;
-  const there: Found[] = loc
+  const there: FoundBlock[] = loc
     ? blocksAt(loc).map((b) => ({ ref: { id: b.id, loc }, block: b, where: dest.label }))
     : [];
   const target = pickItem(

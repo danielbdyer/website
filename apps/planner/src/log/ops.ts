@@ -34,19 +34,18 @@ export type Op =
     };
 
 type Rec = Readonly<Record<string, unknown>>;
-type Identified = Rec & { readonly id: string };
+type WithId = Rec & { readonly id: string };
 
 const isRecord = (value: unknown): value is Rec =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const hasId = (value: unknown): value is Identified =>
-  isRecord(value) && typeof value.id === 'string';
+const hasId = (value: unknown): value is WithId => isRecord(value) && typeof value.id === 'string';
 
 /** A list whose items all carry distinct ids: addressed by id, not by position. */
-const isIdList = (value: unknown): value is readonly Identified[] =>
+const isIdList = (value: unknown): value is readonly WithId[] =>
   Array.isArray(value) &&
   value.every((item) => hasId(item)) &&
-  new Set(value.map((item: Identified) => item.id)).size === value.length;
+  new Set(value.map((item: WithId) => item.id)).size === value.length;
 
 /** Structural equality where a missing key and an `undefined` value are the same thing. */
 export const deepEqual = (a: unknown, b: unknown): boolean => {
@@ -84,8 +83,8 @@ const longestRising = (values: readonly number[]): ReadonlySet<number> => {
 };
 
 const diffIdLists = (
-  prev: readonly Identified[],
-  next: readonly Identified[],
+  prev: readonly WithId[],
+  next: readonly WithId[],
   path: Path,
 ): readonly Op[] => {
   const before = new Map(prev.map((item) => [item.id, item]));
@@ -140,28 +139,28 @@ const withoutKey = (node: unknown, key: string): unknown => {
 
 const listOf = (node: unknown): readonly unknown[] => (Array.isArray(node) ? node : []);
 
-const without = (list: readonly unknown[], id: string) =>
+const withoutId = (list: readonly unknown[], id: string) =>
   list.filter((item) => !(hasId(item) && item.id === id));
 
 /** `item` placed after the item `after` names: at the head for null, at the end if it is gone. */
-const placedAfter = (list: readonly unknown[], item: unknown, after: string | null) => {
+const insertAfter = (list: readonly unknown[], item: unknown, after: string | null) => {
   if (after === null) return [item, ...list];
   const at = list.findIndex((other) => hasId(other) && other.id === after);
   return at === -1 ? [...list, item] : [...list.slice(0, at + 1), item, ...list.slice(at + 1)];
 };
 
-const found = (list: readonly unknown[], id: string) =>
+const findById = (list: readonly unknown[], id: string) =>
   list.find((item) => hasId(item) && item.id === id);
 
 /** A list operation on the list at its path: insert, move or remove one item by its id. */
 const applyListOp = (doc: unknown, op: Exclude<Op, { op: 'set' | 'unset' }>): unknown =>
   updateAt(doc, op.path, (node) => {
     const list = listOf(node);
-    if (op.op === 'remove') return without(list, op.id);
-    if (op.op === 'insert') return placedAfter(without(list, op.id), op.value, op.after);
-    const item = found(list, op.id);
+    if (op.op === 'remove') return withoutId(list, op.id);
+    if (op.op === 'insert') return insertAfter(withoutId(list, op.id), op.value, op.after);
+    const item = findById(list, op.id);
     // An item removed meanwhile stays removed: moving it changes nothing.
-    return item === undefined ? list : placedAfter(without(list, op.id), item, op.after);
+    return item === undefined ? list : insertAfter(withoutId(list, op.id), item, op.after);
   });
 
 /** One operation, applied without changing `doc`. */

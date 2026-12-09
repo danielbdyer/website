@@ -6,9 +6,9 @@
 // the same order, and so the same planner (INV-PLN-004). Pure: the connection and the storage are
 // elsewhere. Written here, so it meets the house's bar from birth.
 
-import type { PlannerEvent, Unstepped } from '../log/events';
+import type { PlannerEvent, NewEvent } from '../log/events';
 import { EMPTY, fold, project, type Projection } from '../log/project';
-import { assemble, toPieces, type Piece, type Shared, type SharedPiece } from './protocol';
+import { assemble, toPieces, type Piece, type SharedEvent, type SharedPiece } from './protocol';
 
 export interface Replica {
   /** This device's name in the shared log. */
@@ -23,7 +23,7 @@ export interface Replica {
   readonly waiting: readonly SharedPiece[];
 }
 
-export const replicaOf = (device: string, pending: readonly PlannerEvent[] = []): Replica => ({
+export const createReplica = (device: string, pending: readonly PlannerEvent[] = []): Replica => ({
   device,
   confirmed: EMPTY,
   seq: 0,
@@ -35,7 +35,7 @@ export const replicaOf = (device: string, pending: readonly PlannerEvent[] = [])
 export const view = (replica: Replica): Projection => project(replica.pending, replica.confirmed);
 
 /** An event this device just wrote, kept pending until the server sends it back. */
-export const wrote = (replica: Replica, event: PlannerEvent): Replica => ({
+export const addPending = (replica: Replica, event: PlannerEvent): Replica => ({
   ...replica,
   pending: [...replica.pending, event],
 });
@@ -45,12 +45,12 @@ export const wrote = (replica: Replica, event: PlannerEvent): Replica => ({
  * planner as its own: what it wrote alone stays in its local log, unsent, and is not laid over a
  * planner it never saw. A device meeting an empty shared log sends what it has, seed first.
  */
-export const joined = (replica: Replica, head: number): Replica =>
+export const joinSharedLog = (replica: Replica, head: number): Replica =>
   replica.seq === 0 && head > 0 ? { ...replica, pending: [] } : replica;
 
 /** A replica as a device left it: the shared log folded through `confirmed.step`, and its own
  *  events the server hadn't sent back. */
-export const resumed = (
+export const resumeReplica = (
   device: string,
   confirmed: Projection,
   pending: readonly PlannerEvent[],
@@ -58,10 +58,10 @@ export const resumed = (
 
 /** Pieces from the server, folded in: whole events in their order, this device's own coming back.
  *  `fresh` is what was folded, for the device to keep. */
-export const take = (
+export const foldPieces = (
   replica: Replica,
   pieces: readonly SharedPiece[],
-): { readonly replica: Replica; readonly fresh: readonly Shared[] } => {
+): { readonly replica: Replica; readonly fresh: readonly SharedEvent[] } => {
   const { whole, waiting } = assemble(replica.waiting, pieces);
   const fresh = whole.filter((shared) => shared.seq > replica.seq);
   const next = fresh.reduce<Replica>(
@@ -80,15 +80,15 @@ export const take = (
 };
 
 /** Pieces from the server, folded in. */
-export const heard = (replica: Replica, pieces: readonly SharedPiece[]): Replica =>
-  take(replica, pieces).replica;
+export const receivePieces = (replica: Replica, pieces: readonly SharedPiece[]): Replica =>
+  foldPieces(replica, pieces).replica;
 
-const unstepped = ({ step: _step, ...event }: PlannerEvent): Unstepped => event;
+const withoutStep = ({ step: _step, ...event }: PlannerEvent): NewEvent => event;
 
 /** One event, as pieces to send. */
 export const piecesOf = (device: string, event: PlannerEvent): readonly Piece[] =>
-  toPieces(device, event.step, unstepped(event));
+  toPieces(device, event.step, withoutStep(event));
 
 /** Everything pending, as pieces to send. Sending twice is safe: the server keeps each event once. */
-export const outbox = (replica: Replica): readonly Piece[] =>
+export const pendingPieces = (replica: Replica): readonly Piece[] =>
   replica.pending.flatMap((event) => piecesOf(replica.device, event));

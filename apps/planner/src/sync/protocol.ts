@@ -7,7 +7,7 @@
 // a seed of megabytes), so every event travels as pieces of its JSON text, and is put together again at the
 // other end. Most events are one piece.
 
-import { parsePlannerEvent, type PlannerEvent, type Unstepped } from '../log/events';
+import { parsePlannerEvent, type PlannerEvent, type NewEvent } from '../log/events';
 
 /** A piece of one event's JSON text, as a device sends it: which device, which of its steps, which part. */
 export interface Piece {
@@ -24,7 +24,7 @@ export interface SharedPiece extends Piece {
 }
 
 /** One event of the shared log, put together, in its place. */
-export interface Shared {
+export interface SharedEvent {
   readonly seq: number;
   readonly origin: string;
   readonly originStep: number;
@@ -57,11 +57,7 @@ const slices = (text: string, size: number): readonly string[] =>
   text.length <= size ? [text] : [text.slice(0, size), ...slices(text.slice(size), size)];
 
 /** One event, cut into pieces small enough to send and to store. */
-export const toPieces = (
-  origin: string,
-  originStep: number,
-  event: Unstepped,
-): readonly Piece[] => {
+export const toPieces = (origin: string, originStep: number, event: NewEvent): readonly Piece[] => {
   const parts = slices(JSON.stringify(event), PIECE_CHARS);
   return parts.map((text, index) => ({ origin, originStep, index, count: parts.length, text }));
 };
@@ -87,7 +83,7 @@ const keyOf = (piece: Piece) => `${piece.origin}\u0000${String(piece.originStep)
 export const assemble = (
   waiting: readonly SharedPiece[],
   arrived: readonly SharedPiece[],
-): { readonly whole: readonly Shared[]; readonly waiting: readonly SharedPiece[] } => {
+): { readonly whole: readonly SharedEvent[]; readonly waiting: readonly SharedPiece[] } => {
   const all = [...waiting, ...arrived];
   const byEvent = [...new Set(all.map(keyOf))].map((key) => all.filter((p) => keyOf(p) === key));
   const complete = byEvent.flatMap((pieces) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authored, changed, seeded } from '../src/log/events';
+import { authored, changedEvent, seededEvent } from '../src/log/events';
 import {
   MESSAGE_CHARS,
   PIECE_CHARS,
@@ -60,7 +60,7 @@ const memoryStore = (): Store => {
 };
 
 const note = (text: string) =>
-  changed(authored, AT, [{ op: 'set', path: ['days', 'mon', 'note'], value: text }]);
+  changedEvent(authored, AT, [{ op: 'set', path: ['days', 'mon', 'note'], value: text }]);
 
 const sharedOf = (replies: readonly Reply[], to?: Reply['to']): readonly SharedPiece[] =>
   replies.flatMap((r) =>
@@ -109,7 +109,7 @@ describe('the shared log, as the server keeps it', () => {
   it('puts a big event together from its pieces, whatever order they come in, and round-trips it', () => {
     const store = memoryStore();
     const document = { weeks: 'x'.repeat(PIECE_CHARS * 2 + 1234) };
-    const pieces = toPieces('laptop', 7, seeded(authored, AT, document));
+    const pieces = toPieces('laptop', 7, seededEvent(authored, AT, document));
     expect(pieces).toHaveLength(3);
     const [first, second, third] = pieces as [Piece, Piece, Piece];
     expect(append(store, [third])).toEqual([]);
@@ -130,7 +130,7 @@ describe('the shared log, as the server keeps it', () => {
     const [first, second] = toPieces(
       'laptop',
       1,
-      seeded(authored, AT, { x: 'y'.repeat(PIECE_CHARS) }),
+      seededEvent(authored, AT, { x: 'y'.repeat(PIECE_CHARS) }),
     ) as [Piece, Piece];
     append(store, [first, first]);
     append(store, [first]);
@@ -203,7 +203,7 @@ describe('the shared log, as the server keeps it', () => {
 
   it('keeps every message under MESSAGE_CHARS, however long the replay', () => {
     const store = memoryStore();
-    const big = (n: number) => seeded(authored, AT, { n, text: 'z'.repeat(PIECE_CHARS * 2) });
+    const big = (n: number) => seededEvent(authored, AT, { n, text: 'z'.repeat(PIECE_CHARS * 2) });
     [1, 2, 3].forEach((n) => append(store, toPieces('laptop', n, big(n))));
     Array.from({ length: 50 }, (_, n) => append(store, toPieces('phone', n + 1, note(String(n)))));
     const replies = welcome(store, 0);
@@ -268,7 +268,7 @@ describe('the log, exported for the fabric', () => {
       settings: { anthropicKey: 'sk-never', look: 'house' },
       padding: 'x'.repeat(PIECE_CHARS * 2),
     };
-    append(store, toPieces('laptop', 1, seeded(authored, AT, planner)));
+    append(store, toPieces('laptop', 1, seededEvent(authored, AT, planner)));
     append(store, toPieces('phone', 1, note('a')));
     const wire = JSON.stringify(exportOf(sharedEvents(store), AT));
     const events = eventsOf(JSON.parse(wire));

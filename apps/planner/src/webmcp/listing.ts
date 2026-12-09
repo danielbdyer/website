@@ -13,7 +13,7 @@ import {
 import { cardMeta } from './boards';
 import { DAY_LABEL } from './days';
 import { describe, loadNote } from './describe';
-import { allItems, walk, type Found, type Place } from './places';
+import { allItems, walk, type FoundBlock, type Place } from './places';
 import { listSocial } from './posts';
 import { MAX_OUTPUT, shortId } from './words';
 
@@ -60,7 +60,7 @@ function listJournal(list: List): string {
   );
 }
 
-const itemLine = (f: Found) =>
+const itemLine = (f: FoundBlock) =>
   `${f.ref.parentId ? '  ' : ''}${describe(f.block)} (id ${shortId(f.block.id)})`;
 
 /** A page with dated items: its lines, then its calendar day by day. */

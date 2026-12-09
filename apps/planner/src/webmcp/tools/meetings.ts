@@ -9,18 +9,18 @@ import {
 import { newBlock, useStore } from '../../store';
 import type { Block, DayKey } from '../../types';
 import { DAY_LABEL, dayKeyForToday, roomLeft, WEEK_ORDER, weekBegun } from '../days';
-import { allItems, type Found } from '../places';
+import { allItems, type FoundBlock } from '../places';
 import { firstHits, groupBy, str, toolError, type ToolSpec } from '../spec';
 import { esc, plain } from '../words';
 
-const dayOf = (f: Found): DayKey | null =>
+const dayOf = (f: FoundBlock): DayKey | null =>
   f.ref.loc.kind === 'day' && f.ref.loc.day !== 'notes' ? f.ref.loc.day : null;
 
-const meetingList = (fs: Found[]) =>
+const meetingList = (fs: FoundBlock[]) =>
   fs.map((f) => `"${plain(f.block.text)}" (${f.where})`).join('; ');
 
 /** Named meetings are matched among the meetings only, so a "Prep: …" item never shadows the meeting it is for. */
-function meetingByText(q: string, all: Found[], everything: Found[]): Found {
+function meetingByText(q: string, all: FoundBlock[], everything: FoundBlock[]): FoundBlock {
   const lower = q.trim().toLowerCase();
   const hits = firstHits(
     () => all.filter((f) => f.block.id === q || f.block.id.startsWith(lower)),
@@ -46,7 +46,7 @@ const title = (b: Block) =>
     .trim() || 'meeting';
 
 interface Plan {
-  f: Found;
+  f: FoundBlock;
   day: DayKey;
   target: DayKey;
   title: string;
@@ -65,7 +65,7 @@ function prepDay(day: DayKey, idx: number, todayIdx: number, mode: string) {
 
 /** Where one meeting's prep goes, or why it gets none. */
 function planPrep(
-  f: Found,
+  f: FoundBlock,
   todayIdx: number,
   prepped: Set<string>,
   mode: string,

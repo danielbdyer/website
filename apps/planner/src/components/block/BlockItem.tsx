@@ -6,7 +6,7 @@ import { AddLine } from './AddLine';
 import { Body } from './Body';
 import { grabRow, selectRow, startDrag } from './dragRow';
 import { Grip } from './Grip';
-import { placed, useItem, type BlockItemProps, type Item } from './item';
+import { editableItem, useItem, type BlockItemProps, type Item } from './item';
 import { Lead } from './Lead';
 import { Tail } from './Tail';
 import { GoalPick, SlashMenu, TypeMenu } from './TypeMenu';
@@ -14,7 +14,7 @@ import { GoalPick, SlashMenu, TypeMenu } from './TypeMenu';
 /** The row: its handle, its marks, its text or contents, and whatever it has open. */
 function Row({ item }: { item: Item }) {
   const { selection, menu, goalPick, slash } = item;
-  const here = placed(item);
+  const here = editableItem(item);
   return (
     // role="presentation": the row only hears ⇧/⌘-clicks bubbling up from its parts, each its own control.
     <div
@@ -39,7 +39,7 @@ const NEST_CLASS: Partial<Record<BlockType, string>> = {
 };
 
 /** The lines nested under this one, and, under a toggle or a goal, the line for adding more. */
-function Nested({ item }: { item: Item }) {
+function ChildBlocks({ item }: { item: Item }) {
   const { block, loc, doc } = item;
   const children = block.children ?? [];
   const opens = block.type === 'toggle' || block.type === 'goal';
@@ -104,7 +104,7 @@ export function BlockItem(props: BlockItemProps) {
       <Row item={item} />
       {footer}
       {block.type === 'goal' && loc && !block.collapsed && <GoalBody block={block} />}
-      {!hideChildren && <Nested item={item} />}
+      {!hideChildren && <ChildBlocks item={item} />}
     </li>
   );
 }

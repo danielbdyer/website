@@ -4,14 +4,14 @@
 
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { changed, seeded, type PlannerEvent, type Unstepped, AUTHOR } from '../log/events';
+import { changedEvent, seededEvent, type PlannerEvent, type NewEvent, AUTHOR } from '../log/events';
 import { provenanceOf } from './provenance';
 import { dayName, folderOf } from './render';
 import { markdownOf, plainOf } from './text';
 
 const AGENT = 'agent:session-7';
 
-const stepped = (events: readonly Unstepped[]): readonly PlannerEvent[] =>
+const withSteps = (events: readonly NewEvent[]): readonly PlannerEvent[] =>
   events.map((event, index): PlannerEvent => ({ ...event, step: index + 1 }));
 
 const emptyDays = { mon: [], tue: [], wed: [], thu: [], fri: [], weekend: [], notes: [] };
@@ -62,20 +62,24 @@ const planner = {
   settings: {},
 };
 
-const log = stepped([
-  seeded({ actor: AUTHOR }, '2026-12-07T08:00:00.000Z', planner),
-  changed({ actor: AUTHOR }, '2026-12-08T09:30:00.000Z', [
+const log = withSteps([
+  seededEvent({ actor: AUTHOR }, '2026-12-07T08:00:00.000Z', planner),
+  changedEvent({ actor: AUTHOR }, '2026-12-08T09:30:00.000Z', [
     { op: 'set', path: ['week', 'days', 'mon', { id: 'b2' }, 'done'], value: false },
   ]),
-  changed({ actor: AGENT, because: 'Danny asked for a reminder' }, '2026-12-09T07:15:00.000Z', [
-    {
-      op: 'insert',
-      path: ['week', 'days', 'tue'],
-      id: 'b6',
-      after: null,
-      value: { id: 'b6', type: 'todo', text: 'Stretch before the standup' },
-    },
-  ]),
+  changedEvent(
+    { actor: AGENT, because: 'Danny asked for a reminder' },
+    '2026-12-09T07:15:00.000Z',
+    [
+      {
+        op: 'insert',
+        path: ['week', 'days', 'tue'],
+        id: 'b6',
+        after: null,
+        value: { id: 'b6', type: 'todo', text: 'Stretch before the standup' },
+      },
+    ],
+  ),
 ]);
 
 describe('a line of the editor, as markdown', () => {
@@ -165,8 +169,8 @@ describe('the folder', () => {
   });
 
   it('leaves out a page with nothing written in it', () => {
-    const blank = stepped([
-      seeded({ actor: AUTHOR }, '2026-12-07T00:00:00.000Z', {
+    const blank = withSteps([
+      seededEvent({ actor: AUTHOR }, '2026-12-07T00:00:00.000Z', {
         ...planner,
         lists: [{ id: 'icebox', name: 'Icebox', items: [{ id: 'x', type: 'todo', text: '' }] }],
       }),
@@ -179,8 +183,8 @@ describe('the folder', () => {
   });
 
   it('reads a planner saved before blocks had types', () => {
-    const old = stepped([
-      seeded({ actor: AUTHOR }, '2026-01-05T00:00:00.000Z', {
+    const old = withSteps([
+      seededEvent({ actor: AUTHOR }, '2026-01-05T00:00:00.000Z', {
         week: { id: 'w', start: '2026-01-05', days: { mon: [{ id: 'x', text: 'bare' }] } },
         lists: [],
       }),
@@ -200,8 +204,8 @@ describe('the same log, the same folder', () => {
           type: 'todo',
           text,
         }));
-        const events = stepped([
-          seeded({ actor: AUTHOR }, '2026-12-07T00:00:00.000Z', {
+        const events = withSteps([
+          seededEvent({ actor: AUTHOR }, '2026-12-07T00:00:00.000Z', {
             week: { id: 'w', start: '2026-12-07', days: { ...emptyDays, wed: blocks } },
             archive: [],
             lists: [],

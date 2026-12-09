@@ -61,7 +61,7 @@ const mark = { same: ' ', added: '+', removed: '-' } as const;
 
 /** The diff as the operator reads it: changed lines with a little
  *  context, unchanged stretches folded to one line saying how many. */
-export function unified(before: string, after: string, context = 2): string {
+export function unifiedDiff(before: string, after: string, context = 2): string {
   const hunks = diffLines(before, after);
   const near = hunks.map((_, index) =>
     hunks
@@ -77,7 +77,7 @@ export function unified(before: string, after: string, context = 2): string {
 }
 
 /** How much a diff changes: added and removed lines, for the summary. */
-export const changed = (
+export const countChanges = (
   hunks: readonly Hunk[],
 ): { readonly added: number; readonly removed: number } => ({
   added: hunks.filter((hunk) => hunk.kind === 'added').length,

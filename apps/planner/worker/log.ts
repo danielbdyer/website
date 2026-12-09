@@ -59,7 +59,7 @@ const clientShape = z.discriminatedUnion('type', [
   z.object({ type: z.literal('append'), pieces: z.array(pieceShape) }),
 ]);
 
-const parsed = (text: string): unknown => {
+const parseJson = (text: string): unknown => {
   try {
     return JSON.parse(text);
   } catch {
@@ -70,7 +70,7 @@ const parsed = (text: string): unknown => {
 /** A message from a device, or nothing if it isn't one. A piece is checked in full later, with its event. */
 export const readClientMessage = (data: string | ArrayBuffer): ClientMessage | undefined => {
   const text = typeof data === 'string' ? data : new TextDecoder().decode(data);
-  const read = clientShape.safeParse(parsed(text));
+  const read = clientShape.safeParse(parseJson(text));
   return read.success ? read.data : undefined;
 };
 
@@ -89,7 +89,7 @@ const byEvent = <P extends Piece>(pieces: readonly P[]): readonly (readonly P[])
 ];
 
 /** Why an event's pieces can't be put together, or nothing if they can. */
-const misCut = (pieces: readonly Piece[]): string | undefined => {
+const piecesError = (pieces: readonly Piece[]): string | undefined => {
   const counts = new Set(pieces.map((p) => p.count));
   const [count = 0] = counts;
   if (counts.size > 1) return 'its pieces disagree on how many there are';
@@ -102,7 +102,7 @@ const misCut = (pieces: readonly Piece[]): string | undefined => {
 };
 
 /** Why an event's text isn't a planner event, or nothing if it is. */
-const misRead = (text: string, seq: number): string | undefined => {
+const eventError = (text: string, seq: number): string | undefined => {
   try {
     readEvent(text, seq);
     return undefined;
@@ -117,7 +117,7 @@ type Outcome =
   | { readonly kind: 'shared'; readonly pieces: readonly SharedPiece[] }
   | { readonly kind: 'refused'; readonly refusal: Reply };
 
-const placed = (pieces: readonly (Piece & { seq?: number })[]): readonly SharedPiece[] =>
+const sequencedPieces = (pieces: readonly (Piece & { seq?: number })[]): readonly SharedPiece[] =>
   pieces.flatMap(({ seq, ...piece }) => (seq === undefined ? [] : [{ ...piece, seq }]));
 
 /** An event the server would not keep, told to the device that sent it. */
@@ -137,16 +137,16 @@ const receive = (store: Store, arrived: readonly Piece[]): Outcome => {
   if (first === undefined) return { kind: 'waiting' };
   const { origin, originStep } = first;
   const before = store.heldOf(origin, originStep);
-  const already = placed(before);
+  const already = sequencedPieces(before);
   if (already.length > 0) return { kind: 'again', pieces: already };
-  const fault = misCut([...before, ...arrived]);
+  const fault = piecesError([...before, ...arrived]);
   if (fault !== undefined) return refuse(store, origin, originStep, fault);
   arrived.forEach((piece) => {
     store.keep(piece);
   });
   const held = store.heldOf(origin, originStep);
   if (held.length < (held[0]?.count ?? 0)) return { kind: 'waiting' };
-  const unread = misRead(held.map((p) => p.text).join(''), store.head() + 1);
+  const unread = eventError(held.map((p) => p.text).join(''), store.head() + 1);
   if (unread !== undefined) return refuse(store, origin, originStep, unread);
   const seq = store.share(origin, originStep, held.length);
   return {
@@ -177,7 +177,7 @@ export const append = (store: Store, pieces: readonly Piece[]): readonly Reply[]
   ];
 };
 
-const unheard = (pieces: readonly Piece[]): readonly Reply[] =>
+const refuseBeforeHello = (pieces: readonly Piece[]): readonly Reply[] =>
   [...new Map(pieces.map((piece) => [keyOf(piece), piece])).values()].map((piece) =>
     refusal(piece.origin, piece.originStep, 'a device says hello before it appends'),
   );
@@ -193,7 +193,7 @@ export const answer = (
       return welcome(store, message.after);
     }
     case 'append': {
-      return greeted ? append(store, message.pieces) : unheard(message.pieces);
+      return greeted ? append(store, message.pieces) : refuseBeforeHello(message.pieces);
     }
   }
 };

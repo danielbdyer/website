@@ -2,7 +2,7 @@
 import type { DragEvent, MouseEvent } from 'react';
 import { clickSelect } from './actions';
 import { DRAG_TYPE, dragGrab } from './drag';
-import { placed, type Item } from './item';
+import { editableItem, type Item } from './item';
 
 /** The count of blocks being carried, under the pointer while several are dragged together. */
 function dragBadge(transfer: DataTransfer, count: number) {
@@ -41,7 +41,7 @@ export function grabRow(e: MouseEvent, item: Item, grabAnywhere: boolean | undef
 
 /** ⇧/⌘-click on a row selects it, wherever on the row the click lands. */
 export function selectRow(e: MouseEvent, item: Item) {
-  const here = placed(item);
+  const here = editableItem(item);
   if (!here || !(e.shiftKey || e.metaKey || e.ctrlKey)) return;
   const target = e.target as HTMLElement;
   // The handle has its own selection handling; a caret in this text keeps native ⇧-click.

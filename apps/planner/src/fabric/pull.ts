@@ -15,14 +15,14 @@ export const sourceOf = (given: string): LogSource => {
 };
 
 /** The two folders a planner source holds (DECISIONS.md D-009). */
-const OWN = ['weeks', 'pages'] as const;
+const PLANNER_FOLDERS = ['weeks', 'pages'] as const;
 
 /** A folder `to-fabric` may replace: one that is not there yet, or holds only what it makes. */
-export const isRemade = (entries: readonly string[]): boolean =>
-  entries.every((entry) => (OWN as readonly string[]).includes(entry));
+export const isReplaceable = (entries: readonly string[]): boolean =>
+  entries.every((entry) => (PLANNER_FOLDERS as readonly string[]).includes(entry));
 
 /** One line for the person: how much was written, and the last time anything in it changed. */
-export const toldOf = (paths: readonly string[], touched: readonly string[]): string => {
+export const summarizeWrite = (paths: readonly string[], touched: readonly string[]): string => {
   const count = (prefix: string) => paths.filter((path) => path.startsWith(prefix)).length;
   const last = touched.toSorted().at(-1);
   const weeks = count('weeks/');

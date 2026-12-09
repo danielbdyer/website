@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { eventsOf } from '../src/fabric/export';
-import { isRemade, sourceOf, toldOf, type LogSource } from '../src/fabric/pull';
+import { isReplaceable, sourceOf, summarizeWrite, type LogSource } from '../src/fabric/pull';
 import { folderOf } from '../src/fabric/render';
 
 const HOUSE = path.resolve(import.meta.dirname, '../../..');
@@ -51,7 +51,7 @@ const entriesOf = async (folder: string): Promise<readonly string[]> =>
   readdir(folder).catch(() => []);
 
 const write = async (folder: string, files: ReadonlyMap<string, string>): Promise<void> => {
-  if (!isRemade(await entriesOf(folder)))
+  if (!isReplaceable(await entriesOf(folder)))
     throw new Error(`${folder} holds more than weeks/ and pages/; to-fabric leaves it as it is`);
   const next = `${folder}.next`;
   await rm(next, { recursive: true, force: true });
@@ -82,5 +82,5 @@ const folder = path.resolve(HERE, out);
 await write(folder, files);
 const touched = [...files.values()].flatMap((text) => /^touched: "(.*)"$/m.exec(text)?.[1] ?? []);
 console.log(
-  `${path.relative(process.cwd(), folder) || '.'}: ${toldOf([...files.keys()], touched)}`,
+  `${path.relative(process.cwd(), folder) || '.'}: ${summarizeWrite([...files.keys()], touched)}`,
 );

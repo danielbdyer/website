@@ -10,7 +10,7 @@ import type { Loc } from '../../store';
 export const draftPlace = (loc: Loc, parentId: string | undefined): string =>
   [...Object.values(loc), ...(parentId === undefined ? [] : [parentId])].join(':');
 
-const unkept = () => {
+const ignoreSaveFailure = () => {
   // A draft that could not be kept stays on the line; the text is still the person's to enter.
 };
 
@@ -19,7 +19,7 @@ export const useDraft = (place: string): readonly [string, (next: string) => voi
   const [text, setText] = useState(() => storage.draft(place));
   const keep = (next: string) => {
     setText(next);
-    storage.saveDraft(place, next).catch(unkept);
+    storage.saveDraft(place, next).catch(ignoreSaveFailure);
   };
   return [text, keep];
 };

@@ -34,7 +34,7 @@ const routeOf = (pathname: string): Route => {
   return image === undefined ? { kind: 'assets' } : { kind: 'image', key: image };
 };
 
-const said = (status: number, text: string) => new Response(text, { status });
+const textResponse = (status: number, text: string) => new Response(text, { status });
 
 const hexOf = (bytes: ArrayBuffer) =>
   [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -42,13 +42,13 @@ const hexOf = (bytes: ArrayBuffer) =>
 /** An image kept: its key must be the sha-256 of its bytes, so an image is only ever itself. */
 const putImage = async (request: Request, env: Env, name: string, key: string) => {
   const type = request.headers.get('Content-Type') ?? '';
-  if (!type.startsWith('image/')) return said(415, 'an image says it is one');
+  if (!type.startsWith('image/')) return textResponse(415, 'an image says it is one');
   if (Number(request.headers.get('Content-Length') ?? 0) > MOST_IMAGE_BYTES)
-    return said(413, 'that image is too large');
+    return textResponse(413, 'that image is too large');
   const bytes = await request.arrayBuffer();
-  if (bytes.byteLength > MOST_IMAGE_BYTES) return said(413, 'that image is too large');
+  if (bytes.byteLength > MOST_IMAGE_BYTES) return textResponse(413, 'that image is too large');
   if (hexOf(await crypto.subtle.digest('SHA-256', bytes)) !== key)
-    return said(400, 'the key is not the sha-256 of the bytes');
+    return textResponse(400, 'the key is not the sha-256 of the bytes');
   await env.IMAGES.put(name, bytes, { httpMetadata: { contentType: type } });
   return new Response(null, { status: 201 });
 };
@@ -56,7 +56,7 @@ const putImage = async (request: Request, env: Env, name: string, key: string) =
 /** An image given back. It never changes, so it can be kept; it is served so it can only be an image. */
 const getImage = async (env: Env, name: string) => {
   const object = await env.IMAGES.get(name);
-  if (object === null) return said(404, 'no such image');
+  if (object === null) return textResponse(404, 'no such image');
   const headers = new Headers({
     'Cache-Control': 'private, max-age=31536000, immutable',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
@@ -68,7 +68,7 @@ const getImage = async (env: Env, name: string) => {
 };
 
 const image = (request: Request, env: Env, tenant: string, key: string) => {
-  if (!IMAGE_KEY.test(key)) return said(404, 'no such image');
+  if (!IMAGE_KEY.test(key)) return textResponse(404, 'no such image');
   const name = `${tenant}/${key}`;
   switch (request.method) {
     case 'PUT': {
@@ -78,7 +78,7 @@ const image = (request: Request, env: Env, tenant: string, key: string) => {
       return getImage(env, name);
     }
     default: {
-      return said(405, 'images are put and got');
+      return textResponse(405, 'images are put and got');
     }
   }
 };
@@ -90,16 +90,16 @@ const sameOrigin = (request: Request): boolean => {
 };
 
 const sync = (request: Request, env: Env, tenant: string) => {
-  if (request.method !== 'GET') return said(405, 'the sync is reached with GET');
-  if (!sameOrigin(request)) return said(403, 'the sync answers the planner’s own pages');
+  if (request.method !== 'GET') return textResponse(405, 'the sync is reached with GET');
+  if (!sameOrigin(request)) return textResponse(403, 'the sync answers the planner’s own pages');
   return env.ROOM.get(env.ROOM.idFromName(tenant)).fetch(request);
 };
 
 /** The person's whole log, keys stripped, for the fabric to read (DECISIONS.md D-009). */
-const exported = (request: Request, env: Env, tenant: string) =>
+const exportLog = (request: Request, env: Env, tenant: string) =>
   request.method === 'GET'
     ? env.ROOM.get(env.ROOM.idFromName(tenant)).fetch(request)
-    : said(405, 'the log is exported with GET');
+    : textResponse(405, 'the log is exported with GET');
 
 /** Handles every path except /mcp and the OAuth endpoints. */
 const plannerHandler = {
@@ -107,13 +107,13 @@ const plannerHandler = {
     const route = routeOf(new URL(request.url).pathname);
     if (route.kind === 'assets') return env.ASSETS.fetch(request);
     const tenant = await tenantOf(request, env);
-    if (tenant === undefined) return said(401, 'sign in through Cloudflare Access');
+    if (tenant === undefined) return textResponse(401, 'sign in through Cloudflare Access');
     switch (route.kind) {
       case 'sync': {
         return sync(request, env, tenant);
       }
       case 'export': {
-        return exported(request, env, tenant);
+        return exportLog(request, env, tenant);
       }
       case 'image': {
         return image(request, env, tenant, route.key);

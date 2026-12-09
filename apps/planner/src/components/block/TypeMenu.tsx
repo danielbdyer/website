@@ -1,12 +1,12 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { applyType, lineOf, linkGoal, moveTo, turnInto } from './actions';
 import { Colours, DurationFold, GoalFold, MoveFold } from './folds';
-import type { Item, Placed } from './item';
+import type { Item, EditableItem } from './item';
 import { DAY_CHIPS } from './options';
 import { RepeatFold } from './RepeatFold';
 
 /** The handle's menu: send the block to a day, turn it into another kind, and its folds. */
-export function TypeMenu({ item }: { item: Placed }) {
+export function TypeMenu({ item }: { item: EditableItem }) {
   const { block, loc, parentId, selection, typeOptions, goals } = item;
   // Only a day's own top-level to-dos can repeat; events and Notes items can't.
   const canRepeat =

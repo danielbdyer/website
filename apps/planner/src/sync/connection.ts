@@ -54,7 +54,7 @@ export const readServerMessage = (data: unknown): ServerMessage | undefined => {
 const FIRST_PAUSE_MS = 1000;
 const LONGEST_PAUSE_MS = 30_000;
 
-interface Line {
+interface ConnectionState {
   socket: WebSocket | undefined;
   pause: number;
   timer: ReturnType<typeof setTimeout> | undefined;
@@ -67,7 +67,12 @@ export const connect = (
   listener: Listener,
   socketOf: (url: string) => WebSocket = (to) => new WebSocket(to),
 ): Connection => {
-  const line: Line = { socket: undefined, pause: FIRST_PAUSE_MS, timer: undefined, closed: false };
+  const line: ConnectionState = {
+    socket: undefined,
+    pause: FIRST_PAUSE_MS,
+    timer: undefined,
+    closed: false,
+  };
   const later = () => {
     clearTimeout(line.timer);
     if (line.closed) return;

@@ -2,10 +2,10 @@
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { useStore } from '../../store';
 import { clickSelect } from './actions';
-import type { Placed } from './item';
+import type { EditableItem } from './item';
 
 /** The handle: a click opens the menu, a drag moves the block, ⇧/⌘-click selects it. */
-export function Grip({ item }: { item: Placed }) {
+export function Grip({ item }: { item: EditableItem }) {
   const { menu, selection, hold } = item;
   const openMenu = () => {
     if (!selection.isSelected && selection.selected.length > 0)

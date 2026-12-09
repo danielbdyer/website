@@ -21,7 +21,7 @@ import {
 } from '../../week';
 import { DAY_LABEL, DAY_SHORT, dayKeyForToday, weekBegun, weeksLabel } from '../days';
 import { archivedWeek, notesToTriage } from '../find';
-import { allItems, type Found } from '../places';
+import { allItems, type FoundBlock } from '../places';
 import { str, toolError, type ToolSpec } from '../spec';
 import { plain, shortId } from '../words';
 
@@ -42,7 +42,7 @@ function roomToday(data: AppData): string {
   return `${DAY_LABEL[today]} has ${freeToday(free)}.`;
 }
 
-function staleLine(data: AppData, f: Found, i: number): string {
+function staleLine(data: AppData, f: FoundBlock, i: number): string {
   const b = f.block;
   const goal = goalById(data, b.goalId);
   const { minutes } = blockMinutes(b);

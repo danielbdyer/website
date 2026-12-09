@@ -26,16 +26,16 @@ const withBecause = (schema: object): object => ({
 });
 
 /** What the log says when the agent gave no reason: the tool, and what it was asked to do. */
-const unexplained = (name: string, args: Args): string => {
+const missingReason = (name: string, args: Args): string => {
   const asked = JSON.stringify(args);
   return `called ${name}${asked === '{}' ? '' : ` with ${asked.slice(0, 200)}`}, without a reason`;
 };
 
 const reason = (name: string, because: unknown, rest: Args): string =>
-  typeof because === 'string' && because.trim() !== '' ? because.trim() : unexplained(name, rest);
+  typeof because === 'string' && because.trim() !== '' ? because.trim() : missingReason(name, rest);
 
 /** `spec`, with what it changes written as `actor`'s, and a `because` for the agent to give. */
-export const attributed = (spec: ToolSpec, actor: Actor): ToolSpec =>
+export const attributeTool = (spec: ToolSpec, actor: Actor): ToolSpec =>
   spec.annotations?.readOnlyHint === true
     ? spec
     : {

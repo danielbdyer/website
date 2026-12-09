@@ -36,7 +36,7 @@ function minedList(shown: Candidate[], all: Candidate[], span: string, suggest: 
 }
 
 /** The thing a pick names: its number in the list, its id, or the start of its id. */
-function picked(key: string, shown: Candidate[], all: Candidate[]): Candidate {
+function resolvePick(key: string, shown: Candidate[], all: Candidate[]): Candidate {
   const n = Number(key);
   if (key && Number.isInteger(n) && n >= 1 && n <= shown.length) return shown[n - 1];
   const c =
@@ -138,7 +138,7 @@ export const mineIdeasTool: ToolSpec = {
     // Every pick is matched to the list before the first is filed, so they all land or none do.
     const chosen = new Map<string, { c: Candidate; w: Args }>();
     for (const w of wanted) {
-      const c = picked(str(w.pick).trim(), shown, all);
+      const c = resolvePick(str(w.pick).trim(), shown, all);
       if (!chosen.has(c.id)) chosen.set(c.id, { c, w });
     }
     const filed = [...chosen.values()].map(({ c, w }) => fileIdea(list, c, w, suggest));

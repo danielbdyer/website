@@ -12,7 +12,7 @@ const ENTITIES: Readonly<Record<string, string>> = {
   '#39': "'",
 };
 
-const decoded = (text: string): string =>
+const decodeEntities = (text: string): string =>
   text
     .replaceAll(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
     .replaceAll(/&([a-z]+|#39);/gi, (whole, name: string) => ENTITIES[name.toLowerCase()] ?? whole);
@@ -32,7 +32,7 @@ const TAG = /<[^>]+>/g;
 export const markdownOf = (html: string): string => {
   const linked = html.replaceAll(LINK, (_, href: string, label: string) => `[${label}](${href})`);
   const marked = MARKS.reduce((text, [pattern, mark]) => text.replaceAll(pattern, mark), linked);
-  return decoded(marked.replaceAll(TAG, '')).trim();
+  return decodeEntities(marked.replaceAll(TAG, '')).trim();
 };
 
 /** A line as plain words, for a title or a summary: no marks, one line, at most `most` characters. */

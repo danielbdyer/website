@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 import { parsePlannerEvent, type PlannerEvent } from '../log/events';
-import { shareable } from '../sync/secrets';
+import { toShareable } from '../sync/secrets';
 
 export const EXPORT_FORMAT = 'dbd.planner.log';
 
@@ -30,7 +30,7 @@ export const exportOf = (events: readonly PlannerEvent[], exportedAt: string): E
   version: 1,
   exportedAt,
   events: events.flatMap((event): readonly PlannerEvent[] => {
-    const kept = shareable(event);
+    const kept = toShareable(event);
     return kept === undefined ? [] : [{ ...kept, step: event.step }];
   }),
 });

@@ -9,7 +9,7 @@ import { openLog } from './idb';
 import { project } from './project';
 
 const fresh = () => new IDBFactory();
-const opened = (factory: IDBFactory) => openLog('planner', factory);
+const openTestLog = (factory: IDBFactory) => openLog('planner', factory);
 const planner = (text: string, done = false) =>
   ({
     version: 1,
@@ -19,7 +19,7 @@ const planner = (text: string, done = false) =>
     lists: [],
   }) as unknown as AppData;
 
-const typed = (base: AppData, text: string) =>
+const withText = (base: AppData, text: string) =>
   ({
     ...base,
     week: { days: { mon: [{ id: 'a', type: 'todo', text, done: false }] } },
@@ -28,11 +28,11 @@ const typed = (base: AppData, text: string) =>
 describe('the log beneath the week', () => {
   it('seeds a new planner, then keeps each change as one small event', async () => {
     const factory = fresh();
-    const storage = logAdapter(opened(factory));
+    const storage = logAdapter(openTestLog(factory));
     expect(await storage.load()).toBeNull();
     await storage.save(planner(''));
-    await storage.save(typed(planner(''), 'M'));
-    await storage.save(typed(planner(''), 'Mo'));
+    await storage.save(withText(planner(''), 'M'));
+    await storage.save(withText(planner(''), 'Mo'));
     const events = await storage.exportLog();
     expect(events.map((e) => e.kind)).toEqual([
       'planner.seeded',
@@ -45,14 +45,14 @@ describe('the log beneath the week', () => {
 
   it('loads the same planner in a fresh process, with and without a checkpoint', async () => {
     const factory = fresh();
-    const first = logAdapter(opened(factory), { checkpointEvery: 2 });
+    const first = logAdapter(openTestLog(factory), { checkpointEvery: 2 });
     await first.load();
     await first.save(planner(''));
-    await first.save(typed(planner(''), 'Morning'));
-    await first.save(typed(planner(''), 'Morning pages'));
-    await first.save(typed(planner(''), 'Morning pages, then a walk'));
-    const again = logAdapter(opened(factory));
-    expect(await again.load()).toEqual(typed(planner(''), 'Morning pages, then a walk'));
+    await first.save(withText(planner(''), 'Morning'));
+    await first.save(withText(planner(''), 'Morning pages'));
+    await first.save(withText(planner(''), 'Morning pages, then a walk'));
+    const again = logAdapter(openTestLog(factory));
+    expect(await again.load()).toEqual(withText(planner(''), 'Morning pages, then a walk'));
   });
 
   it('brings a planner kept by the old storage in as its first event, once', async () => {
@@ -61,9 +61,9 @@ describe('the log beneath the week', () => {
       load: () => Promise.resolve(planner('from before')),
       save: () => Promise.resolve(),
     };
-    const storage = logAdapter(opened(factory), { legacy });
+    const storage = logAdapter(openTestLog(factory), { legacy });
     expect(await storage.load()).toEqual(planner('from before'));
-    const reopened = logAdapter(opened(factory), { legacy });
+    const reopened = logAdapter(openTestLog(factory), { legacy });
     expect(await reopened.load()).toEqual(planner('from before'));
     const events = await reopened.exportLog();
     expect(events.map((e) => [e.kind, e.actor])).toEqual([
@@ -79,29 +79,29 @@ describe('the log beneath the week', () => {
     };
     const storage = logAdapter(Promise.reject(new Error('IndexedDB refused')), { legacy });
     expect(await storage.load()).toEqual(planner('from before'));
-    await storage.save(typed(planner(''), 'still here'));
-    expect(kept).toEqual([typed(planner(''), 'still here')]);
+    await storage.save(withText(planner(''), 'still here'));
+    expect(kept).toEqual([withText(planner(''), 'still here')]);
   });
 
   it('keeps what sits on an "+ Add" line, so a closed tab loses nothing', async () => {
     const factory = fresh();
-    const storage = logAdapter(opened(factory));
+    const storage = logAdapter(openTestLog(factory));
     await storage.load();
     await storage.save(planner(''));
     await storage.saveDraft('week:mon', 'half a thou');
     await storage.saveDraft('week:mon', 'half a thought');
-    const reopened = logAdapter(opened(factory));
+    const reopened = logAdapter(openTestLog(factory));
     await reopened.load();
     expect(reopened.draft('week:mon')).toBe('half a thought');
     await reopened.saveDraft('week:mon', '');
-    const third = logAdapter(opened(factory));
+    const third = logAdapter(openTestLog(factory));
     await third.load();
     expect(third.draft('week:mon')).toBe('');
   });
 
   it("writes an agent's change as the agent's, with its because", async () => {
     const factory = fresh();
-    const storage = logAdapter(opened(factory));
+    const storage = logAdapter(openTestLog(factory));
     await storage.load();
     await storage.save(planner(''));
     const who = { actor: 'agent:assistant', because: 'Danny asked to mark the morning pages done' };
@@ -115,12 +115,12 @@ describe('the log beneath the week', () => {
 
   it('tells the bench each step once it is committed', async () => {
     const steps: number[] = [];
-    const storage = logAdapter(opened(fresh()), {
+    const storage = logAdapter(openTestLog(fresh()), {
       onPersisted: (step) => steps.splice(steps.length, 0, step),
     });
     await storage.load();
     await storage.save(planner(''));
-    await storage.save(typed(planner(''), 'x'));
+    await storage.save(withText(planner(''), 'x'));
     expect(steps).toEqual([1, 2]);
   });
 
@@ -129,11 +129,11 @@ describe('the log beneath the week', () => {
       fc.asyncProperty(
         fc.array(fc.string({ maxLength: 8 }), { minLength: 1, maxLength: 12 }),
         async (texts) => {
-          const storage = logAdapter(opened(fresh()));
+          const storage = logAdapter(openTestLog(fresh()));
           await storage.load();
           await storage.save(planner(''));
           await texts.reduce(
-            (before, text) => before.then(() => storage.save(typed(planner(''), text))),
+            (before, text) => before.then(() => storage.save(withText(planner(''), text))),
             Promise.resolve(),
           );
           const events = await storage.exportLog();
@@ -141,7 +141,7 @@ describe('the log beneath the week', () => {
           // Through JSON on purpose: the log must survive leaving this device as text.
           const portable = JSON.parse(JSON.stringify(events)) as typeof events; // eslint-disable-line unicorn/prefer-structured-clone
           expect(project(portable).document).toEqual(project(events).document);
-          expect(project(events).document).toEqual(typed(planner(''), texts.at(-1) ?? ''));
+          expect(project(events).document).toEqual(withText(planner(''), texts.at(-1) ?? ''));
         },
       ),
       { numRuns: 25 },

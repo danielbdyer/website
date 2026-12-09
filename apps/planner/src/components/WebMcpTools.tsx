@@ -1,6 +1,6 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { useWebMCP } from 'use-webmcp-tool'
-import { attributed } from '../agents'
+import { attributeTool } from '../agents'
 import { clipOutput, TOOL_SPECS, type ToolSpec } from '../webmcp'
 
 /** One hook call per tool: registered while mounted, gone when not, errors turned into results. */
@@ -17,7 +17,7 @@ function ToolRegistration({ spec }: { readonly spec: ToolSpec }) {
 }
 
 /** A browser agent's changes are written to the log as its own (src/agents.ts). */
-const AGENT_TOOLS = TOOL_SPECS.map((spec) => attributed(spec, 'agent:webmcp'))
+const AGENT_TOOLS = TOOL_SPECS.map((spec) => attributeTool(spec, 'agent:webmcp'))
 
 /** Mounts the planner's WebMCP tools for the life of the app. Renders nothing. */
 export function WebMcpTools() {

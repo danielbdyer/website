@@ -61,7 +61,7 @@ export type PlannerEvent = z.infer<typeof plannerUnion>;
 export type PlannerEventKind = PlannerEvent['kind'];
 
 /** An event as the log is handed it, before the log gives it a step. */
-export type Unstepped = PlannerEvent extends infer E
+export type NewEvent = PlannerEvent extends infer E
   ? E extends unknown
     ? Omit<E, 'step'>
     : never
@@ -82,23 +82,28 @@ const envelope = (who: Attribution, at: string) => ({
   ...(who.because === undefined ? {} : { because: who.because }),
 });
 
-export const seeded = (
+export const seededEvent = (
   who: Attribution,
   at: string,
   document: Record<string, unknown>,
-): Unstepped => ({
+): NewEvent => ({
   ...envelope(who, at),
   kind: 'planner.seeded',
   payload: { document },
 });
 
-export const changed = (who: Attribution, at: string, ops: readonly Op[]): Unstepped => ({
+export const changedEvent = (who: Attribution, at: string, ops: readonly Op[]): NewEvent => ({
   ...envelope(who, at),
   kind: 'planner.changed',
   payload: { ops },
 });
 
-export const drafted = (who: Attribution, at: string, place: string, text: string): Unstepped => ({
+export const draftedEvent = (
+  who: Attribution,
+  at: string,
+  place: string,
+  text: string,
+): NewEvent => ({
   ...envelope(who, at),
   kind: 'planner.drafted',
   payload: { place, text },

@@ -35,7 +35,7 @@ const AT = '2026-09-06T12:00:00.000Z';
 
 const noSiblings = Layer.succeed(Siblings, { list: () => Effect.succeed([]) });
 
-const opened = (): readonly Bare[] => [
+const openSpaces = (): readonly Bare[] => [
   {
     kind: 'space.opened',
     at: AT,
@@ -60,7 +60,7 @@ const stamp = (events: readonly Bare[]): readonly FabricEvent[] =>
 const runnerWith = (blessed: readonly string[]): Runner => {
   const verbs = proposedVerbs();
   const seeded = stamp([
-    ...opened(),
+    ...openSpaces(),
     ...verbs.map((verb) => ({
       kind: 'verb.proposed' as const,
       at: AT,
@@ -201,7 +201,7 @@ describe('a session in the fabric', () => {
   it('cuts a grounded slice with the proposals as ghosts', () => {
     const state = project(
       stamp([
-        ...opened(),
+        ...openSpaces(),
         {
           kind: 'reflection.recorded',
           at: AT,
@@ -290,11 +290,11 @@ describe('the log as JSON lines', () => {
     const layer = fileEventLog(dir);
     const program = Effect.gen(function* () {
       const log = yield* EventLog;
-      const first = yield* log.append({ ...opened()[0], actor: 'runtime' } as Omit<
+      const first = yield* log.append({ ...openSpaces()[0], actor: 'runtime' } as Omit<
         FabricEvent,
         'step'
       >);
-      const second = yield* log.append({ ...opened()[1], actor: 'runtime' } as Omit<
+      const second = yield* log.append({ ...openSpaces()[1], actor: 'runtime' } as Omit<
         FabricEvent,
         'step'
       >);

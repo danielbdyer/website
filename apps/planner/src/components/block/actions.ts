@@ -5,11 +5,11 @@ import { newBlock, useStore, type Loc } from '../../store';
 import { isBlankHtml, textLength } from '../../text';
 import type { Block, BlockType } from '../../types';
 import { focusEnd } from './html';
-import type { Item, Placed } from './item';
+import type { Item, EditableItem } from './item';
 import type { Shape } from './kinds';
 
 /** A block on a page whose editor is on screen: the line being typed in. */
-export type Line = Placed & { readonly el: HTMLDivElement };
+export type Line = EditableItem & { readonly el: HTMLDivElement };
 
 /** The line, if the block is on a page and its editor is on screen. */
 export function lineOf(item: Item): Line | undefined {
@@ -83,7 +83,7 @@ export function applyType(line: Line, type: BlockType) {
 }
 
 // From the handle's Move to menu: this block, or the whole selection it is part of.
-export function moveTo(item: Placed, to: Loc, label: string) {
+export function moveTo(item: EditableItem, to: Loc, label: string) {
   const { loc, block, parentId, selection } = item;
   const refs = selection.many ? selection.selected : [{ id: block.id, loc, parentId }];
   const s = useStore.getState();
@@ -94,7 +94,7 @@ export function moveTo(item: Placed, to: Loc, label: string) {
 }
 
 // From the handle's Turn into menu: keep text; apply to the whole selection.
-export function turnInto(item: Placed, type: BlockType) {
+export function turnInto(item: EditableItem, type: BlockType) {
   const { loc, block, parentId, selection } = item;
   const s = useStore.getState();
   if (selection.many) {
@@ -107,7 +107,7 @@ export function turnInto(item: Placed, type: BlockType) {
 }
 
 /** ⇧-click selects the run up to this line; ⌘/Ctrl-click adds it to the selection or takes it out. */
-export function clickSelect({ block, loc, parentId }: Placed, range: boolean) {
+export function clickSelect({ block, loc, parentId }: EditableItem, range: boolean) {
   const ref = { id: block.id, loc, parentId };
   const s = useStore.getState();
   if (range) s.selectRange(ref);

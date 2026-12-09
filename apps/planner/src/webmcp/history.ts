@@ -32,7 +32,7 @@ function recordAction(tool: string, summary: string, before: number) {
 const UNTRACKED = new Set(['undo_last', 'redo_last']);
 
 /** A tool, with changes to the document remembered so undo_last can take a whole call back. */
-export function remembered(spec: ToolSpec): ToolSpec {
+export function recordForUndo(spec: ToolSpec): ToolSpec {
   if (spec.annotations?.readOnlyHint || UNTRACKED.has(spec.name)) return spec;
   return {
     ...spec,

@@ -6,16 +6,16 @@
 // from the sync, and each event written is handed to it on its way into the log. Written here, so it
 // meets the house's bar from birth.
 
-import type { Shown, SyncPort } from '../sync/client';
+import type { DeviceView, SyncPort } from '../sync/client';
 import type { AppData } from '../types';
 import {
   type Attribution,
   authored,
-  changed,
-  drafted,
+  changedEvent,
+  draftedEvent,
   type PlannerEvent,
-  seeded,
-  type Unstepped,
+  seededEvent,
+  type NewEvent,
 } from './events';
 import type { LogStore } from './idb';
 import { diff } from './ops';
@@ -107,7 +107,7 @@ const scheduleCheckpoint = (context: Context, log: LogStore): void => {
   state.timer = setTimeout(() => void checkpoint(context, log), context.quietMs);
 };
 
-const append = async (context: Context, event: Unstepped): Promise<void> => {
+const append = async (context: Context, event: NewEvent): Promise<void> => {
   const { state } = context;
   if (state.fallen) return;
   // Handed to the sync before anything waits, so what the server brings meanwhile is laid under it.
@@ -128,7 +128,7 @@ const append = async (context: Context, event: Unstepped): Promise<void> => {
 };
 
 /** The log, or nothing on a device where it cannot open (a browser that refuses IndexedDB). */
-const opened = async (opening: Promise<LogStore>): Promise<LogStore | undefined> => {
+const tryOpenLog = async (opening: Promise<LogStore>): Promise<LogStore | undefined> => {
   try {
     return await opening;
   } catch {
@@ -136,9 +136,9 @@ const opened = async (opening: Promise<LogStore>): Promise<LogStore | undefined>
   }
 };
 
-const adopt = (context: Context, projection: Projection): AppData | null => {
+const loadProjection = (context: Context, projection: Projection): AppData | null => {
   const { state } = context;
-  state.last = asData(projection.document);
+  state.last = toAppData(projection.document);
   state.drafts = projection.drafts;
   state.committed = projection.step;
   return state.last ?? null;
@@ -146,13 +146,13 @@ const adopt = (context: Context, projection: Projection): AppData | null => {
 
 /** A projection's document is the planner the store last handed over, or what the server brought,
  *  which the store migrates as it takes it (storage.ts). */
-const asData = (document: Projection['document']): AppData | undefined =>
+const toAppData = (document: Projection['document']): AppData | undefined =>
   document as AppData | undefined;
 
 /** What the server brought, made the planner: the next save is a change from here. */
-const remote = (context: Context, shown: Shown): void => {
+const applyRemote = (context: Context, shown: DeviceView): void => {
   const { state } = context;
-  const data = asData(shown.document);
+  const data = toAppData(shown.document);
   if (data === undefined) return;
   state.last = data;
   state.drafts = shown.drafts;
@@ -168,10 +168,10 @@ const fromSync = async (
   const { state } = context;
   if (context.sync === undefined) return undefined;
   const shown = await context.sync.start(log, projection, (next) => {
-    remote(context, next);
+    applyRemote(context, next);
   });
   if (shown.document === undefined) return undefined;
-  state.last = asData(shown.document);
+  state.last = toAppData(shown.document);
   state.drafts = shown.drafts;
   state.committed = projection.step;
   return state.last ?? null;
@@ -189,11 +189,11 @@ const load = async (context: Context): Promise<AppData | null> => {
   const projection = project(await log.readAfter(from.step), from);
   const shared = await fromSync(context, log, projection);
   if (shared !== undefined) return shared;
-  if (projection.document !== undefined) return adopt(context, projection);
+  if (projection.document !== undefined) return loadProjection(context, projection);
   const before = await context.legacy?.load();
   if (before === null || before === undefined) return null;
   state.last = before;
-  await append(context, seeded(IMPORTED, context.now(), { ...before }));
+  await append(context, seededEvent(IMPORTED, context.now(), { ...before }));
   return before;
 };
 
@@ -207,11 +207,11 @@ const save = async (context: Context, data: AppData): Promise<void> => {
   }
   if (last === undefined) {
     const who = state.who === authored ? RUNTIME : state.who;
-    await append(context, seeded(who, context.now(), { ...data }));
+    await append(context, seededEvent(who, context.now(), { ...data }));
     return;
   }
   const ops = diff(last, data);
-  if (ops.length > 0) await append(context, changed(state.who, context.now(), ops));
+  if (ops.length > 0) await append(context, changedEvent(state.who, context.now(), ops));
 };
 
 const saveDraft = async (context: Context, place: string, text: string): Promise<void> => {
@@ -219,10 +219,10 @@ const saveDraft = async (context: Context, place: string, text: string): Promise
   if ((state.drafts[place] ?? '') === text) return;
   const { [place]: _old, ...rest } = state.drafts;
   state.drafts = text === '' ? rest : { ...rest, [place]: text };
-  await append(context, drafted(state.who, context.now(), place, text));
+  await append(context, draftedEvent(state.who, context.now(), place, text));
 };
 
-const as = <T>(context: Context, who: Attribution, act: () => T): T => {
+const withAttribution = <T>(context: Context, who: Attribution, act: () => T): T => {
   const { state } = context;
   const before = state.who;
   state.who = who;
@@ -241,7 +241,7 @@ const exportLog = async (context: Context): Promise<readonly PlannerEvent[]> => 
 /** A storage that writes the planner as a log, opened from `opening`. */
 export const logAdapter = (opening: Promise<LogStore>, options: LogOptions = {}): LogAdapter => {
   const context: Context = {
-    opening: opened(opening),
+    opening: tryOpenLog(opening),
     state: {
       log: undefined,
       last: undefined,
@@ -266,7 +266,7 @@ export const logAdapter = (opening: Promise<LogStore>, options: LogOptions = {})
     save: (data) => save(context, data),
     draft: (place) => context.state.drafts[place] ?? '',
     saveDraft: (place, text) => saveDraft(context, place, text),
-    as: (who, act) => as(context, who, act),
+    as: (who, act) => withAttribution(context, who, act),
     exportLog: () => exportLog(context),
   };
 };

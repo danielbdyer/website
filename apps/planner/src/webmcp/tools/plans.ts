@@ -40,7 +40,7 @@ function ganttNamed(page: string): List {
 }
 
 /** A plan of the board's cards; a loop in what waits for what comes back as what to change. */
-const planned = <T>(plan: () => T): T =>
+const runPlan = <T>(plan: () => T): T =>
   asToolError(plan, ' Change a "Depends on" with set_card_field, then try again.');
 
 const defaultedLines = (names: string[]) =>
@@ -212,7 +212,7 @@ export const createWorkbackTool: ToolSpec = {
     const d = str(due).trim();
     if (!isIsoDate(d)) throw toolError('due must be a date written as YYYY-MM-DD.');
     const { cards, skipped } = boardCards(list);
-    const plan = planned(() => planWorkback(cards, d));
+    const plan = runPlan(() => planWorkback(cards, d));
     const page = buildPlanPage(list, plan.tasks, str(name).trim(), `${list.name} workback`, {
       boardId: list.id,
       due: d,
@@ -254,7 +254,7 @@ export const planForwardTool: ToolSpec = {
     if (d && !isIsoDate(d)) throw toolError('due must be a date written as YYYY-MM-DD.');
     const from = s || toISODate(new Date());
     const { cards, skipped } = boardCards(list);
-    const plan = planned(() => planForward(cards, from));
+    const plan = runPlan(() => planForward(cards, from));
     const page = buildPlanPage(list, plan.tasks, str(name).trim(), `${list.name} plan`, {
       boardId: list.id,
       start: plan.start,

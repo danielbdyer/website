@@ -227,9 +227,9 @@ export const confirmPostsTool: ToolSpec = {
     const late = awaiting(list, today);
     if (late.length === 0)
       return `Nothing to confirm on ${list.name}: every post whose day has passed is marked posted.`;
-    const named = (text: string) => csv(text).map((n) => findPost(list, n));
-    const only = str(posts).trim() ? named(str(posts)) : undefined;
-    const skip = new Set(named(str(except)).map((p) => p.block.id));
+    const findPosts = (text: string) => csv(text).map((n) => findPost(list, n));
+    const only = str(posts).trim() ? findPosts(str(posts)) : undefined;
+    const skip = new Set(findPosts(str(except)).map((p) => p.block.id));
     for (const p of only ?? []) {
       if (!late.some((l) => l.block.id === p.block.id))
         throw toolError(

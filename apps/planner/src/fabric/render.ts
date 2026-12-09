@@ -7,7 +7,7 @@ import { isAgent } from '@dbd/fabric/schema';
 import type { PlannerEvent } from '../log/events';
 import { project } from '../log/project';
 import { plannerOf, type Block, type DayKey, type List, type Planner, type Week } from './document';
-import { provenanceOf, type Provenance, type Written } from './provenance';
+import { provenanceOf, type Provenance, type Authorship } from './provenance';
 import { markdownOf, plainOf } from './text';
 
 /** The folder: a path under the source's root, and what the file holds. In order of path. */
@@ -135,7 +135,7 @@ const linesOf = (provenance: Provenance, blocks: readonly Block[]): readonly str
   blocks.flatMap((block) => blockLines(provenance, block));
 
 /** A heading and what sits under it; nothing at all when nothing does. */
-const section = (heading: string, lines: readonly string[]): readonly string[] =>
+const sectionLines = (heading: string, lines: readonly string[]): readonly string[] =>
   lines.length === 0 ? [] : [`## ${heading}`, '', ...lines, ''];
 
 /** Every id inside some blocks, nested ones too. */
@@ -155,7 +155,7 @@ const yamlString = (value: string): string => JSON.stringify(value);
 
 /** When anything in a file was first and last written, and by whom, from the ids it holds. */
 const spanOf = (provenance: Provenance, ids: readonly string[]): readonly string[] => {
-  const known = ids.flatMap((id): readonly Written[] => {
+  const known = ids.flatMap((id): readonly Authorship[] => {
     const written = provenance.get(id);
     return written === undefined ? [] : [written];
   });
@@ -190,7 +190,9 @@ const fileOf = (meta: Meta, span: readonly string[], body: readonly string[]): s
 
 const weekFile = (provenance: Provenance, week: Week): string | undefined => {
   const blocks = DAYS.flatMap(([key]) => week.days[key]);
-  const body = DAYS.flatMap(([key, label]) => section(label, linesOf(provenance, week.days[key])));
+  const body = DAYS.flatMap(([key, label]) =>
+    sectionLines(label, linesOf(provenance, week.days[key])),
+  );
   const intention = plainOf(week.intention ?? '');
   if (body.length === 0 && intention === '') return undefined;
   const meta = {
@@ -208,12 +210,14 @@ const pageBody = (provenance: Provenance, list: List): readonly string[] => [
   ...linesOf(provenance, list.items),
   ...(list.items.length > 0 ? [''] : []),
   ...list.entries.flatMap((entry) =>
-    section(dayName(entry.date), linesOf(provenance, entry.blocks)),
+    sectionLines(dayName(entry.date), linesOf(provenance, entry.blocks)),
   ),
-  ...list.columns.flatMap((column) => section(column.name, linesOf(provenance, column.blocks))),
+  ...list.columns.flatMap((column) =>
+    sectionLines(column.name, linesOf(provenance, column.blocks)),
+  ),
   ...Object.entries(list.schedule)
     .toSorted(([a], [b]) => a.localeCompare(b))
-    .flatMap(([date, blocks]) => section(dayName(date), linesOf(provenance, blocks))),
+    .flatMap(([date, blocks]) => sectionLines(dayName(date), linesOf(provenance, blocks))),
   ...list.tasks.map((task) => `- ${task.name} (${task.start} to ${task.end})`),
 ];
 
@@ -243,17 +247,17 @@ const pageFile = (provenance: Provenance, list: List): string | undefined => {
 };
 
 /** A file's name from an id: the id's own characters where they are safe in a path, never a slash. */
-const safe = (id: string): string => id.replaceAll(/[^\w.-]/g, '_');
+const safeFileName = (id: string): string => id.replaceAll(/[^\w.-]/g, '_');
 
 /** The folder for a planner document, with what the log says of who wrote what, and when. */
 export const folderOfDocument = (document: Planner, provenance: Provenance): Folder => {
   const weeks = [document.week, ...document.archive].flatMap((week) => {
     const file = weekFile(provenance, week);
-    return file === undefined ? [] : [[`weeks/${safe(week.start)}.md`, file] as const];
+    return file === undefined ? [] : [[`weeks/${safeFileName(week.start)}.md`, file] as const];
   });
   const pages = document.lists.flatMap((list) => {
     const file = pageFile(provenance, list);
-    return file === undefined ? [] : [[`pages/${safe(list.id)}.md`, file] as const];
+    return file === undefined ? [] : [[`pages/${safeFileName(list.id)}.md`, file] as const];
   });
   return new Map([...weeks, ...pages].toSorted(([a], [b]) => a.localeCompare(b)));
 };

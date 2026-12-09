@@ -206,14 +206,14 @@ export function blocksAt(loc: Loc): Block[] {
   return list.items;
 }
 
-export interface Found {
+export interface FoundBlock {
   ref: BlockRef;
   block: Block;
   where: string;
 }
 
 /** Every block in a container, each followed by the blocks nested under it. */
-export function walk(blocks: Block[], loc: Loc, where: string, parentId?: string): Found[] {
+export function walk(blocks: Block[], loc: Loc, where: string, parentId?: string): FoundBlock[] {
   return blocks.flatMap((b) => [
     { ref: { id: b.id, loc, parentId }, block: b, where },
     ...(b.children?.length ? walk(b.children, loc, where, b.id) : []),
@@ -221,7 +221,7 @@ export function walk(blocks: Block[], loc: Loc, where: string, parentId?: string
 }
 
 /** Every item in the week, or in one place. */
-export function allItems(place?: Place): Found[] {
+export function allItems(place?: Place): FoundBlock[] {
   if (place?.searchLocs) {
     return place.searchLocs.flatMap(({ loc, label }) => walk(blocksAt(loc), loc, label));
   }
@@ -233,7 +233,7 @@ export function allItems(place?: Place): Found[] {
 }
 
 /** Find one item by text (or short id); ambiguity and misses come back as instructions. */
-export function findItem(item: string, where?: string): Found {
+export function findItem(item: string, where?: string): FoundBlock {
   const place = where ? resolvePlace(where) : undefined;
   return pickItem(
     item,
@@ -244,7 +244,7 @@ export function findItem(item: string, where?: string): Found {
 }
 
 /** One item out of a pool: by its whole id, its exact text, the start of its id, then part of its text. */
-export function pickItem(item: string, pool: Found[], scope: string, hint = ''): Found {
+export function pickItem(item: string, pool: FoundBlock[], scope: string, hint = ''): FoundBlock {
   const q = item.trim();
   if (!q) throw toolError('Say which item, by its text or the id from get_items.');
   const lower = q.toLowerCase();

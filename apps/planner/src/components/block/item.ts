@@ -66,7 +66,7 @@ export interface Item {
 }
 
 /** A block on a page, where it can be changed (an archived week's blocks have no place). */
-export type Placed = Item & { readonly loc: Loc };
+export type EditableItem = Item & { readonly loc: Loc };
 
 function useSelection(id: string): Selection {
   const selected = useStore((s) => s.selected);
@@ -129,5 +129,5 @@ export function useItem({ block, siblings, loc, parentId }: BlockItemProps): Ite
 }
 
 /** The block, if it sits on a page where it can be changed. */
-export const placed = (item: Item): Placed | undefined =>
+export const editableItem = (item: Item): EditableItem | undefined =>
   item.loc ? { ...item, loc: item.loc } : undefined;

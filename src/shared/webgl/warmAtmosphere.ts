@@ -58,12 +58,12 @@ export function sceneKeyOf(scene: AtmosphericScene): string {
   return scene.stars.map((star) => star.key).join('|');
 }
 
-interface Prepared {
+interface PreparedScene {
   readonly key: string;
   readonly handles: Promise<AtmosphereHandles | null>;
 }
 
-const prepared = new Map<'atmosphere', Prepared>();
+const prepared = new Map<'atmosphere', PreparedScene>();
 
 /** Create the atmosphere for a scene ahead of its mount. Idempotent
  *  for the same scene; a new scene replaces the old preparation. */
