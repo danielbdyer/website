@@ -61,9 +61,9 @@ The same machine and the same run, with each keystroke appended to the log in In
 
 A different container, also 4 vCPU, headless Chromium, the same run. Every keystroke now also goes to the sync before anything waits. On this machine, with the sync on and no server to reach (the way a device works offline), editing an item persists at p99 18.2, 18.2 and 18.0 ms, fresh, at a year and at five years, and p50 sits near 10 ms. With the sync switched off, the same build measures 18.0, 18.1 and 17.7 ms. And the commit before Phase 2 (eb72094), measured on this machine in the same hour, gives 18.1, 18.5 and 18.1 ms. So the sync adds nothing the bench can see. But this machine misses the budget by about 2 ms whatever is running, and a fresh planner costs it as much as five years. That points at the machine, with the planner's own cost still flat. Over the budget is over the budget, though, so it's held below until it's measured on a machine Danny uses.
 
-### With discussions beside the planner (2026-12-10, Phase 4)
+### With discussions (2026-12-10, Phase 4)
 
-Another container, 4 vCPU (Intel Xeon at 2.30 GHz), headless Chromium, the same run. Discussions are folded beside the document, kept in the checkpoint and passed to the planner on load and on every change from the sync. A keystroke writes the same event as before. Editing an item persists at p99 19.1, 19.1 and 19.4 ms, fresh, at a year and at five years, and 19.0, 19.1 and 18.6 ms on a second run. On "+ Add" it is 19.0, 18.8 and 19.6 ms, then 19.6, 19.0 and 19.4 ms. p50 sits near 10 ms. The commit before (c6882dd), measured on this machine in the same hour, gives 18.7, 18.0 and 18.7 ms editing and 19.1, 18.8 and 18.9 ms on "+ Add". The two builds differ by less than either varies between its own runs. This machine misses the budget by about 3 ms whatever is running, like the one before it, so the held item below still stands.
+Another container, 4 vCPU (Intel Xeon at 2.30 GHz), headless Chromium, the same run. Discussions are folded separately from the document, kept in the checkpoint and passed to the planner on load and on every change from the sync. A keystroke writes the same event as before. Editing an item persists at p99 19.1, 19.1 and 19.4 ms, fresh, at a year and at five years, and 19.0, 19.1 and 18.6 ms on a second run. On "+ Add" it is 19.0, 18.8 and 19.6 ms, then 19.6, 19.0 and 19.4 ms. p50 sits near 10 ms. The commit before (c6882dd), measured on this machine in the same hour, gives 18.7, 18.0 and 18.7 ms editing and 19.1, 18.8 and 18.9 ms on "+ Add". The two builds differ by less than either varies between its own runs. This machine misses the budget by about 3 ms whatever is running, like the one before it, so the held item below still stands.
 
 ---
 
@@ -147,7 +147,7 @@ Three things are kept apart in the log:
 
 **Prompts are templates.** Their variables are filled from what's around a block: the block, where it sits, its child blocks, the week's intention, the current week, the schema's tags, and Danny's recent decisions. The list of variables is fixed in code, and a schema whose prompts use another is refused. An agent fills a prompt with `fill_prompt` and does the thinking itself (AGENTS.md directive 5).
 
-**Discussions point at block ids, not at tags.** Two schemas that read the same block point at the same thing, which is what will make them comparable.
+**Discussions point at block ids, not at tags.** Two schemas that read the same block point at the same id, so they can be compared.
 
 **The review panel.** Opened from the sidebar, it shows at most three discussions waiting on Danny, oldest first, and then says there's nothing more for now. It never shows a count of what's waiting. A discussion that has waited fourteen days without an answer fades: it isn't shown again unless something new is said in it. A suggestion put off with "later" comes back after three days (INV-PLN-012).
 

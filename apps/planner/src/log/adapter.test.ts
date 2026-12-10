@@ -153,7 +153,7 @@ describe('the log adapter', () => {
     );
   });
 
-  it('keeps discussions beside the planner, through a checkpoint and a reload', async () => {
+  it('keeps discussions separate from the document, through a checkpoint and a reload', async () => {
     const factory = fresh();
     const heard: number[] = [];
     const storage = logAdapter(openTestLog(factory), {

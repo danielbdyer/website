@@ -1,6 +1,6 @@
-// The review panel's state, and the person's actions in it (EPIC.md Phase 4). Which discussions the
-// panel shows is fixed when it opens, so deciding one never brings in another: at most three per
-// opening (INV-PLN-012).
+// Holds which discussions the review panel shows, and sends the person's decisions and replies
+// (EPIC.md Phase 4). The list is fixed when the panel opens, so deciding on one never brings in
+// another. It holds at most three (INV-PLN-012).
 
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';

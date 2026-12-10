@@ -1,11 +1,11 @@
 ---
 name: discussing
-description: Use when Danny asks an agent to read his planner and take part in its discussions — find what he wrote that no discussion is about yet, open discussions with a question and suggested tags, reply where he has replied, or propose a new schema. The thinking happens in this session; the planner's MCP server stores what the session writes. Orients to the planner's discussion tools, the schema, the attention budget, and the line between what an agent may do and what only Danny decides.
+description: Use when Danny asks an agent to read his planner and take part in its discussions: find what he wrote that no discussion is about yet, open discussions with a question and suggested tags, reply where he has replied, or propose a new schema. The thinking happens in this session, and the planner's MCP server stores what the session writes. Covers the discussion tools, the schema, the review panel's limit of three, and what only Danny decides.
 ---
 
 # Discussing in the Planner
 
-The planner keeps what Danny writes, what an agent thinks it means, and what he decides, apart (`apps/planner/EPIC.md` Phase 4, `DECISIONS.md` D-011). This session is the one doing the thinking. The planner's Worker does none: it checks what the session writes against the schema, stores it as an event with the session's name and reason, and sends it to Danny's devices. He answers in the planner's review panel.
+The planner stores three things separately: what Danny writes, what an agent thinks it means, and what he decides (`apps/planner/EPIC.md` Phase 4, `DECISIONS.md` D-011). This session does the thinking. The planner's Worker does none of it: it checks what the session writes against the schema, stores it as an event with the session's name and reason, and sends it to Danny's devices. He answers in the planner's review panel.
 
 ## Connect
 

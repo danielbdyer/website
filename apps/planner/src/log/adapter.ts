@@ -3,8 +3,8 @@
 // as one event, so a keystroke costs the size of the keystroke. Loading starts from the last checkpoint
 // and applies the events after it. A planner saved by the old storage is imported as the log's first
 // event. Once the planner is shared (src/sync), loading and changes from the server go through the
-// sync, and each event written is passed to the sync as it is appended. Discussions are folded beside
-// the planner (src/discussion); the person's decisions and replies are appended through `discuss`.
+// sync, and each event written is passed to the sync as it is appended. Discussions are folded separately
+// from the document (src/discussion); the person's decisions and replies are appended through `discuss`.
 
 import { EMPTY_DISCUSSIONS, foldDiscussion, isDiscussionEvent } from '../discussion/fold';
 import type { DiscussionState } from '../discussion/types';

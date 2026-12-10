@@ -94,7 +94,7 @@ export interface Discussion {
   readonly anchors: readonly Anchor[];
   /** In order. The first is the comment the discussion was opened with. */
   readonly comments: readonly Comment[];
-  /** Every decision, in order. The latest on a suggestion is the one that counts. */
+  /** Every decision, in order. For each suggestion, the latest decision is used. */
   readonly decisions: readonly Decision[];
 }
 

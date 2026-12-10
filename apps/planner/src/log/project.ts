@@ -1,7 +1,7 @@
 // Computes the planner as a projection of its log: a pure fold over the events, one at a time. The
 // same log always gives the same planner (INV-PLN-003). A checkpoint is a stored projection, so
-// loading starts from it instead of from the first event. Discussions are folded beside the document
-// and never change it (INV-PLN-011).
+// loading starts from it instead of from the first event. Discussions are folded separately from
+// the document and never change it (INV-PLN-011).
 
 import { EMPTY_DISCUSSIONS, foldDiscussion } from '../discussion/fold';
 import type { DiscussionState } from '../discussion/types';

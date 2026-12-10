@@ -59,7 +59,7 @@ const registerReadTools = (server: McpServer, room: Room) => {
     {
       title: 'Read schema',
       description:
-        'The schema in use: its tags with their fields, and its prompts with the variables each uses. Lists the other schemas.',
+        'Shows the schema in use, each tag with its fields and each prompt with the variables it uses. Also lists the other schemas.',
       annotations: READ_ONLY,
     },
     () => read({ kind: 'schema' }),

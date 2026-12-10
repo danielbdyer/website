@@ -60,10 +60,10 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Prompt.** A template in a schema, with variables in braces such as `{block}`, that the planner fills from what is around a block. An agent fills one with `fill_prompt`.
 - **Prompt variable.** One of the names a prompt can use: `block`, `place`, `children`, `intention`, `week`, `tags` and `decisions`. The list is fixed in code.
 - **Discussion.** A thread about one or more blocks, read with one schema. It holds comments. Opened by `discussion.opened`.
-- **Anchor.** A block a discussion is about: its id, and its text when the discussion was opened.
+- **Anchor.** The id of a block a discussion is about, with the block's text from when the discussion was opened.
 - **Comment.** One message in a discussion, by an agent or by the person (`discussion.commented`). An agent's comment can carry suggestions.
 - **Suggestion.** One tag, with values for its fields, proposed for one anchored block.
-- **Decision.** The person's answer to one suggestion: accepted, declined or later (`discussion.decided`). Only the person decides. The latest decision on a suggestion is the one that counts.
+- **Decision.** The person's answer to one suggestion: accepted, declined or later (`discussion.decided`). Only the person decides. If the person decides on a suggestion more than once, the latest decision is used.
 - **Waiting.** A discussion is waiting on the person when an agent spoke last, or a suggestion has no decision, or a suggestion put off with later is due again.
 - **Faded.** A waiting discussion whose last comment or decision is more than fourteen days old. It is not shown.
 - **Review panel.** The panel, opened from the sidebar, that shows at most three waiting discussions.
