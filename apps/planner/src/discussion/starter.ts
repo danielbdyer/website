@@ -29,7 +29,7 @@ Child blocks:
 The current week:
 {week}
 
-Ask one short question about this block that the person could answer in a sentence. Ask about what the block leaves out, not what it already says.`;
+Ask one short question about this block that the person could answer in a sentence. Ask about what the block leaves out, not what it already says. Use plain words, as you would say it aloud, with no metaphor or flourish.`;
 
 export const STARTER_SCHEMA: Schema = {
   id: 'v0',

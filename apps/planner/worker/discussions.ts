@@ -113,7 +113,11 @@ const registerWriteTools = (server: McpServer, room: Room) => {
         'Open a discussion about one or more blocks, with a comment: at most one short question, and suggested tags with field values. The person answers in the planner.',
       inputSchema: {
         blocks: z.array(z.string()).min(1).describe('Ids of the blocks the discussion is about.'),
-        text: z.string().describe('The comment. Can be empty when there are suggestions.'),
+        text: z
+          .string()
+          .describe(
+            'The comment, in plain words: at most one short question the person can answer in a sentence. Can be empty when there are suggestions.',
+          ),
         suggestions,
         schema: z.string().optional().describe('Schema id. Default: the schema in use.'),
         reason,
@@ -136,7 +140,7 @@ const registerWriteTools = (server: McpServer, room: Room) => {
         'Add a comment to a discussion, such as a reply to the person. It can carry suggestions.',
       inputSchema: {
         discussion: z.string().describe('Discussion id.'),
-        text: z.string(),
+        text: z.string().describe('The comment, in plain words.'),
         suggestions,
         reason,
         agent,

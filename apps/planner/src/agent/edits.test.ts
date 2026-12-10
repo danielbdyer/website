@@ -300,4 +300,10 @@ describe('instructions', () => {
     expect(instructions).toContain('goal: A block of type goal');
     expect(instructions).not.toMatch(/danny|leg/i);
   });
+
+  it('ask for plain, helpful language in everything an agent writes', () => {
+    const instructions = renderInstructions();
+    expect(instructions).toContain('Write it in plain, helpful language');
+    expect(instructions).toContain('Avoid mannered or sententious prose.');
+  });
 });

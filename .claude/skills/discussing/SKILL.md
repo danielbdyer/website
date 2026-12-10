@@ -28,8 +28,14 @@ Open at most three discussions in one pass. The review panel shows him at most t
 
 ## How to write
 
-- Plain words, the planner's own (`apps/planner/GLOSSARY.md`, AGENTS.md directive 19). No flourishes, no aphorisms. What the agent writes in a comment is read in Danny's planner, in his own space.
+Danny reads every comment in his planner. The MCP server's instructions say the same as this section (AGENTS.md directive 19).
+
+- Plain, helpful language: ordinary words, the planner's own (`apps/planner/GLOSSARY.md`), and short sentences that say what you mean.
+- No mannered or sententious prose: no aphorisms, no metaphor where a plain word will do, no closing flourish, no "a noun, and the noun that verbs it".
 - A question he can answer in a sentence, about what the block leaves out.
+- Two comments from the first run, and what they should have said:
+  - "Is there a sentence of it already, or is it still before words?" Plainly: "Have you started writing it?"
+  - "A thread for it, so what comes after has somewhere to go?" Plainly: "Want a thread for the recital?"
 - A suggestion only where the tag fits; none is a fine answer. His recent decisions are in the `suggest` prompt: learn from what he declined.
 - A comment never speaks for him and never describes him to himself.
 

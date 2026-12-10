@@ -1,5 +1,5 @@
-// The planner's data model as data, rendered into the MCP server's instructions (EPIC.md Milestone 5).
-// It describes the model only, never the person or their content. Keeping it as data lets it grow
+// The planner's data model and the rules for how agents write, rendered into the MCP server's
+// instructions (EPIC.md Milestone 5). It never describes the person or their content. Keeping it as data lets it grow
 // later, for example with supertag schemas an agent can discover. Pure.
 
 import { DAY_KEYS } from './blocks';
@@ -74,6 +74,14 @@ const GUIDELINES = [
   'Mark a finished todo done rather than removing it.',
 ];
 
+/** Rules for writing block text, comments and reasons, which the person reads (AGENTS.md directive 19). */
+const WRITING = [
+  'Everything you write is read by the person in their planner: block text, comments and reasons. Write it in plain, helpful language: ordinary words, the planner’s own terms, and short sentences that say what you mean.',
+  'Avoid mannered or sententious prose. No aphorisms, no metaphor where a plain word will do, no closing flourish, and no "a noun, and the noun that verbs it" constructions.',
+  'Ask a question the person can answer in a sentence. Write "Have you started writing it?", not "Is there a sentence of it already, or is it still before words?"',
+  'Do not describe the person to themselves, and do not speak for them.',
+];
+
 export const renderInstructions = (model: readonly EntityType[] = PLANNER_MODEL): string =>
   [
     'A weekly planner and notebook.',
@@ -81,4 +89,5 @@ export const renderInstructions = (model: readonly EntityType[] = PLANNER_MODEL)
       [`${entity.name}: ${entity.description}`, ...(entity.rules ?? [])].join(' '),
     ),
     ...GUIDELINES,
+    ...WRITING,
   ].join('\n');
