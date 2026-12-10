@@ -16,7 +16,7 @@ The planner's MCP server is at `https://planner.danielbdyer.com/mcp`, behind OAu
 1. `read_schema`: the tags, their fields and the prompts of the schema in use.
 2. `read_discussions`: what is open. A discussion marked "the person replied" is one where Danny spoke last; answer it with `add_comment` before opening anything new.
 3. `list_new_blocks`: blocks Danny wrote that no discussion is about yet, newest first.
-4. For a block worth discussing, `fill_prompt` with `suggest` and with `ask`, then follow the filled prompts here, in this session.
+4. For a block worth discussing, `fill_prompt` with `suggest` and with `ask`, then follow the filled prompts here, in this session. The `suggest` prompt lists what elsewhere shares words with the block. While you write, call `find_related` as often as you need, with the block, a suggestion's values or any other words, to see the blocks, goals and accepted suggestions it could link to.
 5. `open_discussion`: the block ids, at most one short question, and the suggestions that fit. Give a `reason`. Give `agent` a name when more than one agent takes part, such as `claude-code` or `coach`.
 
 Open at most three discussions in one pass. The review panel shows him at most three at a time, so more would only wait. Pass over blocks that are only errands (buy milk), unless there is more in them than the task.
@@ -39,7 +39,16 @@ Danny reads every comment in his planner. The MCP server's instructions say the 
   - "Is there a sentence of it already, or is it still before words?" Plainly: "Have you started writing it?"
   - "A thread for it, so what comes after has somewhere to go?" Plainly: "Want a thread for the recital?"
 - The planner refuses a comment with an em dash, "which is what", "the one that counts", "not X, but Y" or "a noun, and the noun that verbs it". The error says which; write it plainly and send it again.
-- Each suggestion carries a `sentence`: what accepting it records, in everyday words, made from its values and nothing more, such as "Mom, as a person in your planner." Danny reads it first, with the values under it.
+- Suggest every entity that carries the block further, not only the one that fits best. A suggestion may leave fields empty when the block doesn't say.
+- Each suggestion carries a `sentence`, written to Danny, that moves the entity forward instead of repeating it. In one to three plain sentences:
+  - say back what you understood, with what the tag means in his terms rather than its name, and every value it would save;
+  - ask for the one empty field that would most help it connect to the rest and lead somewhere later, often a field that holds names;
+  - when the filled prompt's related list shows something that fits, name the link, and put its name in the field that holds names.
+
+  Add nothing the block, the values and the related list do not hold. Accept records the values as they are. His answer comes as a reply; follow it with a suggestion that carries every value. `read_discussions` shows each suggestion's fields with no value yet.
+  - Danny's example of saying it back: "It sounds like in a meta sense you are wanting to begin a morning practice, so that you can design it. Is that about right?"
+  - Moving it forward, with a pattern he accepted earlier in the related list: "It sounds like you want to begin a morning practice, designed from what the chapter says about rituals. It may also help with the jaw tension you've noticed before morning meetings, so I've named that pattern in it. How often do you picture doing it?"
+  - Not a label such as "Mom, as a person in your planner.", and not the values restated as "person: name Mom, relation mother".
 - A suggestion only where the tag fits; none is a fine answer. His recent decisions are in the `suggest` prompt: learn from what he declined.
 - A comment never speaks for him and never describes him to himself.
 

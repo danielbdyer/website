@@ -25,7 +25,7 @@ const suggestionInput = z.object({
   sentence: z
     .string()
     .describe(
-      'One plain sentence the person reads before the values, saying what accepting this records, such as "Mom, as a person in your planner." Use the person’s own words where you can, and nothing the values do not hold.',
+      'Written to the person, in one to three plain sentences: what you understood, in their terms rather than the tag’s name and with every value; then the one empty field that would most help it connect to the rest, asked as a question; and a link to something in the prompt’s related list when one fits. Such as "It sounds like you want to begin a morning practice, so that you can design it. How often do you picture doing it?" Add nothing the block, the values and the related list do not hold.',
     ),
   values: z
     .record(z.string(), fieldValue)
@@ -89,7 +89,7 @@ const registerReadTools = (server: McpServer, room: Room) => {
     {
       title: 'Fill prompt',
       description:
-        'Fill one of a schema’s prompts for one block, with the block, where it is, its child blocks, the week and the person’s recent decisions. Then follow the filled prompt.',
+        'Fill one of a schema’s prompts for one block, with the block, where it is, its child blocks, the week, the person’s recent decisions and what shares words with it. Then follow the filled prompt.',
       inputSchema: {
         prompt: z.string().describe('The prompt’s name, from read_schema.'),
         block: z.string().describe('Block id.'),
@@ -100,11 +100,30 @@ const registerReadTools = (server: McpServer, room: Room) => {
     (request) => read({ kind: 'prompt', request }),
   );
   server.registerTool(
+    'find_related',
+    {
+      title: 'Find related',
+      description:
+        'Blocks, goals and suggestions the person accepted that share words with a block or with any text you give, most first, at most eight. A word counts for more the fewer texts hold it. Call it as often as you need while you write, such as with a suggestion’s values, to find what it links to.',
+      inputSchema: {
+        block: z
+          .string()
+          .optional()
+          .describe(
+            'Block id. Its text is used. The list leaves out this block and the blocks under it.',
+          ),
+        text: z.string().optional().describe('Any text, such as a suggestion’s values.'),
+      },
+      annotations: READ_ONLY,
+    },
+    (request) => read({ kind: 'related', request }),
+  );
+  server.registerTool(
     'read_discussions',
     {
       title: 'Read discussions',
       description:
-        'Discussions with something said in the last fourteen days, newest first: their blocks, comments, suggestions and the person’s decisions.',
+        'Discussions with something said in the last fourteen days, newest first: their blocks, comments, suggestions with the fields that have no value yet, and the person’s decisions.',
       inputSchema: { all: z.boolean().optional().describe('Every discussion, however old.') },
       annotations: READ_ONLY,
     },

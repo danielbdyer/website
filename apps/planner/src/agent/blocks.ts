@@ -187,6 +187,25 @@ export const allBlockLists = (doc: PlannerDocument): readonly BlockList[] => [
   ...(doc.lists ?? []).flatMap(pageBlockLists),
 ];
 
+/** A block, with the label of the list it is in. */
+export interface BlockAndPlace {
+  readonly block: Block;
+  readonly place: string;
+}
+
+const withDescendants = (blocks: readonly Block[], place: string): readonly BlockAndPlace[] =>
+  blocks.flatMap((block) => [{ block, place }, ...withDescendants(block.children ?? [], place)]);
+
+/** Returns every block in the document, children included, each with the label of its list. */
+export const everyBlock = (doc: PlannerDocument): readonly BlockAndPlace[] =>
+  allBlockLists(doc).flatMap((list) => withDescendants(list.blocks, list.label));
+
+/** Returns the ids of a block and of every block under it. */
+export const idsWithin = (block: Block): readonly string[] => [
+  block.id,
+  ...(block.children ?? []).flatMap(idsWithin),
+];
+
 export const containsBlock = (blocks: readonly Block[], id: string): boolean =>
   blocks.some((block) => block.id === id || containsBlock(block.children ?? [], id));
 

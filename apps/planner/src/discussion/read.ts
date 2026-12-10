@@ -2,7 +2,7 @@
 // use, the discussions, the blocks no discussion is about yet, and a filled prompt. Every block and
 // discussion is shown with its id, so a view can be followed by a comment. Pure.
 
-import { allBlockLists, parseDocument, plainText, type Block } from '../agent/blocks';
+import { everyBlock, parseDocument, plainText } from '../agent/blocks';
 import type { Provenance } from '../fabric/provenance';
 import { fail } from './check';
 import { discussedBlocks, findSchema, latestDecision, schemaInUse } from './fold';
@@ -15,7 +15,7 @@ import {
 } from './prompts';
 import { FADE_DAYS, isFaded, isWaiting, lastActivity } from './review';
 import { STARTER_SCHEMA } from './starter';
-import type { Comment, Discussion, DiscussionState, Schema } from './types';
+import type { Comment, Discussion, DiscussionState, Schema, Suggestion } from './types';
 
 const MAX_DISCUSSIONS = 20;
 const MAX_NEW_BLOCKS = 20;
@@ -70,21 +70,34 @@ const statusOf = (discussion: Discussion, now: string): string => {
   return isWaiting(discussion, now) ? 'waiting on the person' : 'the person decided';
 };
 
-const formatComment = (discussion: Discussion) => (comment: Comment) => [
-  `- ${comment.by}, ${dayOf(comment.at)}: ${comment.text}`,
-  ...comment.suggestions.map((suggestion) => {
-    const decision = latestDecision(discussion, suggestion.id);
-    const outcome =
-      decision === undefined ? 'no decision yet' : `${decision.kind} on ${dayOf(decision.at)}`;
-    const sentence = suggestion.sentence === undefined ? '' : ` "${suggestion.sentence}"`;
-    return `  Suggestion ${suggestion.id}:${sentence} ${describeSuggestion(suggestion)} for ${suggestion.block} · ${outcome}`;
-  }),
-];
+/** Returns the names of a suggestion's fields that have no value yet. */
+const emptyFields = (schema: Schema | undefined, suggestion: Suggestion): readonly string[] =>
+  (schema?.tags.find((tag) => tag.name === suggestion.tag)?.fields ?? []).flatMap(({ name }) =>
+    suggestion.values[name] === undefined ? [name] : [],
+  );
 
-const formatDiscussion = (discussion: Discussion, now: string): readonly string[] => [
+const formatComment =
+  (discussion: Discussion, schema: Schema | undefined) => (comment: Comment) => [
+    `- ${comment.by}, ${dayOf(comment.at)}: ${comment.text}`,
+    ...comment.suggestions.map((suggestion) => {
+      const decision = latestDecision(discussion, suggestion.id);
+      const outcome =
+        decision === undefined ? 'no decision yet' : `${decision.kind} on ${dayOf(decision.at)}`;
+      const sentence = suggestion.sentence === undefined ? '' : ` "${suggestion.sentence}"`;
+      const empty = emptyFields(schema, suggestion);
+      const missing = empty.length === 0 ? '' : ` · no value yet: ${empty.join(', ')}`;
+      return `  Suggestion ${suggestion.id}:${sentence} ${describeSuggestion(suggestion)} for ${suggestion.block} · ${outcome}${missing}`;
+    }),
+  ];
+
+const formatDiscussion = (
+  state: DiscussionState,
+  discussion: Discussion,
+  now: string,
+): readonly string[] => [
   `## Discussion ${discussion.id} · schema ${discussion.schema} · ${statusOf(discussion, now)}`,
   ...discussion.anchors.map((anchor) => `About ${anchor.block}: "${anchor.quote}"`),
-  ...discussion.comments.flatMap(formatComment(discussion)),
+  ...discussion.comments.flatMap(formatComment(discussion, findSchema(state, discussion.schema))),
 ];
 
 /** Renders the discussions with something said in the last fourteen days, or all of them, newest
@@ -100,18 +113,10 @@ export const renderDiscussions = (state: DiscussionState, now: string, all: bool
       ? 'There are no discussions yet.'
       : 'No discussion has had anything said in it in the last fourteen days.';
   return recent
-    .flatMap((discussion) => ['', ...formatDiscussion(discussion, now)])
+    .flatMap((discussion) => ['', ...formatDiscussion(state, discussion, now)])
     .join('\n')
     .trim();
 };
-
-interface PlacedBlock {
-  readonly block: Block;
-  readonly place: string;
-}
-
-const withChildren = (blocks: readonly Block[], place: string): readonly PlacedBlock[] =>
-  blocks.flatMap((block) => [{ block, place }, ...withChildren(block.children ?? [], place)]);
 
 /** Renders the blocks the person wrote that no discussion is about yet, newest first. */
 export const renderNewBlocks = (
@@ -120,8 +125,7 @@ export const renderNewBlocks = (
   state: DiscussionState,
 ): string => {
   const discussedIds = discussedBlocks(state);
-  const lines = allBlockLists(parseDocument(document))
-    .flatMap((list) => withChildren(list.blocks, list.label))
+  const lines = everyBlock(parseDocument(document))
     .flatMap(({ block, place }) => {
       const authorship = provenance.get(block.id);
       const text = plainText(block).trim();

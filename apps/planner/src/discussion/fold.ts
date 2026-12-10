@@ -81,6 +81,13 @@ export const latestDecisions = (
     .flatMap(decidedSuggestions)
     .toSorted((a, b) => a.decision.at.localeCompare(b.decision.at));
 
+/** Returns every suggestion the person accepted, under any schema, with its decision and the text of
+ *  its block. */
+export const acceptedSuggestions = (state: DiscussionState): readonly DecidedSuggestion[] =>
+  Object.values(state.discussions)
+    .flatMap(decidedSuggestions)
+    .filter(({ decision }) => decision.kind === 'accepted');
+
 /** Returns the ids of every block a discussion is about. */
 export const discussedBlocks = (state: DiscussionState): ReadonlySet<string> =>
   new Set(

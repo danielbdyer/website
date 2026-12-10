@@ -66,6 +66,9 @@ words:
   - garden
   - study
   - spanda
+  # Danny's own spellings, kept as he wrote them in quotations (DECISIONS.md D-014)
+  - queriable
+  - unstilted
   # The fabric's vocabulary (FABRIC.md)
   - permissioned
   - replayable

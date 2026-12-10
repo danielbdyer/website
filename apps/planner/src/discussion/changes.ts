@@ -25,6 +25,7 @@ import {
   renderSchema,
   type PromptRequest,
 } from './read';
+import { renderRelatedView, type RelatedRequest } from './related';
 import type { DiscussionState, NewComment, Schema } from './types';
 
 export type DiscussionChange =
@@ -36,7 +37,8 @@ export type DiscussionView =
   | { readonly kind: 'schema' }
   | { readonly kind: 'discussions'; readonly all: boolean }
   | { readonly kind: 'new-blocks' }
-  | { readonly kind: 'prompt'; readonly request: PromptRequest };
+  | { readonly kind: 'prompt'; readonly request: PromptRequest }
+  | { readonly kind: 'related'; readonly request: RelatedRequest };
 
 export interface ChangeResult {
   readonly event: NewEvent;
@@ -104,6 +106,9 @@ export const renderDiscussionView = (
     }
     case 'prompt': {
       return renderPrompt(document, state, view.request);
+    }
+    case 'related': {
+      return renderRelatedView(document, state, view.request);
     }
   }
 };

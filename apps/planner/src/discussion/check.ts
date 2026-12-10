@@ -24,7 +24,8 @@ export interface SuggestionInput {
   readonly block: string;
   readonly tag: string;
   readonly values: Readonly<Record<string, FieldValue>>;
-  /** What accepting it records, in one plain sentence. Required; the planner refuses one without. */
+  /** The agent's reading of the block, written to the person, with a question that moves it
+   *  forward. Required; the planner refuses a suggestion without one. */
   readonly sentence?: string | undefined;
 }
 
@@ -137,7 +138,7 @@ const checkSuggestion =
     const sentence = suggestion.sentence?.trim() ?? '';
     if (sentence === '')
       fail(
-        `The ${tag.name} suggestion for ${suggestion.block} needs a sentence: one plain sentence the person reads, saying what accepting it records.`,
+        `The ${tag.name} suggestion for ${suggestion.block} needs a sentence: what you understood, said back to the person with every value, and the one empty field that would most help it connect, asked as a question.`,
       );
     checkPlainText(sentence, what);
   };

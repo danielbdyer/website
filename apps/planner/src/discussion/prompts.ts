@@ -5,6 +5,7 @@
 import { renderView } from '../agent/read';
 import { locateBlock, parseDocument, plainText, type Block } from '../agent/blocks';
 import { latestDecisions } from './fold';
+import { findRelated, renderRelated } from './related';
 import type { DiscussionState, Schema, Suggestion, Tag } from './types';
 
 export const PROMPT_VARIABLES = [
@@ -15,6 +16,7 @@ export const PROMPT_VARIABLES = [
   'week',
   'tags',
   'decisions',
+  'related',
 ] as const;
 export type PromptVariable = (typeof PROMPT_VARIABLES)[number];
 
@@ -92,5 +94,6 @@ export const promptValues = (
     week: renderView(document, { kind: 'week' }),
     tags: describeTags(schema),
     decisions: describeDecisions(state, schema),
+    related: renderRelated(findRelated(doc, state, { block: blockId })),
   };
 };

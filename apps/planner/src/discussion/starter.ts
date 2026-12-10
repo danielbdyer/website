@@ -12,13 +12,16 @@ Child blocks:
 
 The week's intention: {intention}
 
+Elsewhere in the planner, sharing words with this block:
+{related}
+
 Tags in this schema:
 {tags}
 
 Recent decisions on suggestions:
 {decisions}
 
-Suggest the tags that fit this block, with values for their fields. Suggest none if none fit.`;
+Suggest the tags that fit this block, with values for their fields. Suggest none if none fit. Suggest more than one where several would carry it further, and leave a field empty when the block doesn't say. Write each suggestion's sentence to the person: say back what you understood, ask for the one empty field that would most help it connect to the rest, and name a link to something above when one fits. To look further while you write, call find_related with any text, such as a suggestion's values.`;
 
 const ASK = `Block, in {place}:
 {block}

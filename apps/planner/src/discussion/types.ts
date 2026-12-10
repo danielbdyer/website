@@ -55,8 +55,8 @@ export const suggestionShape = z.object({
   block: z.string().min(1),
   tag: name,
   values: z.record(z.string(), fieldValue),
-  /** What accepting it records, in one plain sentence the agent writes. Suggestions written before
-   *  2026-12-10 have none. */
+  /** The agent's reading of the block, written to the person: what it understood, with every value,
+   *  and a question that moves it forward. Suggestions written before 2026-12-10 have none. */
   sentence: z.string().optional(),
 });
 

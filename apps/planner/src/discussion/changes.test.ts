@@ -21,7 +21,7 @@ describe('a discussion change', () => {
           {
             block: 'b2',
             tag: 'noticing',
-            sentence: 'A noticing about the body.',
+            sentence: 'It sounds like you noticed something about your body. Is that right?',
             values: { about: 'body' },
           },
         ],
@@ -70,10 +70,12 @@ describe('a discussion change', () => {
       });
     expect(suggest()).toThrow(/The noticing suggestion for b2 needs a sentence/);
     expect(suggest('  ')).toThrow(/needs a sentence/);
-    expect(suggest('A noticing — about the body.')).toThrow(
-      /The sentence of the noticing suggestion for b2 uses a phrasing .*"an em dash"/,
-    );
-    expect(suggest('A noticing about the body.')).not.toThrow();
+    expect(
+      suggest('It sounds like you noticed something — about your body. Is that right?'),
+    ).toThrow(/The sentence of the noticing suggestion for b2 uses a phrasing .*"an em dash"/);
+    expect(
+      suggest('It sounds like you noticed something about your body. Is that right?'),
+    ).not.toThrow();
   });
 
   it('refuses a comment on a discussion that does not exist', () => {

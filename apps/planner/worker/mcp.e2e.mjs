@@ -244,7 +244,7 @@ const exerciseTools = async (base, token, device) => {
   check('instructions do not mention the user', !/danny/i.test(init.result?.instructions ?? ''));
   const list = await mcpRequest(base, token, 2, 'tools/list');
   const names = (list.result?.tools ?? []).map((tool) => tool.name);
-  check('tools/list returns 20 tools', names.length === 20, names.join(', '));
+  check('tools/list returns 21 tools', names.length === 21, names.join(', '));
   const goal = await callTool(base, token, 3, 'add_goal', {
     page: 'Health',
     name: 'Rest',
@@ -340,7 +340,8 @@ const exerciseDiscussions = async (base, token, device) => {
       {
         block: 'b-cello',
         tag: 'person',
-        sentence: 'Mom, your mother, as a person in your planner.',
+        sentence:
+          'This one is about your mom. Should I keep her in your planner as a person, your mother?',
         values: { name: 'Mom', relation: 'mother' },
       },
     ],
@@ -377,8 +378,18 @@ const exerciseDiscussions = async (base, token, device) => {
   check('the suggestion reads as accepted', / accepted on /.test(discussions), discussions);
   check(
     'read_discussions shows the suggestion’s sentence',
-    discussions.includes('"Mom, your mother, as a person in your planner."'),
+    discussions.includes(
+      '"This one is about your mom. Should I keep her in your planner as a person, your mother?"',
+    ),
     discussions,
+  );
+  const related = await callTool(base, token, 22, 'find_related', { text: 'Mom needs rest' });
+  check(
+    'find_related lists the block, the accepted suggestion and the goal that share words',
+    related.includes('block b-cello') &&
+      related.includes('accepted suggestion') &&
+      /goal \S+, Health: "Rest"/.test(related),
+    related,
   );
 };
 

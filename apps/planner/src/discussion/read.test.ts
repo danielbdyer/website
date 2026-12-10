@@ -22,7 +22,12 @@ const opening = discussionOpening(
     blocks: ['b1'],
     text: 'Who is the call for?',
     suggestions: [
-      { block: 'b1', tag: 'person', sentence: 'Mom, as a person.', values: { name: 'Mom' } },
+      {
+        block: 'b1',
+        tag: 'person',
+        sentence: 'This one is about your mom. Should I keep her in your planner as a person?',
+        values: { name: 'Mom' },
+      },
     ],
   },
   newId,
@@ -50,6 +55,7 @@ describe('prompt templates', () => {
       week: '',
       tags: '',
       decisions: '',
+      related: '',
     };
     expect(fillTemplate('{block} in {place}, {mood}', values)).toBe('B in P, {mood}');
   });
@@ -67,6 +73,7 @@ describe('prompt templates', () => {
       ].join('\n'),
     );
     expect(text).toContain('accepted person (name: Mom) for "Call Mom about the cello"');
+    expect(text).toContain('Elsewhere in the planner, sharing words with this block:\n(none)');
   });
 
   it('names the prompts a schema has when asked for another', () => {
@@ -93,7 +100,7 @@ describe('the views', () => {
     expect(text).toContain(`## Discussion ${opening.discussion} · schema v0 · the person decided`);
     expect(text).toContain('About b1: "Call Mom about the cello"');
     expect(text).toContain(
-      `Suggestion ${suggestion}: "Mom, as a person." person (name: Mom) for b1 · accepted on 2026-12-10`,
+      `Suggestion ${suggestion}: "This one is about your mom. Should I keep her in your planner as a person?" person (name: Mom) for b1 · accepted on 2026-12-10 · no value yet: relation`,
     );
     expect(renderDiscussions(discussions, december(30), false)).toMatch(/last fourteen days/);
   });
