@@ -45,8 +45,14 @@ const NAME_FIELD = /(?:name|text|title)$/i;
 const tagIn = (schema: Schema | undefined, name: string | undefined): Tag | undefined =>
   name === undefined ? undefined : schema?.tags.find((tag) => tag.name === name);
 
-/** Returns a name as it is compared: trimmed, single-spaced and in lower case. */
-export const nameKey = (name: string): string => name.trim().replaceAll(/\s+/g, ' ').toLowerCase();
+/** Returns a name as it is compared: trimmed, single-spaced, in lower case and with straight quotes. */
+export const nameKey = (name: string): string =>
+  name
+    .trim()
+    .replaceAll(/\s+/g, ' ')
+    .replaceAll(/[\u2018\u2019]/g, "'")
+    .replaceAll(/[\u201C\u201D]/g, '"')
+    .toLowerCase();
 
 const nameFieldOf = (
   tag: Tag | undefined,

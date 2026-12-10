@@ -14,6 +14,8 @@ import type { PlannerRoom } from './room';
 type Room = DurableObjectStub<PlannerRoom>;
 
 const reason = z.string().min(1).describe('Why this change is being made, in one sentence.');
+/** A discussion by its number, which an agent may send as a number, or by its id. */
+const discussionRef = z.union([z.string().min(1), z.number().int().positive()]);
 const agent = z
   .string()
   .regex(/^[a-z][a-z0-9-]{0,30}$/, 'Use lowercase letters, digits and hyphens.')
@@ -228,7 +230,7 @@ const registerWriteTools = (server: McpServer, room: Room) => {
       description:
         'Add a comment to a discussion, such as a reply to the person or a new packet for a part they revised. It can carry suggestions. A suggestion with the same tag and name as one the person accepted updates it: give only the values that change.',
       inputSchema: {
-        discussion: z.string().describe('The discussion’s number, such as 7, or its id.'),
+        discussion: discussionRef.describe('The discussion’s number, such as 7, or its id.'),
         text: z
           .string()
           .describe(
@@ -242,7 +244,11 @@ const registerWriteTools = (server: McpServer, room: Room) => {
     },
     ({ discussion, text, suggestions: list, reason: why, agent: name }) =>
       discuss(
-        { kind: 'add-comment', discussion, input: { text, suggestions: withValues(list) } },
+        {
+          kind: 'add-comment',
+          discussion: String(discussion),
+          input: { text, suggestions: withValues(list) },
+        },
         why,
         name,
       ),
@@ -277,8 +283,7 @@ const registerTreeTool = (server: McpServer, room: Room) => {
       title: 'Propose tree',
       description: `Propose a tree of points in one call. Each point names its parent: a point under another point of the list sits under it, and a top point can sit under something the person has. The planner finds each point’s block from its first quote, cuts the tree into packets of at most ${PACKET.parts} points, parents first, and writes each packet as a comment. The person answers the packets in any order. A point with the name of something the person has is an update: give only what changes, such as its parent. Returns each packet as the person will see it.`,
       inputSchema: {
-        discussion: z
-          .string()
+        discussion: discussionRef
           .optional()
           .describe(
             'The discussion it goes in, by number, such as 7, or id. Default: a new discussion.',
@@ -298,7 +303,14 @@ const registerTreeTool = (server: McpServer, room: Room) => {
     },
     ({ discussion, points, schema, reason: why, agent: name }) =>
       discuss(
-        { kind: 'propose-tree', input: { discussion, schema, points: withValues(points) } },
+        {
+          kind: 'propose-tree',
+          input: {
+            discussion: discussion === undefined ? undefined : String(discussion),
+            schema,
+            points: withValues(points),
+          },
+        },
         why,
         name,
       ),

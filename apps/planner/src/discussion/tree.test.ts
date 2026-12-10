@@ -171,7 +171,7 @@ describe('proposing a tree', () => {
     const first = withDiscussionEvents(EMPTY_DISCUSSIONS, propose(sevenPoints).events);
     const { events, summary } = propose([plain('Seven', { parent: 'One' })], first, '1');
     expect(events.map(({ kind }) => kind)).toEqual(['discussion.commented']);
-    expect(summary).toMatch(/^Added to discussion 1 with a tree of 1 points in 1 packets\./);
+    expect(summary).toMatch(/^Added to discussion 1 with a tree of 1 point in 1 packet\./);
     expect(() => propose([plain('Eight', { parent: 'Nobody' })], first, '1')).toThrow(
       /No point is named "Nobody"/,
     );

@@ -162,6 +162,9 @@ const treeSchema = (
   return findSchema(state, id) ?? fail(`No schema has id ${id}.`);
 };
 
+/** Returns a count and its word, such as 1 packet or 3 packets. */
+const countOf = (count: number, word: string): string =>
+  `${String(count)} ${word}${count === 1 ? '' : 's'}`;
 /** Writes a tree as one comment for each packet, in a discussion that exists or in a new one. Each
  *  packet is checked against the discussions as the packets before it leave them. */
 const proposeTree = (
@@ -214,7 +217,7 @@ const proposeTree = (
       : `Added to discussion ${number}`;
   return {
     events: written.events,
-    summary: `${where} with a tree of ${String(points)} points in ${String(comments.length)} packets. The person can answer them in any order.${written.previews.join('\n')}`,
+    summary: `${where} with a tree of ${countOf(points, 'point')} in ${countOf(comments.length, 'packet')}. The person can answer them in any order.${written.previews.join('\n')}`,
   };
 };
 

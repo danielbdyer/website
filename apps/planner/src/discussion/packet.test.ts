@@ -12,6 +12,7 @@ import {
   drawPacket,
   findQuote,
   goalNames,
+  isSameEntity,
   knownNames,
   nameOf,
   renderPacket,
@@ -264,6 +265,23 @@ describe('a quote’s words are in its block (INV-PLN-018)', () => {
       }),
       { numRuns: 100 },
     );
+  });
+});
+
+describe('names', () => {
+  it('are the same across case, spacing and curly or straight quotes', () => {
+    expect(
+      isSameEntity(
+        { name: 'Reflection isn’t  beholden to the backlog', tag: 'Principle' },
+        { name: "reflection isn't beholden to the backlog", tag: 'Principle' },
+      ),
+    ).toBe(true);
+    expect(
+      isSameEntity({ name: '“Enough”', tag: undefined }, { name: '"enough"', tag: undefined }),
+    ).toBe(true);
+    expect(
+      isSameEntity({ name: 'Enough', tag: undefined }, { name: 'Enoughs', tag: undefined }),
+    ).toBe(false);
   });
 });
 

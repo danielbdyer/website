@@ -73,7 +73,7 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Quote.** The words a suggestion's value came from: those of one of the discussion's blocks, or what the person wrote in the discussion, such as a reply or a revision. The planner refuses a quote whose words are in neither.
 - **Inferred.** A value with no quote: the agent's guess, shown apart from what the person wrote.
 - **Confidence.** The agent's estimate, from 0 to 1, that the person will accept a suggestion.
-- **Name of a part.** The value of the first text field of its tag whose name ends in name, text or title, such as `name` or `Title`. A plain point's name is its words.
+- **Name of a part.** The value of the first text field of its tag whose name ends in name, text or title, such as `name` or `Title`. A plain point's name is its words. Two names are the same when they differ only in case, in spacing, or in curly or straight apostrophes and quotation marks.
 - **Link.** A text value that is the name of another part, of an accepted suggestion, or of a goal. A value holds several names separated by commas, or by semicolons when a name holds a comma. `[[Name]]` in any text value links to that name, as in Tana. The drawing shows it on the value: an arrow and the part's number, or ✓ for something the person has.
 - **Drawing.** A packet as the planner shows it: the block with its quoted words marked by part number, and a chip for each part with its links. The same drawing is rendered as text for agents and as a card in the review panel.
 - **Calibration.** For each band of confidence, how many suggestions the person accepted, declined or put off. `read_retrievals` reports it.
