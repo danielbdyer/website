@@ -179,15 +179,26 @@ export const treeComments = (
   }));
 };
 
-/** A point the person has, with the points under it. */
-export interface TreeNode {
+/** A point the person has, with the points under it and the references placed under it. */
+export interface PointNode {
+  readonly kind: 'point';
   readonly entity: Entity;
   readonly children: readonly TreeNode[];
 }
 
+/** A reference to a point that lives elsewhere: under `livesUnder`, or at the top. */
+export interface ReferenceNode {
+  readonly kind: 'reference';
+  readonly entity: Entity;
+  readonly livesUnder: Entity | undefined;
+}
+
+export type TreeNode = PointNode | ReferenceNode;
+
 export interface Trees {
-  /** Each point with points under it and no parent the person has, with every point under it. */
-  readonly trees: readonly TreeNode[];
+  /** Each point with points or references under it and no parent the person has, with every point
+   *  under it. */
+  readonly trees: readonly PointNode[];
   /** Points with a parent the person doesn't have and no points under them. */
   readonly waiting: readonly Entity[];
 }
@@ -227,6 +238,22 @@ const namesAbove = (
   return [parent, ...(next === undefined ? [] : namesAbove(next, suggested, [...seen, key]))];
 };
 
+/** Returns the index of the entity a place's name finds for the entity at `self`: the one with that
+ *  name, or else the nearest point above it that the person has. -1 when there is none. */
+const placeOf = (
+  name: string,
+  self: number,
+  entities: readonly Entity[],
+  suggested: ReadonlyMap<string, string>,
+): number =>
+  namesAbove(name, suggested)
+    .map((above) =>
+      entities.findIndex(
+        (one, at) => at !== self && one.name !== undefined && nameKey(one.name) === nameKey(above),
+      ),
+    )
+    .find((at) => at !== -1) ?? -1;
+
 /** Finds each entity's parent among the others, by name, in the order the person accepted them.
  *  When the person doesn't have the parent, the nearest point above it that they have is the parent.
  *  A parent that would make a loop is left out. */
@@ -237,31 +264,62 @@ const parentsOf = (
   entities.reduce<ReadonlyMap<number, number>>((parents, entity, index) => {
     const { parent } = entity.suggestion;
     if (typeof parent !== 'string') return parents;
-    const found =
-      namesAbove(parent, suggested)
-        .map((name) =>
-          entities.findIndex(
-            (one, at) =>
-              at !== index && one.name !== undefined && nameKey(one.name) === nameKey(name),
-          ),
-        )
-        .find((at) => at !== -1) ?? -1;
+    const found = placeOf(parent, index, entities, suggested);
     if (found === -1 || ancestorsOf(found, parents).includes(index)) return parents;
     return new Map([...parents, [index, found]]);
   }, new Map());
 
+/** Returns, for each place, the entities referenced there, found by name as parents are. A reference
+ *  in the place where its point lives is left out. */
+const referencesOf = (
+  entities: readonly Entity[],
+  suggested: ReadonlyMap<string, string>,
+  parents: ReadonlyMap<number, number>,
+): ReadonlyMap<number, readonly number[]> =>
+  entities.reduce<ReadonlyMap<number, readonly number[]>>(
+    (places, entity, index) =>
+      entity.references.reduce((more, name) => {
+        const place = placeOf(name, index, entities, suggested);
+        if (place === -1 || parents.get(index) === place) return more;
+        return new Map([...more, [place, [...(more.get(place) ?? []), index]]]);
+      }, places),
+    new Map(),
+  );
+
 /** Returns the trees the person has (EPIC.md Phase 4, "Trees"). */
 export const treesOf = (state: DiscussionState): Trees => {
   const entities = acceptedEntities(state);
-  const parents = parentsOf(entities, suggestedParents(state));
+  const suggested = suggestedParents(state);
+  const parents = parentsOf(entities, suggested);
+  const references = referencesOf(entities, suggested, parents);
   const childrenOf = (index: number): readonly number[] =>
     entities.flatMap((_, at) => (parents.get(at) === index ? [at] : []));
-  const nodeOf = (index: number): readonly TreeNode[] => {
+  const referenceOf = (index: number): readonly ReferenceNode[] => {
     const entity = entities[index];
-    return entity === undefined ? [] : [{ entity, children: childrenOf(index).flatMap(nodeOf) }];
+    const home = parents.get(index);
+    return entity === undefined
+      ? []
+      : [
+          {
+            kind: 'reference',
+            entity,
+            livesUnder: home === undefined ? undefined : entities[home],
+          },
+        ];
+  };
+  const nodeOf = (index: number): readonly PointNode[] => {
+    const entity = entities[index];
+    if (entity === undefined) return [];
+    const under = [
+      ...childrenOf(index).flatMap(nodeOf),
+      ...(references.get(index) ?? []).flatMap(referenceOf),
+    ];
+    return [{ kind: 'point', entity, children: under }];
   };
   const tops = entities.flatMap((_, index) =>
-    parents.has(index) || childrenOf(index).length === 0 ? [] : nodeOf(index),
+    parents.has(index) || (childrenOf(index).length === 0 && !references.has(index))
+      ? []
+      : nodeOf(index),
   );
   const waiting = entities.filter(
     (entity, index) =>
@@ -283,12 +341,19 @@ const renderPoint = (state: DiscussionState, entity: Entity): string => {
   return `${entity.name ?? '(no name)'}${tag}${values.join('')}`;
 };
 
+/** Renders a reference on one line: ↗, the point's name, and where the point lives. */
+const renderReference = ({ entity, livesUnder }: ReferenceNode): string =>
+  `↗ ${entity.name ?? '(no name)'} (lives ${livesUnder === undefined ? 'at the top' : `under ${livesUnder.name ?? '(no name)'}`})`;
+
 const renderNode =
   (state: DiscussionState, depth: number) =>
-  (node: TreeNode): readonly string[] => [
-    `${'  '.repeat(depth)}- ${renderPoint(state, node.entity)}`,
-    ...node.children.flatMap(renderNode(state, depth + 1)),
-  ];
+  (node: TreeNode): readonly string[] =>
+    node.kind === 'reference'
+      ? [`${'  '.repeat(depth)}- ${renderReference(node)}`]
+      : [
+          `${'  '.repeat(depth)}- ${renderPoint(state, node.entity)}`,
+          ...node.children.flatMap(renderNode(state, depth + 1)),
+        ];
 
 /** Renders each tree as a page named for its top point, with the points under it as an outline. */
 export const renderTrees = (state: DiscussionState): string => {

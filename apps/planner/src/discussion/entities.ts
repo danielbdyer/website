@@ -3,15 +3,18 @@
 // the same name as one accepted before it. Their tags are the same, or one of the two has none. Each
 // value it gives replaces the old one, with its own quote or none. Its parent replaces the old parent.
 // The other values stay. An update with a tag gives a plain point that tag, with the update's values
-// in place of the point's words. Pure.
+// in place of the point's words. An update that moves a point leaves a reference in the place it
+// moved from (EPIC.md Phase 4, "A move leaves a reference"). Pure.
 
 import { acceptedSuggestions, findSchema, type DecidedSuggestion } from './fold';
-import { isSameEntity, pointName } from './packet';
+import { isSameEntity, nameKey, pointName } from './packet';
 import type { DiscussionState, Suggestion } from './types';
 
 /** An entity the person has, with its name, or undefined for one with no name. */
 export interface Entity extends DecidedSuggestion {
   readonly name: string | undefined;
+  /** The names of the places it moved from, where a reference to it stays. */
+  readonly references: readonly string[];
 }
 
 /** Returns a suggestion under a parent, or at the top for null, or as it was for undefined. */
@@ -43,7 +46,23 @@ const withUpdate = (entity: Suggestion, update: Suggestion): Suggestion => {
 const entityOf = (state: DiscussionState, accepted: DecidedSuggestion): Entity => ({
   ...accepted,
   name: pointName(findSchema(state, accepted.schema), accepted.suggestion),
+  references: [],
 });
+
+/** Returns the places an entity is referenced from once it lives under `parent`. The place it moved
+ *  from joins them. The place it moved to leaves them. */
+const referencesAfterMove = (
+  entity: Entity,
+  parent: string | null | undefined,
+): readonly string[] => {
+  const from = entity.suggestion.parent;
+  const to = typeof parent === 'string' ? nameKey(parent) : undefined;
+  const left = typeof from === 'string' && nameKey(from) !== to ? [from] : [];
+  return [...entity.references, ...left].filter(
+    (name, index, all) =>
+      nameKey(name) !== to && all.findIndex((one) => nameKey(one) === nameKey(name)) === index,
+  );
+};
 
 /** Returns the index of the entity an accepted suggestion updates: one with the same tag first, then
  *  one where either has no tag. -1 when it updates none. */
@@ -74,5 +93,6 @@ export const acceptedEntities = (state: DiscussionState): readonly Entity[] =>
         suggestion,
         schema,
         name: pointName(findSchema(state, schema), suggestion) ?? entity.name,
+        references: referencesAfterMove(entity, suggestion.parent),
       });
     }, []);

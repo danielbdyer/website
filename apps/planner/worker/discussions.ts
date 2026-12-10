@@ -184,7 +184,7 @@ const registerReadTools = (server: McpServer, room: Room) => {
     {
       title: 'Read trees',
       description:
-        'The trees of points the person has accepted, each as a page named for its top point, with the points under it as an outline. Each point shows its tag as #Tag and its values. Points whose parent the person doesn’t have yet are listed after the trees.',
+        'The trees of points the person has accepted, each as a page named for its top point, with the points under it as an outline. Each point shows its tag as #Tag and its values. A line with ↗ is a reference: the point lives elsewhere, as the line says, and was moved from there. Points whose parent the person doesn’t have yet are listed after the trees.',
       annotations: READ_ONLY,
     },
     () => read({ kind: 'trees' }),
@@ -283,7 +283,7 @@ const registerTreeTool = (server: McpServer, room: Room) => {
     'propose_tree',
     {
       title: 'Propose tree',
-      description: `Propose a tree of points in one call. Each point names its parent: a point under another point of the list sits under it, and a top point can sit under something the person has. The planner finds each point’s block from its first quote, cuts the tree into packets of at most ${PACKET.parts} points, parents first, and writes each packet as a comment. The person answers the packets in any order. A point with the name of something the person has is an update: give only what changes, such as its parent. Returns each packet as the person will see it.`,
+      description: `Propose a tree of points in one call. Each point names its parent: a point under another point of the list sits under it, and a top point can sit under something the person has. The planner finds each point’s block from its first quote, cuts the tree into packets of at most ${PACKET.parts} points, parents first, and writes each packet as a comment. The person answers the packets in any order. A point with the name of something the person has is an update: give only what changes, such as its parent. Accepting a move leaves a reference in the old place. Returns each packet as the person will see it.`,
       inputSchema: {
         discussion: discussionRef
           .optional()

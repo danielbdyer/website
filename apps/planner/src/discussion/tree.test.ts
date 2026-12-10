@@ -281,6 +281,44 @@ describe('the trees the person has', () => {
       1,
       20,
     );
-    expect(renderTrees(moved)).toBe(['## Jaw tightens', '- In the standup'].join('\n'));
+    expect(renderTrees(moved)).toBe(
+      [
+        '## Calling Mom #thread',
+        '- ↗ Jaw tightens (lives at the top)',
+        '',
+        '## Jaw tightens',
+        '- In the standup',
+      ].join('\n'),
+    );
+  });
+
+  it('leaves a reference where a point moved from, and a move back there takes it away', () => {
+    const under = (parent: string, state: DiscussionState, day: number) =>
+      decide(
+        withDiscussionEvents(
+          state,
+          propose([plain('In the standup', { parent })], state, '1').events,
+        ),
+        [['In the standup', 'accepted']],
+        1,
+        day,
+      );
+    const moved = under('Calling Mom', allThree, 20);
+    expect(renderTrees(moved)).toBe(
+      [
+        '## Calling Mom #thread',
+        '- Jaw tightens',
+        '  - ↗ In the standup (lives under Calling Mom)',
+        '- In the standup',
+      ].join('\n'),
+    );
+    expect(renderTrees(under('Jaw tightens', moved, 21))).toBe(
+      [
+        '## Calling Mom #thread',
+        '- Jaw tightens',
+        '  - In the standup',
+        '- ↗ In the standup (lives under Jaw tightens)',
+      ].join('\n'),
+    );
   });
 });

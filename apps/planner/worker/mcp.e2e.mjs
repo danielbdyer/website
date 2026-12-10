@@ -476,6 +476,21 @@ const exerciseTrees = async (base, token, device) => {
       moved.includes('Point, 70%, to the top, updates what you have ✓: Walks by the water'),
     moved,
   );
+  const comment = device.state.whole.findLast(({ event }) => event.kind === 'discussion.commented');
+  const move = comment?.event.payload.comment.suggestions[0]?.id ?? '';
+  const before = device.state.whole.length;
+  device.send(
+    9,
+    discussionDecidedEvent(authored, new Date().toISOString(), discussion, move, 'accepted'),
+  );
+  await waitFor('the move on the device', () => device.state.whole.length > before);
+  const after = await callTool(base, token, 34, 'read_trees');
+  check(
+    'read_trees leaves a reference under Mom once the person accepts the move',
+    after.startsWith('## Mom #person') &&
+      after.includes('\n- ↗ Walks by the water (lives at the top)'),
+    after,
+  );
 };
 
 const DAY_AFTER_SEED = (minutes) => new Date(Date.UTC(2026, 11, 9, 9, minutes)).toISOString();
