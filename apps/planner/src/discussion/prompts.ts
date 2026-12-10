@@ -39,17 +39,16 @@ export const unknownVariables = (template: string): readonly string[] =>
 export const fillTemplate = (template: string, values: PromptValues): string =>
   template.replaceAll(VARIABLE, (whole, name: string) => (isVariable(name) ? values[name] : whole));
 
-const describeField = ({ name, kind, options }: Tag['fields'][number]): string =>
-  kind === 'choice' ? `${name} (one of ${(options ?? []).join(', ')})` : `${name} (${kind})`;
+/** Describes one field on a line of its own: its name, its kind or options, and its description. */
+const describeField = ({ name, kind, options, description }: Tag['fields'][number]): string => {
+  const values = kind === 'choice' ? `one of ${(options ?? []).join(', ')}` : kind;
+  return `  - ${name} (${values})${description === '' ? '' : `: ${description}`}`;
+};
 
-/** Describes a schema's tags, one per line, with their fields. */
+/** Describes a schema's tags, each followed by its fields, one per line. */
 export const describeTags = (schema: Schema): string =>
   schema.tags
-    .map((tag) => {
-      const fields =
-        tag.fields.length === 0 ? '' : ` Fields: ${tag.fields.map(describeField).join(', ')}.`;
-      return `${tag.name}: ${tag.description}${fields}`;
-    })
+    .flatMap((tag) => [`${tag.name}: ${tag.description}`, ...tag.fields.map(describeField)])
     .join('\n');
 
 /** Describes a suggestion's tag and values, such as `person (name: Mom)`. */

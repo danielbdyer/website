@@ -58,7 +58,11 @@ describe('prompt templates', () => {
     expect(text).toContain('- after lunch');
     expect(text).toContain("The week's intention: Slow mornings");
     expect(text).toContain(
-      'person: Someone the block is about or involves. Fields: name (text), relation (text).',
+      [
+        'person: Someone the block is about or involves.',
+        '  - name (text): Their name.',
+        '  - relation (text): Who they are to the person.',
+      ].join('\n'),
     );
     expect(text).toContain('accepted person (name: Mom) for "Call Mom about the cello"');
   });
