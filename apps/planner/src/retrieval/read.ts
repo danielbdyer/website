@@ -45,5 +45,5 @@ export const renderMeasures = (measures: Measures): string =>
     '',
     ...reviewLines(measures.review),
     '',
-    `Openings: ${measures.openings.total}. Of these, ${measures.openings.missed} were found some other way than search, such as the sidebar or a link.`,
+    `Openings: ${measures.openings.total}. Of these, ${measures.openings.missed} ${measures.openings.missed === 1 ? 'was' : 'were'} found some other way than search, such as the sidebar or a link.`,
   ].join('\n');
