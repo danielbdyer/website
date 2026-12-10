@@ -6,7 +6,13 @@ import { allBlockLists, parseDocument, plainText, type Block } from '../agent/bl
 import type { Provenance } from '../fabric/provenance';
 import { fail } from './check';
 import { discussedBlocks, findSchema, latestDecision, schemaInUse } from './fold';
-import { describeSuggestion, describeTags, fillTemplate, promptValues, variablesIn } from './prompts';
+import {
+  describeSuggestion,
+  describeTags,
+  fillTemplate,
+  promptValues,
+  variablesIn,
+} from './prompts';
 import { FADE_DAYS, isFaded, isWaiting, lastActivity } from './review';
 import { STARTER_SCHEMA } from './starter';
 import type { Comment, Discussion, DiscussionState, Schema } from './types';
@@ -57,7 +63,8 @@ export const renderSchema = (state: DiscussionState): string => {
 /** A reply from the person comes first: an agent answers it even while a suggestion is open. */
 const statusOf = (discussion: Discussion, now: string): string => {
   const last = discussion.comments.at(-1);
-  const personSpokeLast = last?.by.startsWith('author:') === true && last === lastActivity(discussion);
+  const personSpokeLast =
+    last?.by.startsWith('author:') === true && last === lastActivity(discussion);
   if (isFaded(discussion, now)) return 'faded';
   if (personSpokeLast) return 'the person replied';
   return isWaiting(discussion, now) ? 'waiting on the person' : 'the person decided';
@@ -88,8 +95,13 @@ export const renderDiscussions = (state: DiscussionState, now: string, all: bool
     .toSorted((a, b) => lastActivity(b).at.localeCompare(lastActivity(a).at))
     .slice(0, MAX_DISCUSSIONS);
   if (recent.length === 0)
-    return all ? 'There are no discussions yet.' : 'No discussion has had anything said in it in the last fourteen days.';
-  return recent.flatMap((discussion) => ['', ...formatDiscussion(discussion, now)]).join('\n').trim();
+    return all
+      ? 'There are no discussions yet.'
+      : 'No discussion has had anything said in it in the last fourteen days.';
+  return recent
+    .flatMap((discussion) => ['', ...formatDiscussion(discussion, now)])
+    .join('\n')
+    .trim();
 };
 
 interface PlacedBlock {
@@ -112,7 +124,8 @@ export const renderNewBlocks = (
     .flatMap(({ block, place }) => {
       const authorship = provenance.get(block.id);
       const text = plainText(block).trim();
-      const isNew = authorship?.firstBy.startsWith('author:') === true && !discussedIds.has(block.id);
+      const isNew =
+        authorship?.firstBy.startsWith('author:') === true && !discussedIds.has(block.id);
       return isNew && text !== '' ? [{ id: block.id, place, text, first: authorship.first }] : [];
     })
     .toSorted((a, b) => b.first.localeCompare(a.first))
@@ -120,7 +133,9 @@ export const renderNewBlocks = (
     .map(({ id, place, text, first }) => `${id} · ${place} · ${dayOf(first)}: ${text}`);
   return lines.length === 0
     ? 'Every block the person wrote has a discussion.'
-    : ['Blocks the person wrote that no discussion is about yet, newest first:', ...lines].join('\n');
+    : ['Blocks the person wrote that no discussion is about yet, newest first:', ...lines].join(
+        '\n',
+      );
 };
 
 export interface PromptRequest {
@@ -142,6 +157,8 @@ export const renderPrompt = (
       : (findSchema(state, request.schema) ?? fail(`No schema has id ${request.schema}.`));
   const prompt =
     schema.prompts.find((one) => one.name === request.prompt) ??
-    fail(`Schema ${schema.id} has no prompt ${request.prompt}. Its prompts: ${schema.prompts.map((one) => one.name).join(', ') || 'none'}.`);
+    fail(
+      `Schema ${schema.id} has no prompt ${request.prompt}. Its prompts: ${schema.prompts.map((one) => one.name).join(', ') || 'none'}.`,
+    );
   return fillTemplate(prompt.template, promptValues(document, state, schema, request.block));
 };

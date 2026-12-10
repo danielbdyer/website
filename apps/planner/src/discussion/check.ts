@@ -72,7 +72,9 @@ const checkPrompt = (prompt: Prompt) => {
 /** Checks a new schema against the schemas that exist, and returns it. */
 export const checkSchema = (state: DiscussionState, schema: Schema): Schema => {
   if (findSchema(state, schema.id) !== undefined)
-    fail(`A schema with id ${schema.id} exists. Define a new one, with ${schema.id} as its parent.`);
+    fail(
+      `A schema with id ${schema.id} exists. Define a new one, with ${schema.id} as its parent.`,
+    );
   if (schema.parent !== null && findSchema(state, schema.parent) === undefined)
     fail(`No schema has id ${schema.parent}.`);
   const tag = duplicateOf(schema.tags.map(({ name }) => name));
@@ -105,13 +107,17 @@ const expectedValue = (field: Field, value: FieldValue): string | undefined => {
   }
 };
 
-const checkValue = (tag: Tag) => ([name, value]: readonly [string, FieldValue]) => {
-  const field =
-    tag.fields.find((one) => one.name === name) ??
-    fail(`Tag ${tag.name} has no field ${name}. Its fields: ${tag.fields.map((one) => one.name).join(', ') || 'none'}.`);
-  const expected = expectedValue(field, value);
-  if (expected !== undefined) fail(`Field ${name} of tag ${tag.name} must be ${expected}.`);
-};
+const checkValue =
+  (tag: Tag) =>
+  ([name, value]: readonly [string, FieldValue]) => {
+    const field =
+      tag.fields.find((one) => one.name === name) ??
+      fail(
+        `Tag ${tag.name} has no field ${name}. Its fields: ${tag.fields.map((one) => one.name).join(', ') || 'none'}.`,
+      );
+    const expected = expectedValue(field, value);
+    if (expected !== undefined) fail(`Field ${name} of tag ${tag.name} must be ${expected}.`);
+  };
 
 const checkSuggestion =
   (schema: Schema, anchors: readonly Anchor[]) => (suggestion: SuggestionInput) => {
@@ -121,7 +127,9 @@ const checkSuggestion =
       );
     const tag =
       schema.tags.find((one) => one.name === suggestion.tag) ??
-      fail(`Schema ${schema.id} has no tag ${suggestion.tag}. Its tags: ${schema.tags.map((one) => one.name).join(', ')}.`);
+      fail(
+        `Schema ${schema.id} has no tag ${suggestion.tag}. Its tags: ${schema.tags.map((one) => one.name).join(', ')}.`,
+      );
     Object.entries(suggestion.values).forEach(checkValue(tag));
   };
 

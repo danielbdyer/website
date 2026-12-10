@@ -76,7 +76,11 @@ export const STARTER_SCHEMA: Schema = {
     },
   ],
   prompts: [
-    { name: 'suggest', description: 'Suggest tags for a block, with field values.', template: SUGGEST },
+    {
+      name: 'suggest',
+      description: 'Suggest tags for a block, with field values.',
+      template: SUGGEST,
+    },
     { name: 'ask', description: 'Ask one question about a block.', template: ASK },
   ],
 };

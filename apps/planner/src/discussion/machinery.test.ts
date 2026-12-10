@@ -23,7 +23,9 @@ const word = fc.stringMatching(/^[a-z]{1,8}$/);
 
 const fieldOf = (name: string): fc.Arbitrary<Field> =>
   fc.oneof(
-    fc.constantFrom('text' as const, 'number' as const, 'date' as const).map((kind) => ({ name, description: '', kind })),
+    fc
+      .constantFrom('text' as const, 'number' as const, 'date' as const)
+      .map((kind) => ({ name, description: '', kind })),
     fc.uniqueArray(word, { minLength: 1, maxLength: 4 }).map((options) => ({
       name,
       description: '',
@@ -46,10 +48,16 @@ const schemaArbitrary: fc.Arbitrary<Schema> = fc.record({
   id: fc.stringMatching(/^s[a-z0-9]{1,6}$/),
   parent: fc.constant(null),
   note: fc.string(),
-  tags: fc.uniqueArray(word, { minLength: 1, maxLength: 5 }).chain((names) => fc.tuple(...names.map(tagOf))),
-  prompts: fc.uniqueArray(word, { maxLength: 3 }).chain((names) =>
-    fc.tuple(...names.map((name) => template.map((text) => ({ name, description: '', template: text })))),
-  ),
+  tags: fc
+    .uniqueArray(word, { minLength: 1, maxLength: 5 })
+    .chain((names) => fc.tuple(...names.map(tagOf))),
+  prompts: fc
+    .uniqueArray(word, { maxLength: 3 })
+    .chain((names) =>
+      fc.tuple(
+        ...names.map((name) => template.map((text) => ({ name, description: '', template: text }))),
+      ),
+    ),
 });
 
 const valueFor = (field: Field): fc.Arbitrary<FieldValue> => {
@@ -61,9 +69,9 @@ const valueFor = (field: Field): fc.Arbitrary<FieldValue> => {
       return fc.integer();
     }
     case 'date': {
-      return fc.date({ min: new Date('2000-01-01'), max: new Date('2099-12-31'), noInvalidDate: true }).map((date) =>
-        date.toISOString().slice(0, 10),
-      );
+      return fc
+        .date({ min: new Date('2000-01-01'), max: new Date('2099-12-31'), noInvalidDate: true })
+        .map((date) => date.toISOString().slice(0, 10));
     }
     case 'choice': {
       return fc.constantFrom(...(field.options ?? []));
@@ -82,19 +90,35 @@ const WRONG_VALUE: Readonly<Record<Field['kind'], FieldValue>> = {
 const suggestionFor = (tag: Tag): fc.Arbitrary<SuggestionInput> =>
   fc
     .subarray([...tag.fields])
-    .chain((fields) => fc.tuple(...fields.map((field) => valueFor(field).map((value) => [field.name, value] as const))))
+    .chain((fields) =>
+      fc.tuple(
+        ...fields.map((field) => valueFor(field).map((value) => [field.name, value] as const)),
+      ),
+    )
     .map((entries) => ({ block: 'b1', tag: tag.name, values: Object.fromEntries(entries) }));
 
 const schemaWithSuggestions = schemaArbitrary.chain((schema) =>
-  fc.tuple(fc.constant(schema), fc.array(fc.constantFrom(...schema.tags).chain(suggestionFor), { minLength: 1, maxLength: 4 })),
+  fc.tuple(
+    fc.constant(schema),
+    fc.array(fc.constantFrom(...schema.tags).chain(suggestionFor), { minLength: 1, maxLength: 4 }),
+  ),
 );
 
 const stateWith = (schema: Schema) =>
-  project(logOf([schemaDefinedEvent(AGENT, december(1), schema), schemaChosenEvent(PERSON, december(1), schema.id)]))
-    .discussions;
+  project(
+    logOf([
+      schemaDefinedEvent(AGENT, december(1), schema),
+      schemaChosenEvent(PERSON, december(1), schema.id),
+    ]),
+  ).discussions;
 
 const open = (schema: Schema, suggestions: readonly SuggestionInput[]) =>
-  discussionOpening(planner(), stateWith(schema), { blocks: ['b1'], text: 'Why?', suggestions }, newId);
+  discussionOpening(
+    planner(),
+    stateWith(schema),
+    { blocks: ['b1'], text: 'Why?', suggestions },
+    newId,
+  );
 
 describe('the machinery, for any schema (INV-PLN-010)', () => {
   it('accepts the schema, and a discussion whose suggestions fit it, and folds them', () => {
@@ -110,9 +134,9 @@ describe('the machinery, for any schema (INV-PLN-010)', () => {
           discussions: state,
         });
         const discussion = after.discussions.discussions[opening.discussion];
-        expect(discussion && suggestionsOf(discussion).map(({ tag, values }) => ({ tag, values }))).toEqual(
-          suggestions.map(({ tag, values }) => ({ tag, values })),
-        );
+        expect(
+          discussion && suggestionsOf(discussion).map(({ tag, values }) => ({ tag, values })),
+        ).toEqual(suggestions.map(({ tag, values }) => ({ tag, values })));
       }),
       { numRuns: 60 },
     );
@@ -121,7 +145,9 @@ describe('the machinery, for any schema (INV-PLN-010)', () => {
   it('refuses a tag the schema does not have, and a value of the wrong kind', () => {
     fc.assert(
       fc.property(schemaArbitrary, (schema) => {
-        expect(() => open(schema, [{ block: 'b1', tag: 'notatagname', values: {} }])).toThrow(/has no tag/);
+        expect(() => open(schema, [{ block: 'b1', tag: 'notatagname', values: {} }])).toThrow(
+          /has no tag/,
+        );
         schema.tags.forEach((tag) => {
           tag.fields.forEach((field) => {
             const values = { [field.name]: WRONG_VALUE[field.kind] };
@@ -140,17 +166,30 @@ const edit = (text: string): NewEvent =>
 describe('discussions and the document (INV-PLN-011)', () => {
   it('leaves the document as the log without its discussion events would', () => {
     fc.assert(
-      fc.property(schemaWithSuggestions, fc.array(word, { minLength: 1, maxLength: 5 }), ([schema, suggestions], texts) => {
-        const opening = open(schema, suggestions);
-        const discussionEvents = [
-          schemaDefinedEvent(AGENT, december(2), schema),
-          discussionOpenedEvent(AGENT, december(2), opening),
-          discussionDecidedEvent(PERSON, december(3), opening.discussion, opening.comment.suggestions[0]?.id ?? '', 'accepted'),
-        ];
-        const documentEvents = [seededEvent(PERSON, december(1), planner()), ...texts.map(edit)];
-        const mixed = documentEvents.flatMap((event, index) => [event, ...(index === 0 ? discussionEvents : [])]);
-        expect(project(logOf(mixed)).document).toEqual(project(logOf(documentEvents)).document);
-      }),
+      fc.property(
+        schemaWithSuggestions,
+        fc.array(word, { minLength: 1, maxLength: 5 }),
+        ([schema, suggestions], texts) => {
+          const opening = open(schema, suggestions);
+          const discussionEvents = [
+            schemaDefinedEvent(AGENT, december(2), schema),
+            discussionOpenedEvent(AGENT, december(2), opening),
+            discussionDecidedEvent(
+              PERSON,
+              december(3),
+              opening.discussion,
+              opening.comment.suggestions[0]?.id ?? '',
+              'accepted',
+            ),
+          ];
+          const documentEvents = [seededEvent(PERSON, december(1), planner()), ...texts.map(edit)];
+          const mixed = documentEvents.flatMap((event, index) => [
+            event,
+            ...(index === 0 ? discussionEvents : []),
+          ]);
+          expect(project(logOf(mixed)).document).toEqual(project(logOf(documentEvents)).document);
+        },
+      ),
       { numRuns: 40 },
     );
   });

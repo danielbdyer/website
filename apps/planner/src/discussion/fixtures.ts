@@ -1,6 +1,11 @@
 // A planner, actors and a log builder for the discussion tests.
 
-import { parsePlannerEvent, type Attribution, type NewEvent, type PlannerEvent } from '../log/events';
+import {
+  parsePlannerEvent,
+  type Attribution,
+  type NewEvent,
+  type PlannerEvent,
+} from '../log/events';
 
 export const PERSON: Attribution = { actor: 'author:danny' };
 export const AGENT: Attribution = { actor: 'agent:claude', because: 'A test.' };
@@ -37,7 +42,9 @@ export const planner = () => ({
   version: 1,
   week: { id: 'w1', start: '2026-12-07', intention: 'Slow mornings', days },
   archive: [],
-  lists: [{ id: 'p1', name: 'Reading', kind: 'doc', items: [{ id: 'r1', type: 'text', text: 'Gilead' }] }],
+  lists: [
+    { id: 'p1', name: 'Reading', kind: 'doc', items: [{ id: 'r1', type: 'text', text: 'Gilead' }] },
+  ],
   folders: [],
   routines: [],
   settings: {},

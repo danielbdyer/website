@@ -18,7 +18,11 @@ export function DiscussionCard({ discussion, now }: { discussion: Discussion; no
           <CommentItem key={comment.id} discussion={discussion} comment={comment} />
         ))}
       </ul>
-      {waiting ? <ReplyField discussion={discussion.id} /> : <p className="discussion-answered">Answered.</p>}
+      {waiting ? (
+        <ReplyField discussion={discussion.id} />
+      ) : (
+        <p className="discussion-answered">Answered.</p>
+      )}
     </article>
   );
 }

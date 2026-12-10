@@ -14,7 +14,11 @@ export function ProposedSchema({ state }: { state: DiscussionState }) {
       </h3>
       <p className="discussion-text">{schema.note}</p>
       <p className="discussion-tags">Tags: {schema.tags.map(({ name }) => name).join(', ')}</p>
-      <button type="button" className="primary-btn small" onClick={() => void chooseSchema(schema.id)}>
+      <button
+        type="button"
+        className="primary-btn small"
+        onClick={() => void chooseSchema(schema.id)}
+      >
         Use this schema
       </button>
     </section>

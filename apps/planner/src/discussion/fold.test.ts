@@ -86,7 +86,11 @@ describe('the fold', () => {
   it('changes nothing for an event naming what does not exist', () => {
     const { discussions } = project(
       logOf([
-        discussionCommentedEvent(PERSON, december(10), 'nowhere', { id: 'c', text: 'Hi', suggestions: [] }),
+        discussionCommentedEvent(PERSON, december(10), 'nowhere', {
+          id: 'c',
+          text: 'Hi',
+          suggestions: [],
+        }),
         discussionDecidedEvent(PERSON, december(10), 'nowhere', 's', 'declined'),
         schemaChosenEvent(PERSON, december(10), 'v9'),
       ]),
@@ -130,9 +134,9 @@ describe('the checks', () => {
   it('refuses a comment with neither text nor a suggestion', () => {
     const open = opening();
     const state = project(logOf([discussionOpenedEvent(AGENT, december(10), open)])).discussions;
-    expect(() => discussionComment(state, open.discussion, { text: ' ', suggestions: [] }, newId)).toThrow(
-      /needs text or a suggestion/,
-    );
+    expect(() =>
+      discussionComment(state, open.discussion, { text: ' ', suggestions: [] }, newId),
+    ).toThrow(/needs text or a suggestion/);
   });
 
   it('refuses a schema whose id exists or whose prompt uses an unknown variable', () => {

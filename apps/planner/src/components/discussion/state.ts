@@ -41,7 +41,11 @@ export const decide = (discussion: string, suggestion: string, kind: DecisionKin
 
 export const reply = (discussion: string, text: string) =>
   storage.discuss((who, at) =>
-    discussionCommentedEvent(who, at, discussion, { id: crypto.randomUUID(), text, suggestions: [] }),
+    discussionCommentedEvent(who, at, discussion, {
+      id: crypto.randomUUID(),
+      text,
+      suggestions: [],
+    }),
   );
 
 export const chooseSchema = (schema: string) =>

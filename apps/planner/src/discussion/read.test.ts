@@ -40,7 +40,15 @@ describe('prompt templates', () => {
   });
 
   it('fills known variables and leaves other braces as written', () => {
-    const values = { block: 'B', place: 'P', children: '', intention: '', week: '', tags: '', decisions: '' };
+    const values = {
+      block: 'B',
+      place: 'P',
+      children: '',
+      intention: '',
+      week: '',
+      tags: '',
+      decisions: '',
+    };
     expect(fillTemplate('{block} in {place}, {mood}', values)).toBe('B in P, {mood}');
   });
 
@@ -49,7 +57,9 @@ describe('prompt templates', () => {
     expect(text).toContain('Block, in Monday:\nCall Mom about the cello');
     expect(text).toContain('- after lunch');
     expect(text).toContain("The week's intention: Slow mornings");
-    expect(text).toContain('person: Someone the block is about or involves. Fields: name (text), relation (text).');
+    expect(text).toContain(
+      'person: Someone the block is about or involves. Fields: name (text), relation (text).',
+    );
     expect(text).toContain('accepted person (name: Mom) for "Call Mom about the cello"');
   });
 
@@ -66,7 +76,9 @@ describe('the views', () => {
     expect(text).toContain('Schema in use: v0');
     expect(text).toContain('thread: Something ongoing');
     expect(text).toContain('state (one of starting, alive, settling)');
-    expect(text).toContain('ask: Ask one question about a block. Variables: place, block, children, week.');
+    expect(text).toContain(
+      'ask: Ask one question about a block. Variables: place, block, children, week.',
+    );
     expect(text).toContain('# Other schemas\n(none)');
   });
 
@@ -74,7 +86,9 @@ describe('the views', () => {
     const text = renderDiscussions(discussions, december(11), false);
     expect(text).toContain(`## Discussion ${opening.discussion} · schema v0 · the person decided`);
     expect(text).toContain('About b1: "Call Mom about the cello"');
-    expect(text).toContain(`Suggestion ${suggestion}: person (name: Mom) for b1 · accepted on 2026-12-10`);
+    expect(text).toContain(
+      `Suggestion ${suggestion}: person (name: Mom) for b1 · accepted on 2026-12-10`,
+    );
     expect(renderDiscussions(discussions, december(30), false)).toMatch(/last fourteen days/);
   });
 

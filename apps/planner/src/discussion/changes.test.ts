@@ -25,7 +25,9 @@ describe('a discussion change', () => {
       actor: 'agent:claude',
       because: 'A test.',
     });
-    expect(summary).toMatch(/^Opened discussion \S+ about b2, with schema v0\. Suggestions: \S+ \(noticing for b2\)\.$/);
+    expect(summary).toMatch(
+      /^Opened discussion \S+ about b2, with schema v0\. Suggestions: \S+ \(noticing for b2\)\.$/,
+    );
   });
 
   it('defines a schema, and tells the agent the person chooses it', () => {
@@ -34,7 +36,9 @@ describe('a discussion change', () => {
       schema: { ...STARTER_SCHEMA, id: 'v1', parent: 'v0', note: 'Adds a place tag.' },
     });
     expect(event.kind).toBe('schema.defined');
-    expect(summary).toBe('Defined schema v1. It is used once the person chooses it in the planner.');
+    expect(summary).toBe(
+      'Defined schema v1. It is used once the person chooses it in the planner.',
+    );
   });
 
   it('refuses a comment that uses a phrasing the person asked agents not to use', () => {

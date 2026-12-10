@@ -2,7 +2,12 @@ import type { KeyboardEvent, MouseEvent } from 'react';
 import { isWaiting } from '../../discussion/review';
 import type { Discussion, DiscussionState } from '../../discussion/types';
 import { Modal } from '../Modal';
-import { decisionFromClick, decisionFromKey, focusNextSuggestion, type DecisionTarget } from './decisions';
+import {
+  decisionFromClick,
+  decisionFromKey,
+  focusNextSuggestion,
+  type DecisionTarget,
+} from './decisions';
 import { DiscussionCard } from './DiscussionCard';
 import { ProposedSchema } from './ProposedSchema';
 import { decide, useDiscussions, usePanel } from './state';

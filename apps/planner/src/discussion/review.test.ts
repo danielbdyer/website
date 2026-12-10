@@ -18,10 +18,18 @@ const openOn = (day: number) => {
   const open = discussionOpening(
     planner(),
     EMPTY_DISCUSSIONS,
-    { blocks: ['b1'], text: `Day ${String(day)}?`, suggestions: [{ block: 'b1', tag: 'question', values: {} }] },
+    {
+      blocks: ['b1'],
+      text: `Day ${String(day)}?`,
+      suggestions: [{ block: 'b1', tag: 'question', values: {} }],
+    },
     newId,
   );
-  return { open, suggestion: open.comment.suggestions[0]?.id ?? '', event: discussionOpenedEvent(AGENT, december(day), open) };
+  return {
+    open,
+    suggestion: open.comment.suggestions[0]?.id ?? '',
+    event: discussionOpenedEvent(AGENT, december(day), open),
+  };
 };
 
 const stateOf = (events: readonly NewEvent[]) => project(logOf(events)).discussions;
@@ -31,7 +39,11 @@ describe('the review queue', () => {
     const opened = [5, 3, 8, 4, 7].map(openOn);
     const queue = reviewQueue(stateOf(opened.map(({ event }) => event)), december(10));
     expect(queue).toHaveLength(REVIEW_LIMIT);
-    expect(queue.map((discussion) => discussion.comments[0]?.text)).toEqual(['Day 3?', 'Day 4?', 'Day 5?']);
+    expect(queue.map((discussion) => discussion.comments[0]?.text)).toEqual([
+      'Day 3?',
+      'Day 4?',
+      'Day 5?',
+    ]);
   });
 
   it('lets a discussion fade after fourteen days without an answer', () => {
@@ -58,7 +70,11 @@ describe('the review queue', () => {
     const state = stateOf([
       event,
       discussionDecidedEvent(PERSON, december(10, 12), open.discussion, suggestion, 'accepted'),
-      discussionCommentedEvent(AGENT, december(11), open.discussion, { id: 'c', text: 'And then?', suggestions: [] }),
+      discussionCommentedEvent(AGENT, december(11), open.discussion, {
+        id: 'c',
+        text: 'And then?',
+        suggestions: [],
+      }),
     ]);
     expect(reviewQueue(state, december(11, 12)).map((one) => one.id)).toEqual([open.discussion]);
   });

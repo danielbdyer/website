@@ -2,7 +2,11 @@ import { describeSuggestion } from '../../discussion/prompts';
 import type { DecisionKind, Suggestion } from '../../discussion/types';
 import { DECISION_LABELS } from './state';
 
-const CHOICES: readonly { readonly kind: DecisionKind; readonly key: string; readonly label: string }[] = [
+const CHOICES: readonly {
+  readonly kind: DecisionKind;
+  readonly key: string;
+  readonly label: string;
+}[] = [
   { kind: 'accepted', key: 'a', label: 'Accept' },
   { kind: 'declined', key: 'd', label: 'Decline' },
   { kind: 'later', key: 'l', label: 'Later' },
@@ -38,7 +42,9 @@ export function SuggestionRow({
           ))}
         </span>
       ) : (
-        <span className="suggestion-decision">{decision === undefined ? '' : DECISION_LABELS[decision]}</span>
+        <span className="suggestion-decision">
+          {decision === undefined ? '' : DECISION_LABELS[decision]}
+        </span>
       )}
     </li>
   );

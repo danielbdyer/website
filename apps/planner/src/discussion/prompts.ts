@@ -46,21 +46,27 @@ const describeField = ({ name, kind, options }: Tag['fields'][number]): string =
 export const describeTags = (schema: Schema): string =>
   schema.tags
     .map((tag) => {
-      const fields = tag.fields.length === 0 ? '' : ` Fields: ${tag.fields.map(describeField).join(', ')}.`;
+      const fields =
+        tag.fields.length === 0 ? '' : ` Fields: ${tag.fields.map(describeField).join(', ')}.`;
       return `${tag.name}: ${tag.description}${fields}`;
     })
     .join('\n');
 
 /** Describes a suggestion's tag and values, such as `person (name: Mom)`. */
 export const describeSuggestion = (suggestion: Suggestion): string => {
-  const values = Object.entries(suggestion.values).map(([field, value]) => `${field}: ${String(value)}`);
+  const values = Object.entries(suggestion.values).map(
+    ([field, value]) => `${field}: ${String(value)}`,
+  );
   return values.length === 0 ? suggestion.tag : `${suggestion.tag} (${values.join(', ')})`;
 };
 
 const describeDecisions = (state: DiscussionState, schema: Schema): string => {
   const lines = latestDecisions(state, schema.id)
     .slice(-RECENT_DECISIONS)
-    .map(({ decision, suggestion, quote }) => `${decision.kind} ${describeSuggestion(suggestion)} for "${quote}"`);
+    .map(
+      ({ decision, suggestion, quote }) =>
+        `${decision.kind} ${describeSuggestion(suggestion)} for "${quote}"`,
+    );
   return lines.length === 0 ? NONE : lines.join('\n');
 };
 

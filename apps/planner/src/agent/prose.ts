@@ -31,14 +31,15 @@ export const PROSE_PATTERNS: readonly ProsePattern[] = [
     ),
     refuse: true,
   },
-  { example: 'which is what makes it work', pattern: /\bwhich is (what|why|how)\b/iu, refuse: true },
+  {
+    example: 'which is what makes it work',
+    pattern: /\bwhich is (what|why|how)\b/iu,
+    refuse: true,
+  },
   { example: 'the one that counts', pattern: /\bthe one that (counts|matters)\b/iu, refuse: true },
   {
     example: 'not a label, but a thread',
-    pattern: new RegExp(
-      String.raw`\bnot (just |only |merely )?${WORD}( ${WORD})?, but\b`,
-      'iu',
-    ),
+    pattern: new RegExp(String.raw`\bnot (just |only |merely )?${WORD}( ${WORD})?, but\b`, 'iu'),
     refuse: true,
   },
   { example: 'an em dash', pattern: /—/u, refuse: true },

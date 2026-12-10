@@ -26,3 +26,6 @@ apps/planner/src/components/*
 !apps/planner/src/sync/
 !apps/planner/src/fabric/
 !apps/planner/src/webmcp/
+!apps/planner/src/agent/
+!apps/planner/src/discussion/
+!apps/planner/src/components/discussion/

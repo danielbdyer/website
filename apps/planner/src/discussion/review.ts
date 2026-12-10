@@ -12,7 +12,8 @@ export const LATER_DAYS = 3;
 
 const DAY_MS = 86_400_000;
 
-const daysBetween = (from: string, to: string): number => (Date.parse(to) - Date.parse(from)) / DAY_MS;
+const daysBetween = (from: string, to: string): number =>
+  (Date.parse(to) - Date.parse(from)) / DAY_MS;
 
 const isPerson = (actor: string): boolean => actor.startsWith('author:');
 

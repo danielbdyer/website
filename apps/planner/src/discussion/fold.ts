@@ -66,7 +66,8 @@ export interface DecidedSuggestion {
 const decidedSuggestions = (discussion: Discussion): readonly DecidedSuggestion[] =>
   suggestionsOf(discussion).flatMap((suggestion) => {
     const decision = latestDecision(discussion, suggestion.id);
-    const quote = discussion.anchors.find((anchor) => anchor.block === suggestion.block)?.quote ?? '';
+    const quote =
+      discussion.anchors.find((anchor) => anchor.block === suggestion.block)?.quote ?? '';
     return decision === undefined ? [] : [{ decision, suggestion, quote }];
   });
 
@@ -112,7 +113,10 @@ export const foldDiscussion = (state: DiscussionState, event: DiscussionEvent): 
     case 'schema.defined': {
       const { schema } = event.payload;
       if (findSchema(state, schema.id) !== undefined) return state;
-      return { ...state, schemas: { ...state.schemas, [schema.id]: { ...schema, ...activityOf(event) } } };
+      return {
+        ...state,
+        schemas: { ...state.schemas, [schema.id]: { ...schema, ...activityOf(event) } },
+      };
     }
     case 'schema.chosen': {
       const id = event.payload.schema;
@@ -121,7 +125,13 @@ export const foldDiscussion = (state: DiscussionState, event: DiscussionEvent): 
     case 'discussion.opened': {
       const { discussion: id, schema, anchors, comment } = event.payload;
       if (state.discussions[id] !== undefined) return state;
-      const discussion = { id, schema, anchors, comments: [{ ...comment, ...activityOf(event) }], decisions: [] };
+      const discussion = {
+        id,
+        schema,
+        anchors,
+        comments: [{ ...comment, ...activityOf(event) }],
+        decisions: [],
+      };
       return { ...state, discussions: { ...state.discussions, [id]: discussion } };
     }
     case 'discussion.commented': {
