@@ -199,7 +199,7 @@ const registerWriteTools = (server: McpServer, room: Room) => {
     {
       title: 'Define schema',
       description:
-        'Define a new schema: tags with fields, and prompts. A schema is never changed: define a new one with the current one as its parent. The person chooses which schema is in use.',
+        'Define a new schema: tags with fields, and prompts. A schema is never changed: define a new one with the current one as its parent. A schema that keeps every tag, field and prompt of the one in use and adds tags, fields or prompts is in use at once. Any other change is a proposal, used once the person chooses it.',
       inputSchema: {
         id: z.string().min(1).describe('A new id, such as v1.'),
         parent: z.string().nullable().describe('The id of the schema this one changes, or null.'),

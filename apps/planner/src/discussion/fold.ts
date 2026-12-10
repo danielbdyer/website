@@ -4,6 +4,7 @@
 // they are written (check.ts). Pure.
 
 import type { NewEvent } from '../log/events';
+import { addsOnly } from './growth';
 import { STARTER_SCHEMA } from './starter';
 import type {
   Activity,
@@ -35,7 +36,8 @@ export const EMPTY_DISCUSSIONS: DiscussionState = { schemas: {}, inUse: null, di
 export const findSchema = (state: DiscussionState, id: string): Schema | undefined =>
   state.schemas[id] ?? (id === STARTER_SCHEMA.id ? STARTER_SCHEMA : undefined);
 
-/** Returns the schema the person chose last, or the starter schema. */
+/** Returns the schema the person chose last, or an addition to it defined since, or the starter
+ *  schema. */
 export const schemaInUse = (state: DiscussionState): Schema =>
   (state.inUse === null ? undefined : findSchema(state, state.inUse)) ?? STARTER_SCHEMA;
 
@@ -120,9 +122,12 @@ export const foldDiscussion = (state: DiscussionState, event: DiscussionEvent): 
     case 'schema.defined': {
       const { schema } = event.payload;
       if (findSchema(state, schema.id) !== undefined) return state;
+      // An addition to the schema in use is in use from its definition (INV-PLN-019).
+      const inUse = addsOnly(schemaInUse(state), schema) ? schema.id : state.inUse;
       return {
         ...state,
         schemas: { ...state.schemas, [schema.id]: { ...schema, ...activityOf(event) } },
+        inUse,
       };
     }
     case 'schema.chosen': {

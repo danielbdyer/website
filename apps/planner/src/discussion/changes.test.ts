@@ -44,7 +44,7 @@ describe('a discussion change', () => {
     });
     expect(event.kind).toBe('schema.defined');
     expect(summary).toBe(
-      'Defined schema v1. It is used once the person chooses it in the planner.',
+      'Defined schema v1. It is a proposal, since it adds nothing to v0, the schema in use. It is used once the person chooses it in the planner. To add without waiting, keep every tag, field and prompt of v0 as it is and name it as the parent.',
     );
   });
 

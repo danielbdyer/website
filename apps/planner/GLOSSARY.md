@@ -54,7 +54,8 @@ These are the names the planner's code, its documents and its agent-facing text 
 
 - **Schema.** A set of tags and prompts that agents read the planner with. It is stored in the log as a `schema.defined` event, has an id, and names the schema it came from. Tana calls a tag a supertag.
 - **Starter schema.** The schema with id `v0`, defined in code (`src/discussion/starter.ts`) and used until the person chooses another.
-- **Schema in use.** The schema the person chose last (`schema.chosen`), or the starter schema.
+- **Schema in use.** The schema the person chose last (`schema.chosen`), or one an agent defined later that only adds to it, or the starter schema.
+- **Addition.** A schema an agent defines as a child of the schema in use that keeps each of its tags, fields and prompts and adds at least one. It is in use from its definition (`src/discussion/growth.ts`). A new schema that changes or removes anything is a proposal, and waits for the person's choice.
 - **Tag.** A kind of thing a block can be, such as person or question. A tag has a name, a description and fields.
 - **Field.** A named value a tag carries, of kind text, number, date or choice. A choice field lists its options.
 - **Prompt.** A template in a schema, with variables in braces such as `{block}`, that the planner fills from what is around a block. An agent fills one with `fill_prompt`.

@@ -19,6 +19,8 @@ The planner's MCP server is at `https://planner.danielbdyer.com/mcp`, behind OAu
 4. For a block worth discussing, `fill_prompt` with `suggest` and with `ask`, then follow the filled prompts here, in this session. The `suggest` prompt lists what elsewhere shares words with the block. While you write, call `find_related` as often as you need, with the block, a suggestion's values or any other words, to see the blocks, goals and accepted suggestions it could link to.
 5. `open_discussion`: the block ids, the packet (the suggestions, with their quotes and confidence, and at most one short question as the text), and a `reason`. Give `agent` a name when more than one agent takes part, such as `claude-code` or `coach`.
 
+When a block needs a tag or a field the schema in use lacks, add it first. Call `define_schema` with the schema in use as `parent`, every one of its tags, fields and prompts as they are, and what you add. An addition is in use at once, and `define_schema` says so (INV-PLN-019). Danny: "If you need more entities or more fields the constant process should be an agent can propose them and add them."
+
 Open at most three discussions in one pass. The review panel shows him at most three at a time, so more would only wait. Pass over blocks that are only errands (buy milk), unless there is more in them than the task.
 
 `read_retrievals` shows how Danny used what the planner showed him: how often he opened a search result, R(t) by week, and how many of the discussions the panel showed he answered. Read it before a pass. If he answers few of them, open fewer.
@@ -26,7 +28,7 @@ Open at most three discussions in one pass. The review panel shows him at most t
 ## What only Danny does
 
 - Deciding on a suggestion: accepted, declined or later. The event schema refuses a decision by an agent (INV-PLN-009).
-- Choosing the schema in use. An agent can propose one with `define_schema`, naming the schema it changes as `parent` and saying in `note` what changed and why. It is used once he chooses it in the panel.
+- Choosing a schema that changes the one in use. An agent can propose one with `define_schema`, naming the schema it changes as `parent` and saying in `note` what changed and why. It is used once he chooses it in the panel.
 
 ## How to write
 

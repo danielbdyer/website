@@ -25,7 +25,8 @@ import {
   renderSchema,
   type PromptRequest,
 } from './read';
-import { findSchema } from './fold';
+import { findSchema, schemaInUse } from './fold';
+import { additionsOf, proposalReason } from './growth';
 import { drawPacket, goalNames, knownNames, renderPacket } from './packet';
 import { renderRelatedView, type RelatedRequest } from './related';
 import type { Anchor, DiscussionState, NewComment, Schema } from './types';
@@ -47,6 +48,15 @@ export interface ChangeResult {
   /** What was written, with the new ids, for the agent. */
   readonly summary: string;
 }
+
+/** Says whether a new schema is in use now, as an addition to the one in use, or waits for the
+ *  person (INV-PLN-019). */
+const describeUse = (inUse: Schema, schema: Schema): string => {
+  const why = proposalReason(inUse, schema);
+  if (why === undefined)
+    return `It only adds to ${inUse.id}, the schema in use, so it is in use now. It adds: ${additionsOf(inUse, schema).join(', ')}.`;
+  return `It is a proposal, since ${why}. It is used once the person chooses it in the planner. To add without waiting, keep every tag, field and prompt of ${inUse.id} as it is and name it as the parent.`;
+};
 
 const describeSuggestionIds = (comment: NewComment): string =>
   comment.suggestions.length === 0
@@ -105,7 +115,7 @@ export const applyDiscussionChange = (
       const schema = checkSchema(state, change.schema);
       return {
         event: schemaDefinedEvent(who, at, schema),
-        summary: `Defined schema ${schema.id}. It is used once the person chooses it in the planner.`,
+        summary: `Defined schema ${schema.id}. ${describeUse(schemaInUse(state), schema)}`,
       };
     }
   }
