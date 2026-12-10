@@ -300,7 +300,7 @@ const exerciseDiscussions = async (base, token, device) => {
     arguments: {
       blocks: ['b-cello'],
       text: 'Who is this?',
-      suggestions: [{ block: 'b-cello', tag: 'missing', sentence: 'A missing tag.' }],
+      suggestions: [{ block: 'b-cello', tag: 'missing' }],
       reason: 'Test: an unknown tag.',
     },
   });
@@ -322,26 +322,24 @@ const exerciseDiscussions = async (base, token, device) => {
     name: 'open_discussion',
     arguments: {
       blocks: ['b-cello'],
-      text: 'Who is this?',
+      text: '',
       suggestions: [{ block: 'b-cello', tag: 'person', values: { name: 'Mom' } }],
-      reason: 'Test: a suggestion with no sentence.',
+      reason: 'Test: suggestions with no reading.',
     },
   });
   check(
-    'a suggestion with no sentence is refused',
+    'a comment with suggestions and no reading is refused',
     unsaid.result?.isError === true || unsaid.error !== undefined,
     JSON.stringify(unsaid),
   );
   const count = device.state.whole.length;
   const opened = await callTool(base, token, 14, 'open_discussion', {
     blocks: ['b-cello'],
-    text: 'Is this about the summer concert?',
+    text: 'This one is about your mom, so I’d keep her in your planner as a person, your mother. Is the call about the summer concert?',
     suggestions: [
       {
         block: 'b-cello',
         tag: 'person',
-        sentence:
-          'This one is about your mom. Should I keep her in your planner as a person, your mother?',
         values: { name: 'Mom', relation: 'mother' },
       },
     ],
@@ -377,10 +375,8 @@ const exerciseDiscussions = async (base, token, device) => {
   );
   check('the suggestion reads as accepted', / accepted on /.test(discussions), discussions);
   check(
-    'read_discussions shows the suggestion’s sentence',
-    discussions.includes(
-      '"This one is about your mom. Should I keep her in your planner as a person, your mother?"',
-    ),
+    'read_discussions shows the comment’s reading',
+    discussions.includes('so I’d keep her in your planner as a person, your mother.'),
     discussions,
   );
   const related = await callTool(base, token, 22, 'find_related', { text: 'Mom needs rest' });

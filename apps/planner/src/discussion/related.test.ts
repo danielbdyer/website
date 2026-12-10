@@ -54,8 +54,8 @@ const stateWithDecisions = (): DiscussionState => {
       EMPTY_DISCUSSIONS,
       {
         blocks: [id],
-        text: '',
-        suggestions: [{ block: id, tag: 'thread', sentence: 'A thread. Is that right?', values }],
+        text: 'It sounds like an ongoing thread. Is that right?',
+        suggestions: [{ block: id, tag: 'thread', values }],
       },
       newId,
     );

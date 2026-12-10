@@ -1,6 +1,7 @@
 // Writes a suggestion's tag and values as the person reads them in the review panel (EPIC.md Phase 4,
-// "Suggestions read as sentences"): a name such as EncounterName as "Encounter name", and a date as its
-// day. The agent's sentence comes first in the panel; this is the line under it. Pure.
+// "Suggestions read as sentences" and "One reading per comment"): a name such as EncounterName as
+// "Encounter name", and a date as its day. The comment above holds the agent's reading; each
+// suggestion row shows this line. Pure.
 
 import type { FieldValue, Suggestion } from './types';
 

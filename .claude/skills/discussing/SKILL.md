@@ -17,7 +17,7 @@ The planner's MCP server is at `https://planner.danielbdyer.com/mcp`, behind OAu
 2. `read_discussions`: what is open. A discussion marked "the person replied" is one where Danny spoke last; answer it with `add_comment` before opening anything new.
 3. `list_new_blocks`: blocks Danny wrote that no discussion is about yet, newest first.
 4. For a block worth discussing, `fill_prompt` with `suggest` and with `ask`, then follow the filled prompts here, in this session. The `suggest` prompt lists what elsewhere shares words with the block. While you write, call `find_related` as often as you need, with the block, a suggestion's values or any other words, to see the blocks, goals and accepted suggestions it could link to.
-5. `open_discussion`: the block ids, at most one short question, and the suggestions that fit. Give a `reason`. Give `agent` a name when more than one agent takes part, such as `claude-code` or `coach`.
+5. `open_discussion`: the block ids, your one reading of the block as the comment, and the suggestions that are its parts. Give a `reason`. Give `agent` a name when more than one agent takes part, such as `claude-code` or `coach`.
 
 Open at most three discussions in one pass. The review panel shows him at most three at a time, so more would only wait. Pass over blocks that are only errands (buy milk), unless there is more in them than the task.
 
@@ -40,15 +40,18 @@ Danny reads every comment in his planner. The MCP server's instructions say the 
   - "A thread for it, so what comes after has somewhere to go?" Plainly: "Want a thread for the recital?"
 - The planner refuses a comment with an em dash, "which is what", "the one that counts", "not X, but Y" or "a noun, and the noun that verbs it". The error says which; write it plainly and send it again.
 - Suggest every entity that carries the block further, not only the one that fits best. A suggestion may leave fields empty when the block doesn't say.
-- Each suggestion carries a `sentence`, written to Danny, that moves the entity forward instead of repeating it. In one to three plain sentences:
-  - say back what you understood, with what the tag means in his terms rather than its name, and every value it would save;
-  - ask for the one empty field that would most help it connect to the rest and lead somewhere later, often a field that holds names;
-  - when the filled prompt's related list shows something that fits, name the link, and put its name in the field that holds names.
+- When a comment carries suggestions, its text is your one reading of the block, written to Danny. Not one interpretation per suggestion: he wants "a single robust agent interpretation" rather than several competing ones. In a few plain sentences:
+  - say back what you understood, in his terms rather than the tags' names;
+  - say what each entity would record, so he can decide from the reading alone; the panel shows each suggestion's values under it;
+  - name a link when the filled prompt's related list, or `find_related`, shows something that fits, and put its name in the field that holds names;
+  - ask at most one question, for the empty field that would most help the reading connect.
 
-  Add nothing the block, the values and the related list do not hold. Accept records the values as they are. His answer comes as a reply; follow it with a suggestion that carries every value. `read_discussions` shows each suggestion's fields with no value yet.
-  - Danny's example of saying it back: "It sounds like in a meta sense you are wanting to begin a morning practice, so that you can design it. Is that about right?"
-  - Moving it forward, with a pattern he accepted earlier in the related list: "It sounds like you want to begin a morning practice, designed from what the chapter says about rituals. It may also help with the jaw tension you've noticed before morning meetings, so I've named that pattern in it. How often do you picture doing it?"
-  - Not a label such as "Mom, as a person in your planner.", and not the values restated as "person: name Mom, relation mother".
+  One reading is the rule. When a block could mean clearly different things, a second reading as its own comment, saying how it differs, is fine. Quality over quantity.
+
+  Add nothing the block, the values and the related list do not hold. Accept records each part's values as they are. His answer comes as a reply; follow it with a comment whose suggestions carry every value. `read_discussions` shows each suggestion's fields with no value yet.
+  - An example, for "Read the chapter on rituals as design. Want to try a morning practice.": "It sounds like this chapter on rituals as design has you wanting to start a morning practice. I'd keep the book as a resource with that idea as its takeaway, and the practice as something to design from it, linked to the jaw tension you've noticed before morning meetings. Which book is it?"
+  - Danny's earlier example of saying it back, for one entity: "It sounds like in a meta sense you are wanting to begin a morning practice, so that you can design it. Is that about right?"
+  - Not a label such as "Mom, as a person in your planner.", not the values restated, and not "It sounds like…" once for each entity.
 - A suggestion only where the tag fits; none is a fine answer. His recent decisions are in the `suggest` prompt: learn from what he declined.
 - A comment never speaks for him and never describes him to himself.
 

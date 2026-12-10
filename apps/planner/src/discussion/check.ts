@@ -24,9 +24,6 @@ export interface SuggestionInput {
   readonly block: string;
   readonly tag: string;
   readonly values: Readonly<Record<string, FieldValue>>;
-  /** The agent's reading of the block, written to the person, with a question that moves it
-   *  forward. Required; the planner refuses a suggestion without one. */
-  readonly sentence?: string | undefined;
 }
 
 export interface CommentInput {
@@ -134,13 +131,6 @@ const checkSuggestion =
         `Schema ${schema.id} has no tag ${suggestion.tag}. Its tags: ${schema.tags.map((one) => one.name).join(', ')}.`,
       );
     Object.entries(suggestion.values).forEach(checkValue(tag));
-    const what = `The sentence of the ${tag.name} suggestion for ${suggestion.block}`;
-    const sentence = suggestion.sentence?.trim() ?? '';
-    if (sentence === '')
-      fail(
-        `The ${tag.name} suggestion for ${suggestion.block} needs a sentence: what you understood, said back to the person with every value, and the one empty field that would most help it connect, asked as a question.`,
-      );
-    checkPlainText(sentence, what);
   };
 
 /** Refuses text that uses a phrasing the person asked agents not to use. `what` names the text in
@@ -163,17 +153,20 @@ const commentOf = (
 ): NewComment => {
   if (input.text.trim() === '' && input.suggestions.length === 0)
     fail('A comment needs text or a suggestion.');
+  if (input.text.trim() === '')
+    fail(
+      'A comment with suggestions needs text: your one reading of the block, written to the person, saying what you understood and what each suggestion would record, with at most one question.',
+    );
   checkPlainText(input.text, 'The comment');
   input.suggestions.forEach(checkSuggestion(schema, anchors));
   return {
     id: newId(),
     text: input.text,
-    suggestions: input.suggestions.map(({ block, tag, values, sentence }) => ({
+    suggestions: input.suggestions.map(({ block, tag, values }) => ({
       id: newId(),
       block,
       tag,
       values,
-      ...(sentence === undefined ? {} : { sentence: sentence.trim() }),
     })),
   };
 };

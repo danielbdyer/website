@@ -25,7 +25,6 @@ const opening = discussionOpening(
       {
         block: 'b1',
         tag: 'person',
-        sentence: 'This one is about your mom. Should I keep her in your planner as a person?',
         values: { name: 'Mom' },
       },
     ],
@@ -100,7 +99,7 @@ describe('the views', () => {
     expect(text).toContain(`## Discussion ${opening.discussion} · schema v0 · the person decided`);
     expect(text).toContain('About b1: "Call Mom about the cello"');
     expect(text).toContain(
-      `Suggestion ${suggestion}: "This one is about your mom. Should I keep her in your planner as a person?" person (name: Mom) for b1 · accepted on 2026-12-10 · no value yet: relation`,
+      `Suggestion ${suggestion}: person (name: Mom) for b1 · accepted on 2026-12-10 · no value yet: relation`,
     );
     expect(renderDiscussions(discussions, december(30), false)).toMatch(/last fourteen days/);
   });

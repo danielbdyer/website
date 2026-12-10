@@ -93,13 +93,6 @@
   color: var(--text);
 }
 
-.suggestion-values {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--muted);
-}
-
 .suggestion-choices {
   display: flex;
   gap: 4px;

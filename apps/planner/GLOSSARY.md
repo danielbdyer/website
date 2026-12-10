@@ -62,8 +62,8 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Related.** Other blocks and accepted suggestions that share words with a block. A word counts for more the fewer texts hold it. An agent reads them in the `related` prompt variable, or asks for them with `find_related` at any point, to find links.
 - **Discussion.** A thread about one or more blocks, read with one schema. It holds comments. Opened by `discussion.opened`.
 - **Anchor.** The id of a block a discussion is about, with the block's text from when the discussion was opened.
-- **Comment.** One message in a discussion, by an agent or by the person (`discussion.commented`). An agent's comment can carry suggestions.
-- **Suggestion.** One tag, with values for its fields, proposed for one anchored block. It carries a sentence the agent writes to the person: what it understood, with every value, and a question that moves the entity forward, such as the one empty field that would most help it connect.
+- **Comment.** One message in a discussion, by an agent or by the person (`discussion.commented`). An agent's comment can carry suggestions. When it does, its text is the agent's one reading of the block: what it understood, the entities it would record, any link it found, and at most one question.
+- **Suggestion.** One tag, with values for its fields, proposed for one anchored block. It is one part of the reading in the comment that carries it.
 - **Decision.** The person's answer to one suggestion: accepted, declined or later (`discussion.decided`). Only the person decides. If the person decides on a suggestion more than once, the latest decision is used.
 - **Waiting.** A discussion is waiting on the person when an agent spoke last, or a suggestion has no decision, or a suggestion put off with later is due again.
 - **Faded.** A waiting discussion whose last comment or decision is more than fourteen days old. It is not shown.

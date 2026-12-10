@@ -21,7 +21,6 @@ describe('a discussion change', () => {
           {
             block: 'b2',
             tag: 'noticing',
-            sentence: 'It sounds like you noticed something about your body. Is that right?',
             values: { about: 'body' },
           },
         ],
@@ -58,23 +57,25 @@ describe('a discussion change', () => {
     expect(open('Where do you walk?')).not.toThrow();
   });
 
-  it('refuses a suggestion with no sentence, or with a sentence the person asked agents not to write (INV-PLN-013)', () => {
-    const suggest = (sentence?: string) => () =>
+  it('refuses a comment with suggestions and no text, since the text is the reading (INV-PLN-013)', () => {
+    const read = (text: string) => () =>
       run({
         kind: 'open-discussion',
         input: {
           blocks: ['b2'],
-          text: '',
-          suggestions: [{ block: 'b2', tag: 'noticing', sentence, values: { about: 'body' } }],
+          text,
+          suggestions: [{ block: 'b2', tag: 'noticing', values: { about: 'body' } }],
         },
       });
-    expect(suggest()).toThrow(/The noticing suggestion for b2 needs a sentence/);
-    expect(suggest('  ')).toThrow(/needs a sentence/);
+    expect(read('')).toThrow(
+      /A comment with suggestions needs text: your one reading of the block/,
+    );
+    expect(read('  ')).toThrow(/needs text/);
+    expect(read('You noticed your jaw tighten — at the standup.')).toThrow(/"an em dash"/);
     expect(
-      suggest('It sounds like you noticed something — about your body. Is that right?'),
-    ).toThrow(/The sentence of the noticing suggestion for b2 uses a phrasing .*"an em dash"/);
-    expect(
-      suggest('It sounds like you noticed something about your body. Is that right?'),
+      read(
+        'You noticed your jaw tighten at the standup, so I’d note it as about your body. Does it happen at other meetings?',
+      ),
     ).not.toThrow();
   });
 

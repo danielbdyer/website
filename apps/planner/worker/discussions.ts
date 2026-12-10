@@ -22,11 +22,6 @@ const agent = z
 const suggestionInput = z.object({
   block: z.string().describe('Id of one of the discussion’s blocks.'),
   tag: z.string().describe('A tag in the discussion’s schema.'),
-  sentence: z
-    .string()
-    .describe(
-      'Written to the person, in one to three plain sentences: what you understood, in their terms rather than the tag’s name and with every value; then the one empty field that would most help it connect to the rest, asked as a question; and a link to something in the prompt’s related list when one fits. Such as "It sounds like you want to begin a morning practice, so that you can design it. How often do you picture doing it?" Add nothing the block, the values and the related list do not hold.',
-    ),
   values: z
     .record(z.string(), fieldValue)
     .optional()
@@ -55,12 +50,7 @@ const runRoomCall = async (call: () => Promise<string>) => {
 };
 
 const withValues = (list: z.infer<typeof suggestions>) =>
-  (list ?? []).map(({ block, tag, sentence, values }) => ({
-    block,
-    tag,
-    sentence,
-    values: values ?? {},
-  }));
+  (list ?? []).map(({ block, tag, values }) => ({ block, tag, values: values ?? {} }));
 
 const registerReadTools = (server: McpServer, room: Room) => {
   const read = (view: DiscussionView) => runRoomCall(() => room.readDiscussions(view));
@@ -145,7 +135,7 @@ const registerWriteTools = (server: McpServer, room: Room) => {
         text: z
           .string()
           .describe(
-            'The comment, in plain words: at most one short question the person can answer in a sentence. Can be empty when there are suggestions.',
+            'The comment, in plain words. With suggestions, it is your one reading of the block, written to the person: what you understood, what each suggestion would record, any link you found, and at most one question, for the empty field that would most help it connect. Without suggestions, at most one short question the person can answer in a sentence.',
           ),
         suggestions,
         schema: z.string().optional().describe('Schema id. Default: the schema in use.'),
@@ -169,7 +159,11 @@ const registerWriteTools = (server: McpServer, room: Room) => {
         'Add a comment to a discussion, such as a reply to the person. It can carry suggestions.',
       inputSchema: {
         discussion: z.string().describe('Discussion id.'),
-        text: z.string().describe('The comment, in plain words.'),
+        text: z
+          .string()
+          .describe(
+            'The comment, in plain words. With suggestions, it is your one reading of them, as in open_discussion.',
+          ),
         suggestions,
         reason,
         agent,

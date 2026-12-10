@@ -252,6 +252,8 @@ A candidate has no rank field, as the fabric's does. Its rank is its place in th
 4. "This is the advanced part I think only we can pull off"
 5. "It's not always going to be just one entity but may be several entities that best move the meaning or the thrust forward. And those entities may only be of partial completeness. So it is imperative to have ease and dexterity in gaining queriable context mid-response/mid-workflow to best benefit the agent's understanding of the end user's share and the treatment that could be extended to it vis-a-vis various other goals and contexts aligned therein in the system."
 6. "The whole idea is to create an interface for the graph to help the agent to be as advanced with maintaining it on behalf of the user as possible, inclusive of hygiene and deduplication and continuous improvement over time as a cyclic property of its tilling of the soil. The stimulation, invigoration, digesting, composting, exhuming of new meaning can be a continuous yet very grounded and embodied process, and the agent and the MCP of the app represent a federated senatorial surface for representational commitment to the user's meaning overall."
+7. On seeing six suggestions with a sentence each: "I like somewhere between the second and third group of examples in that screenshot, but none of them completely hit for me 100%. I'd prefer a single robust agent interpretation than six competing ones."
+8. "You're okay to propose multiple competing sentence suggestions if you like if it's complex but I'd say I'd prefer quality over quantity." And: "I'd be interested in looking into @tobilu/qmd for the local and cloud processing of the embeddings for the search as well." And: "It could be an enhancement for Claude Code cloud or desktop sessions though, right? That way it could be progressive optimization."
 
 He asked for these to be kept, with the agent's reflections, as "of critical importance to our codebase's future."
 
@@ -259,14 +261,14 @@ He asked for these to be kept, with the agent's reflections, as "of critical imp
 
 - The planner is not a store he fills and searches. It holds his meaning, and agents tend it for him over time, in cycles: turning over what is there, letting some of it break down, bringing older writing back up next to new. Hygiene and deduplication are part of that tending. They are how raw entries become meaning, not cleanup done apart from it.
 - The agents represent him. They speak for his meaning inside the system, and speak back to him about what they understood. There are many of them (a Claude Code session, a coach, later a reader on a schedule), coming in through more than one way (the screens, MCP, later WebMCP), all writing to one log. They deliberate and propose; he holds the vote. Only he decides on a suggestion or chooses a schema (INV-PLN-009), and discussions never change what he wrote (INV-PLN-011).
-- A representative has to show its understanding so it can be checked. The sentence on each suggestion is the first place this shows: what the agent understood, in his terms, with everything it would record.
+- A representative has to show its understanding so it can be checked. It speaks with one voice. An agent's comment is its one reading of what he wrote: what it understood, in his terms, with everything it would record. The suggestions are the parts of that reading.
 - A good proposal moves the meaning forward. It asks for what would let an entity connect and grow. It looks at the rest of the graph while it thinks. One block can give several entities, each partial at first.
 - Grounded and embodied means the cycle runs at the pace of his life and his answers. It never produces more than he can read. The review panel's limit of three discussions (INV-PLN-012) is that pace in code.
 
 **What this commits the code to.** Every later step of the planner keeps these:
 
 1. *Agents propose; Danny decides.* Every change an agent makes to the meaning graph (a tag, a field, a link, a merge, a retirement) comes to him as a suggestion he accepts, declines or puts off. His writing stays as he wrote it.
-2. *Every proposal shows its understanding and moves the meaning forward:* what the agent understood, what accepting would record, and the question or link that would help it connect (EPIC.md Phase 4, "Suggestions move it forward").
+2. *Every proposal is one reading that shows its understanding and moves the meaning forward:* what the agent understood, what accepting would record, and the question or link that would help it connect (EPIC.md Phase 4, "One reading per comment").
 3. *The graph is easy for an agent to read mid-thought.* Reading tools are read-only and cheap to call many times in one pass: `find_related`, `fill_prompt`, `read_discussions`, `search`, and the reading tools the node page will add.
 4. *Many agents, one record.* Each agent writes under its own name with a reason, into the one log. What any agent did can be read back.
 5. *Tending is a cycle.* Hygiene, merging duplicates, returning to declined or faded suggestions, and bringing old blocks back next to new ones all arrive as the same kind of proposal, at a pace his answers set.
@@ -278,8 +280,8 @@ He asked for these to be kept, with the agent's reflections, as "of critical imp
 
 - *Agents change the graph directly, with an undo.* Faster, but the graph would then hold the agents' reading instead of his, and he would audit their work instead of deciding.
 - *A process that tends in the background without asking.* It would produce more than he can read.
-- *Similarity by meaning, through embeddings, from the start.* Shared words come first (`src/discussion/related.ts`), to see what they miss.
+- *Similarity by meaning, through embeddings, from the start.* Shared words come first (`src/discussion/related.ts`), to see what they miss. Danny named qmd to look into, run in the agent's session as an enhancement over `find_related`; it is held in EPIC.md Phase 4.
 
-**Built so far (2026-12-10).** The sentence on each suggestion; the `{related}` prompt variable and the `find_related` tool; each suggestion's empty fields in `read_discussions`. Held in EPIC.md are a reader that runs on a schedule (the cycle itself), merge suggestions (step 4), and a way to bring back declined or faded suggestions when new writing relates to them.
+**Built so far (2026-12-10).** One reading per comment, with the suggestions as its parts; the `{related}` prompt variable and the `find_related` tool; each suggestion's empty fields in `read_discussions`. Held in EPIC.md are a reader that runs on a schedule (the cycle itself), merge suggestions (step 4), and a way to bring back declined or faded suggestions when new writing relates to them.
 
 **Reopens when.** Danny wants some tending done without his decision (merging exact duplicates, say), or the measures show the tending returns nothing to him.

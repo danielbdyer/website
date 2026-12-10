@@ -83,10 +83,9 @@ const formatComment =
       const decision = latestDecision(discussion, suggestion.id);
       const outcome =
         decision === undefined ? 'no decision yet' : `${decision.kind} on ${dayOf(decision.at)}`;
-      const sentence = suggestion.sentence === undefined ? '' : ` "${suggestion.sentence}"`;
       const empty = emptyFields(schema, suggestion);
       const missing = empty.length === 0 ? '' : ` · no value yet: ${empty.join(', ')}`;
-      return `  Suggestion ${suggestion.id}:${sentence} ${describeSuggestion(suggestion)} for ${suggestion.block} · ${outcome}${missing}`;
+      return `  Suggestion ${suggestion.id}: ${describeSuggestion(suggestion)} for ${suggestion.block} · ${outcome}${missing}`;
     }),
   ];
 

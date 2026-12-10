@@ -62,7 +62,7 @@ export const PLANNER_MODEL: readonly EntityType[] = [
     rules: [
       'list_new_blocks shows blocks no discussion is about yet. fill_prompt fills one of the schema’s prompts for a block. find_related shows the blocks, goals and accepted suggestions that share words with a block or any text; call it as often as you need while you write.',
       'Suggest every entity that carries a block further. A suggestion may leave fields empty when the block doesn’t say; read_discussions shows which are empty.',
-      'Each suggestion carries a sentence written to the person that moves it forward: say back what you understood, in their terms and with every value; ask for the one empty field that would most help it connect to the rest; and name a link when the prompt’s related list shows one. Add nothing the block, the values and that list do not hold.',
+      'A comment that carries suggestions is your one reading of the block, written to the person: what you understood, in their terms; what each suggestion would record; any link the prompt’s related list or find_related shows; and at most one question, for the empty field that would most help it connect. One reading, not one per suggestion; a second reading, as its own comment, only when the block could mean clearly different things. Add nothing the block, the values and that list do not hold.',
       'Only the person decides on a suggestion (accepted, declined or later), in the planner. read_discussions shows their decisions and replies.',
     ],
   },

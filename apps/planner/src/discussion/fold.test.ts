@@ -26,8 +26,6 @@ const opening = () =>
         {
           block: 'b1',
           tag: 'person',
-          sentence:
-            'This one is about your mom. Should I keep her in your planner as a person, your mother?',
           values: { name: 'Mom', relation: 'mother' },
         },
       ],
@@ -70,8 +68,6 @@ describe('the fold', () => {
         {
           block: 'b1',
           tag: 'person',
-          sentence:
-            'This one is about your mom. Should I keep her in your planner as a person, your mother?',
           values: { name: 'Mom' },
         },
       ],
@@ -142,8 +138,8 @@ describe('the checks', () => {
         EMPTY_DISCUSSIONS,
         {
           blocks,
-          text: '',
-          suggestions: [{ block, tag: 'question', sentence: 'This is a question.', values: {} }],
+          text: 'This reads as a question. Is it one?',
+          suggestions: [{ block, tag: 'question', values: {} }],
         },
         newId,
       );
