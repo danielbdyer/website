@@ -26,16 +26,16 @@ const goToBlock = (entry: Entry, blockId: string): void => {
   revealBlock([blockId, ...ancestors.map((ancestor) => ancestor.id)]);
 };
 
-/** Closes the palette and runs a result: its command, or going to where it is. */
+/** Runs a result, its command or going to where it is, then closes the palette. It closes last, so
+ *  a view it opens is known to be the palette's while it changes (src/app/recording.ts). */
 export const runEntry = (entry: Entry, query: string): void => {
   const store = useStore.getState();
-  store.setPalette(false);
   // Going somewhere means out from under the review sheet, if it is up.
   if (entry.command !== 'review') store.setReviewOpen(false);
-  if (entry.kind === 'command') {
-    COMMANDS[entry.command ?? '']?.(query);
-    return;
+  if (entry.kind === 'command') COMMANDS[entry.command ?? '']?.(query);
+  else {
+    if (entry.view) store.setView(entry.view);
+    if (entry.blockId) goToBlock(entry, entry.blockId);
   }
-  if (entry.view) store.setView(entry.view);
-  if (entry.blockId) goToBlock(entry, entry.blockId);
+  store.setPalette(false);
 };

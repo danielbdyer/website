@@ -5,8 +5,11 @@
 // event. Once the planner is shared (src/sync), loading and changes from the server go through the
 // sync, and each event written is passed to the sync as it is appended. Discussions are folded separately
 // from the document (src/discussion); the person's decisions and replies are appended through `discuss`.
+// What the planner showed and what the person opened are appended through `record`, and change neither
+// (src/retrieval).
 
 import { EMPTY_DISCUSSIONS, foldDiscussion, isDiscussionEvent } from '../discussion/fold';
+import { isShownOrOpened } from '../retrieval/events';
 import type { DiscussionState } from '../discussion/types';
 import type { DeviceView, SyncPort } from '../sync/client';
 import type { AppData } from '../types';
@@ -43,6 +46,9 @@ export interface LogAdapter extends PlannerStorage {
   /** Appends a discussion event that `write` makes, such as the person's decision, and applies it at
    *  once. An event of another kind is refused. */
   readonly discuss: (write: (who: Attribution, at: string) => NewEvent) => Promise<void>;
+  /** Appends what the planner showed or what the person opened, which `write` makes. It changes
+   *  neither the planner nor its discussions. An event of another kind is refused. */
+  readonly record: (write: (who: Attribution, at: string) => NewEvent) => Promise<void>;
 }
 
 export interface LogOptions {
@@ -255,6 +261,15 @@ const discuss = async (
   await append(context, event);
 };
 
+const record = async (
+  context: Context,
+  write: (who: Attribution, at: string) => NewEvent,
+): Promise<void> => {
+  const event = write(context.state.who, context.now());
+  if (!isShownOrOpened(event)) throw new Error(`${event.kind} is not a retrieval or an opening.`);
+  await append(context, event);
+};
+
 const withAttribution = <T>(context: Context, who: Attribution, act: () => T): T => {
   const { state } = context;
   const before = state.who;
@@ -305,5 +320,6 @@ export const logAdapter = (opening: Promise<LogStore>, options: LogOptions = {})
     exportLog: () => exportLog(context),
     discussions: () => context.state.discussions,
     discuss: (write) => discuss(context, write),
+    record: (write) => record(context, write),
   };
 };

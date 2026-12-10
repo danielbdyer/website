@@ -7,6 +7,8 @@ import { logAdapter, type PlannerStorage } from './adapter';
 import {
   changedEvent,
   discussionDecidedEvent,
+  draftedEvent,
+  retrievalSurfacedEvent,
   discussionOpenedEvent,
   parsePlannerEvent,
 } from './events';
@@ -116,6 +118,28 @@ describe('the log adapter', () => {
     expect(last).toMatchObject(who);
     expect(() => parsePlannerEvent(last)).not.toThrow();
     expect(() => parsePlannerEvent({ ...last, because: undefined })).toThrow(/INV-FAB-011/);
+  });
+
+  it('records what was shown without changing the planner, and refuses other events', async () => {
+    const factory = fresh();
+    const storage = logAdapter(openTestLog(factory));
+    await storage.load();
+    await storage.save(planner(''));
+    await storage.record((who, at) =>
+      retrievalSurfacedEvent(who, at, {
+        id: 'r1',
+        shownIn: 'search',
+        query: 'cello',
+        candidates: [],
+      }),
+    );
+    await expect(
+      storage.record((who, at) => draftedEvent(who, at, 'week:mon', 'x')),
+    ).rejects.toThrow(/not a retrieval or an opening/);
+    const events = await storage.exportLog();
+    expect(events.at(-1)).toMatchObject({ kind: 'retrieval.surfaced', actor: 'author:danny' });
+    const reopened = logAdapter(openTestLog(factory));
+    expect(await reopened.load()).toEqual(planner(''));
   });
 
   it('calls onPersisted with each step once it is committed', async () => {

@@ -7,6 +7,7 @@ import { Modal } from '../Modal';
 import { PaletteFoot } from './PaletteFoot';
 import { PaletteInput } from './PaletteInput';
 import { PaletteList } from './PaletteList';
+import { noteQuery, recordChoice } from './record';
 import { entriesOf, numberRows, rowId, stepRow } from './rows';
 import { runEntry } from './run';
 import { useSelectedRowInView } from './useSelectedRowInView';
@@ -29,10 +30,13 @@ export function PaletteBox() {
   const type = (value: string) => {
     setQuery(value);
     setIndex(0);
+    noteQuery(value);
   };
   const choose = (row: number) => {
     const entry = flat[row];
-    if (entry) runEntry(entry, query);
+    if (!entry) return;
+    recordChoice(entry, query, groups);
+    runEntry(entry, query);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

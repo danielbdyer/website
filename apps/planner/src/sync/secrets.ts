@@ -57,7 +57,9 @@ export const toShareable = (event: NewEvent): NewEvent | undefined => {
     case 'schema.chosen':
     case 'discussion.opened':
     case 'discussion.commented':
-    case 'discussion.decided': {
+    case 'discussion.decided':
+    case 'retrieval.surfaced':
+    case 'planner.opened': {
       return event;
     }
   }

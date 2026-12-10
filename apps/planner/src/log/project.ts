@@ -67,6 +67,11 @@ export const fold = (state: Projection, event: PlannerEvent): Projection => {
     case 'discussion.decided': {
       return { ...state, discussions: foldDiscussion(state.discussions, event), step };
     }
+    // What was shown and opened never changes the planner or its discussions (INV-PLN-014).
+    case 'retrieval.surfaced':
+    case 'planner.opened': {
+      return { ...state, step };
+    }
   }
 };
 

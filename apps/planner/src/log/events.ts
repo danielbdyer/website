@@ -14,6 +14,7 @@ import {
   type NewComment,
   type Schema,
 } from '../discussion/types';
+import { openingShape, retrievalShape, type Opening, type Retrieval } from '../retrieval/types';
 import type { Op } from './ops';
 
 /** The space every planner event belongs to: the person who writes the planner. */
@@ -88,15 +89,25 @@ const plannerUnion = z.discriminatedUnion('kind', [
       decision: z.enum(DECISION_KINDS),
     }),
   }),
+  /** What search or the review panel showed the person from memory (src/retrieval). */
+  eventEnvelope.extend({ kind: z.literal('retrieval.surfaced'), payload: retrievalShape }),
+  /** The person opening a page, an archived week, or a result from search. */
+  eventEnvelope.extend({ kind: z.literal('planner.opened'), payload: openingShape }),
 ]);
 
-/** Event kinds only the person may write (INV-PLN-009). */
-const PERSON_ONLY: ReadonlySet<string> = new Set(['schema.chosen', 'discussion.decided']);
+/** Event kinds only the person may write, with the invariant that says so. */
+const PERSON_ONLY: ReadonlyMap<string, string> = new Map([
+  ['schema.chosen', 'INV-PLN-009'],
+  ['discussion.decided', 'INV-PLN-009'],
+  ['retrieval.surfaced', 'INV-PLN-015'],
+  ['planner.opened', 'INV-PLN-015'],
+]);
 
 const isPerson = (actor: string): boolean => actor.startsWith('author:');
 
-/** Schema for a planner event. An agent's event must have a `because` (INV-FAB-011), and only the
- *  person decides or chooses a schema (INV-PLN-009). */
+/** Schema for a planner event. An agent's event must have a `because` (INV-FAB-011). Only the person
+ *  decides or chooses a schema (INV-PLN-009), and only the person's devices record what they showed
+ *  and what was opened (INV-PLN-015). */
 export const plannerEventSchema = plannerUnion.superRefine((event, ctx) => {
   if (isAgent(event.actor) && !event.because) {
     ctx.addIssue({
@@ -105,11 +116,12 @@ export const plannerEventSchema = plannerUnion.superRefine((event, ctx) => {
       message: `INV-FAB-011: an agent event must have a because; ${event.kind} by ${event.actor} has none`,
     });
   }
-  if (PERSON_ONLY.has(event.kind) && !isPerson(event.actor)) {
+  const invariant = PERSON_ONLY.get(event.kind);
+  if (invariant !== undefined && !isPerson(event.actor)) {
     ctx.addIssue({
       code: 'custom',
       path: ['actor'],
-      message: `INV-PLN-009: only the person writes ${event.kind}; this one is by ${event.actor}`,
+      message: `${invariant}: only the person writes ${event.kind}; this one is by ${event.actor}`,
     });
   }
 });
@@ -212,6 +224,18 @@ export const discussionDecidedEvent = (
   ...envelope(who, at),
   kind: 'discussion.decided',
   payload: { discussion, suggestion, decision },
+});
+
+export const retrievalSurfacedEvent = (
+  who: Attribution,
+  at: string,
+  retrieval: Retrieval,
+): NewEvent => ({ ...envelope(who, at), kind: 'retrieval.surfaced', payload: retrieval });
+
+export const plannerOpenedEvent = (who: Attribution, at: string, opening: Opening): NewEvent => ({
+  ...envelope(who, at),
+  kind: 'planner.opened',
+  payload: opening,
 });
 
 /** Parses unknown input as one planner event, or throws listing every issue. */

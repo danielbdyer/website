@@ -7,8 +7,10 @@ import { create } from 'zustand';
 import {
   discussionCommentedEvent,
   discussionDecidedEvent,
+  retrievalSurfacedEvent,
   schemaChosenEvent,
 } from '../../log/events';
+import { reviewRetrieval } from '../../retrieval/shown';
 import { reviewQueue } from '../../discussion/review';
 import type { DecisionKind, DiscussionState } from '../../discussion/types';
 import { onDiscussionsChange, storage } from '../../storage';
@@ -27,7 +29,11 @@ export const usePanel = create<Panel>()((set) => ({
   openTime: '',
   open: () => {
     const now = new Date().toISOString();
-    set({ ids: reviewQueue(storage.discussions(), now).map(({ id }) => id), openTime: now });
+    const ids = reviewQueue(storage.discussions(), now).map(({ id }) => id);
+    set({ ids, openTime: now });
+    // What the panel shows is recorded as one retrieval (EPIC.md Phase 5, INV-PLN-016).
+    const retrieval = reviewRetrieval(crypto.randomUUID(), ids);
+    void storage.record((who, at) => retrievalSurfacedEvent(who, at, retrieval));
   },
   close: () => set({ ids: null }),
 }));
