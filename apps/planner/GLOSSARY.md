@@ -21,7 +21,7 @@ These are the names the planner's code, its documents and its agent-facing text 
 ## How it is stored
 
 - **Log.** The device's list of events, in IndexedDB. The planner is computed from it.
-- **Event.** One record in the log: `planner.seeded` (the first document), `planner.changed` (a list of ops), `planner.drafted` (a draft's text), or one of the discussion events below. Each event has an actor, a time and, for an agent, a `because`.
+- **Event.** One record in the log: `planner.seeded` (the first document), `planner.changed` (a list of ops), `planner.drafted` (a draft's text), or one of the discussion, retrieval and opening events below. Each event has an actor, a time and, for an agent, a `because`.
 - **Op.** One change to the document: `set`, `unset`, `insert`, `move` or `remove`. A path addresses list items by id, not by position.
 - **Step.** An event's position in one device's log.
 - **Projection.** The planner computed from the log up to a step.
@@ -67,3 +67,14 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Waiting.** A discussion is waiting on the person when an agent spoke last, or a suggestion has no decision, or a suggestion put off with later is due again.
 - **Faded.** A waiting discussion whose last comment or decision is more than fourteen days old. It is not shown.
 - **Review panel.** The panel, opened from the sidebar, that shows at most three waiting discussions.
+
+## What it shows and what is used
+
+- **Retrieval.** What the planner showed the person from memory at one moment, in order: a search's results, or the discussions the review panel showed (`retrieval.surfaced`). The fabric uses the same word for the same thing.
+- **Candidate.** One thing a retrieval showed. Its rank is its place in the retrieval's list, counting from 1.
+- **Target.** Something the person can open: a block, a page, an archived week or a task on a Gantt page, named by its kind and id.
+- **Opening.** The person opening a target (`planner.opened`): a page or an archived week, or a result chosen in search. An opening from search names its retrieval.
+- **Use.** A later act that names a candidate: an opening from a search retrieval, or a decision or reply in a discussion the review panel showed. A use is never written as an event; it is read from these.
+- **Answered.** A discussion the review panel showed, in which the person decided on a suggestion or replied before the panel next opened.
+- **Missed.** An opening that no retrieval led to: the person found it some other way, such as the sidebar or a link. The fabric counts missed the same way.
+- **R(t).** The number of search retrievals in which the person opened something first written at least a day before. The fabric's measure of whether memory compounds, counted for the planner.

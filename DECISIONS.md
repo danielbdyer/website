@@ -195,3 +195,28 @@ The schema is data. The code that checks, folds and shows discussions (`apps/pla
 - *"Annotation" as the name.* Rejected by Danny for "discussion".
 
 **Reopens when.** Comparing two schemas over the same blocks needs more than anchors and decisions; or Danny wants a reader that runs without a session.
+
+## D-012 · Recording what the planner shows from memory and what the person opens
+
+**Decision.** The planner's log gains two event kinds, separate from the planner document and from discussions, which they never change:
+
+- `retrieval.surfaced`: what the planner showed the person from memory, with an id, where it was shown (`search` or `review`), the query for search, and the candidates in the order shown. Search records once each time the palette is used, when it closes after something was typed or when a result is chosen; its candidates are the blocks, pages, archived weeks and tasks it listed, never its commands. The review panel records when it opens, naming the discussions it shows.
+- `planner.opened`: the person opened a page, an archived week, or a result from search. An opening from search names its retrieval.
+
+Only the person writes either one; an event of these kinds by any other actor is refused at the event schema, as decisions are (INV-PLN-015, D-011). A use is never written. It is read from later events. An opening that names a retrieval and one of its candidates is a use, and so is the person's decision or reply in a discussion the panel showed, made before the panel next opens. The measures are a pure fold over the log (`apps/planner/src/retrieval/measure.ts`), and agents read them through the MCP tool `read_retrievals`.
+
+**Because.** Danny asked on 2026-12-10 for the primitives of this medium at scale, defined well enough that experiments can run on top of them, and approved recording these first. Five of the seven primitives were already in the log (block, anchor, comment and suggestion, decision, schema). The other two, what was shown and what was used, can't be recovered later: what search listed on a given day is gone once the screen changes. Every experiment the planner might run later (replaying a schema over past blocks, comparing two rankings) is scored against what Danny was shown and what he did next, so the record has to start before the experiments do. This is D-001 for the planner: the instrument before the feature. The event kind and its fields follow the fabric's (`retrieval.surfaced`, INV-FAB-010) and its rule that use is read from later acts and never declared.
+
+A candidate has no rank field, as the fabric's does. Its rank is its place in the list, so a rank can't disagree with the order.
+
+**Alternatives.**
+
+- *Record every view, scroll and keystroke.* Rejected: most of it says nothing about what memory gave back. It would also fill the log faster than writing does. Openings are recorded; scrolling and typing are not.
+- *A separate analytics store outside the log.* Rejected: it would need its own sync and its own export. The fabric could not read it as it reads the rest of the log.
+- *A `used` event the planner writes when it decides something was used.* Rejected: a use is the person's later act, already in the log or written as an opening. An event that says "used" would be the planner's guess written down as fact. D-001 made the same choice for the fabric.
+- *Derive what was shown later, by running search again over an old planner.* Rejected: search's ranking will change. The review panel's choice depends on the time and on what was waiting. A rerun shows what search would show now.
+- *Design the experiments first.* Rejected: they need the data this records, and nothing records it yet.
+- *Record each query while it is typed.* Rejected: it puts an append on the typing path of the palette for little gain. The query search closes on is recorded; the ones before it are held (EPIC.md).
+- *"Offer" as the name.* Proposed in the session and dropped: the fabric already calls this a retrieval (AGENTS.md directive 12).
+
+**Reopens when.** A measure needs a use that opening, deciding and replying don't show; or the log grows faster from retrievals than from writing.

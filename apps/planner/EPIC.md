@@ -161,6 +161,44 @@ Three things are kept apart in the log:
 
 *Next:* comparing two schemas over the same blocks. An agent reads, with schema B, blocks that were already discussed under schema A, and its suggestions are compared with Danny's decisions and with what he used later.
 
+### Phase 5 · Retrievals and use *(started 2026-12-10)*
+
+Danny's question on 2026-12-10: what are the primitives for working with this medium at scale, the "amino acids" of taking something in, considering it and using it, defined well enough that experiments can run on top of them. There are seven. In the planner's words:
+
+| Primitive | What it is | In the planner |
+|---|---|---|
+| Mark | Something the person wrote | A block |
+| Referent | What a claim is about | An anchor: a block's id, with its text quoted |
+| Claim | What someone thinks a mark means | A comment, or a suggestion in one |
+| Verdict | The person's answer to a claim | A decision |
+| Lens | A way of reading marks | A schema |
+| Retrieval | What the planner showed the person from memory, in order | `retrieval.surfaced` (new) |
+| Use | A later act that names something shown | Read from an opening, a decision or a reply (new) |
+
+The first five have existed since Phase 4. Retrieval and use are new, and they are the only two that can't be rebuilt later. What search listed on a given day, or which discussions the panel showed, is gone once the screen changes. Everything else is in the log and a new reader can compute it again. So this phase records them first. The planner at any moment is a fold over these events, so an experiment can replay a lens over past marks and score it against the decisions and uses that followed (5.4), with nothing shown to Danny.
+
+"Retrieval" is the fabric's word (`CORPUS.md` §3, INV-FAB-010). The planner uses it, and no new word for the same thing (AGENTS.md directive 12).
+
+**5.1 Recording what's shown and what's opened** *(this change; `DECISIONS.md` D-012)*.
+
+- **A retrieval** (`retrieval.surfaced`) is written when search or the review panel shows something from memory. It holds an id, where it was shown (`search` or `review`), the query for search, and the candidates in the order shown. A candidate's rank is its place in that order, counting from 1.
+  - Search records once each time the palette is used: when it closes after something was typed, or when a result is chosen. Its candidates are the blocks, pages, archived weeks and tasks it listed, never its commands. Nothing is recorded while Danny types.
+  - The review panel records when it opens, naming the discussions it shows: at most three (INV-PLN-012), and none when there's nothing waiting.
+- **An opening** (`planner.opened`) is written when Danny opens a page or an archived week, or chooses a result in search. An opening from search names its retrieval. Going back to this week, or to the guide, is not recorded.
+- **A use is never written.** It is read from what came after, as in the fabric. A search retrieval was used when an opening names it and one of its candidates. A discussion the panel showed was answered when Danny decided on one of its suggestions or replied in it before the panel next opened.
+- **Only Danny's devices write them** (INV-PLN-015), and they never change the planner or its discussions (INV-PLN-014). An agent's retrievals over MCP are held.
+- **The measures** are a pure fold over the log (`src/retrieval/measure.ts`), the planner's version of the fabric's `compounding()`. For search: retrievals, how many were used, the rate, hit@3, mean reciprocal rank, and recent queries where nothing was opened. For review: how many discussions it showed and how many were answered. Openings that no retrieval led to are counted as the fabric counts them, as missed: found some other way, such as the sidebar or a link. And R(t) itself: search retrievals where Danny opened something first written at least a day before, with a series by week, so its slope can be read. An agent reads all of it with the MCP tool `read_retrievals`.
+
+*Done when:* a search on Danny's device, with a result chosen or not, lands in the log as one retrieval, with an opening when he chose; opening the review panel lands as one retrieval naming what it showed; `read_retrievals` reports both over MCP; and INV-PLN-014 to 017 hold.
+
+**After 5.1**, each step starts when its trigger fires.
+
+- **5.2 Anchors inside a block and beyond one.** A claim about a phrase in a block, a picture, or a whole page. The shape follows the W3C Web Annotation selectors: the quoted text with what comes before and after it, so the anchor still finds its place after edits around it. *Trigger:* the first discussion that needs to point at less than a whole block.
+- **5.3 Claims beyond tags.** A link between two blocks, a summary of several, a claim about another claim. Each is a suggestion Danny decides on, as tags are. *Trigger:* an agent needing to say "these two are the same thread" and having no way to.
+- **5.4 Shadow runs.** Replay a schema or a search ranking over past blocks and retrievals, keep what it would have suggested or shown apart from the log Danny sees, and score it against his decisions and what he opened. Phase 4's *next*, comparing two schemas, is one of these. *Trigger:* fifty search retrievals, or a second schema with discussions under it.
+- **5.5 Interleaving.** To compare two rankings with Danny for real, merge their lists into one and credit the ranking whose result he opened. One person can't be split into two groups for a test, and interleaving needs no split. *Trigger:* a shadow run that finds a ranking worth trying.
+- **5.6 Intake beyond typing.** A voice note, a photo or something forwarded arrives as a block that says where it came from, so marks, claims and decisions work on it as on typed ones. *Trigger:* Danny capturing by voice or from a share sheet.
+
 ### Alongside, from now — Making it Danny's
 
 At agent speed, in small diffs, each toward something Danny needs:
@@ -179,7 +217,7 @@ Every harvested file a change touches carries the notice that it was modified (s
 ## Held, each with what would end the wait
 
 - **The name.** `planner` is a placeholder. *Trigger:* Danny's word.
-- **Event kinds beyond the generic change.** *Trigger:* the first reader, an agent or the fabric, that needs meaning a block diff doesn't carry. *Fired 2026-12-10 for discussions (Phase 4, D-011); the document's own changes stay generic.*
+- **Event kinds beyond the generic change.** *Trigger:* the first reader, an agent or the fabric, that needs meaning a block diff doesn't carry. *Fired 2026-12-10 for discussions (Phase 4, D-011), and again for retrievals and openings (Phase 5, D-012); the document's own changes stay generic.*
 - **A conflict policy finer than block by block.** Two devices editing the same item at once: the later edit, in the log's order, wins that item. *Trigger:* the first conflict that's actually felt.
 - **Undo across devices.** Undo steps back through whole snapshots of this device's planner, so undoing just after another device's change can take that change back too. *Trigger:* undo making a remote change disappear, once, for real.
 - **Two tabs offline.** Each tab sends what it wrote, but a tab that closes offline leaves its unsent changes to the next tab that opens; one that had already moved its floor past them can miss them until they're found in the local log. *Trigger:* a lost change traced to two tabs.
@@ -202,6 +240,10 @@ Every harvested file a change touches carries the notice that it was modified (s
 - **An agent's name checked by the server.** An agent names itself (`agent:<name>`) in what it writes; nothing checks the name against the OAuth client. *Trigger:* an agent Danny didn't connect writing in his planner, or two clients that need to be told apart for sure.
 - **Choosing a schema in the planner.** The review panel shows a proposed schema with a button to use it; there's no editor for schemas in the planner. *Trigger:* Danny wanting to change a schema himself.
 - **Undo from Claude.** An agent edit is one event, but no tool takes it back yet. *Trigger:* Danny wanting to undo an agent edit from a Claude client.
+- **The queries typed on the way.** Search records the query it closed on, not the ones Danny typed and changed before it. *Trigger:* a missing name for a page that only the earlier queries would show.
+- **Names a page is also found by.** `read_retrievals` lists recent searches where nothing was opened; an agent could propose another name for a page from them (the fabric's aliases). *Trigger:* the same words searched twice with nothing opened.
+- **An agent's retrievals.** The MCP tools `search` and `list_new_blocks` show an agent things from memory. What it cites or edits next would be its use. *Trigger:* comparing how agents and Danny find things, or the fabric reading the planner's retrievals.
+- **Use beyond opening and answering.** Reading a page for a while, copying from it, or editing what search found are uses too. *Trigger:* a measure that opening and answering can't explain.
 - **The budget on this machine.** The container that measured Phase 2 misses 16 ms by about 2 ms on every build, the one before the sync included (see "With the sync"). *Trigger:* a measurement on Danny's own machine, or a container that measures as the earlier one did.
 
 ---
@@ -223,3 +265,7 @@ Every harvested file a change touches carries the notice that it was modified (s
 | INV-PLN-011 | Discussions never change the planner document | the property test in `src/discussion/machinery.test.ts` |
 | INV-PLN-012 | The review shows at most three discussions, never one that has faded, and no count of what's waiting | `src/discussion/review.test.ts` |
 | INV-PLN-013 | An agent's comment that uses a refused phrasing is not written | `src/discussion/changes.test.ts` |
+| INV-PLN-014 | Retrievals and openings never change the planner or its discussions | the property test in `src/retrieval/events.test.ts` |
+| INV-PLN-015 | Only the person writes retrievals and openings: one by any other actor is refused at the event schema | `src/log/events.ts`; `src/retrieval/events.test.ts` |
+| INV-PLN-016 | A retrieval names what was shown, in the order shown: search's listed results without its commands, or the review panel's discussions | `src/retrieval/shown.test.ts` |
+| INV-PLN-017 | A use is never written; it is read from a later opening, decision or reply | the event schema has no use event; `src/retrieval/measure.test.ts` |
