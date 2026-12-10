@@ -220,3 +220,24 @@ A candidate has no rank field, as the fabric's does. Its rank is its place in th
 - *"Offer" as the name.* Proposed in the session and dropped: the fabric already calls this a retrieval (AGENTS.md directive 12).
 
 **Reopens when.** A measure needs a use that opening, deciding and replying don't show; or the log grows faster from retrievals than from writing.
+
+## D-013 · Danny's answers on what the earlier versions add
+
+**Decision.** On 2026-12-10 Danny answered the questions that reading `living-graph`, `dyerverse` and `cathedrals` raised (`apps/planner/EPIC.md`, "What the earlier versions add"):
+
+- **The 35 types of his 2025 entity model come in, all of them** ("We can bring in the 35 types"). They go to his planner as one schema through `define_schema`, and live in its log, not in git.
+- **A tag is not a node, for now** ("since that seems like something that could be added later").
+- **Task lists and calendars stay.** `living-graph`'s Article VII, which leaves them out, is not followed.
+- **`cathedrals` Decision 23 is dropped** ("in favor of the other two"). Its rule was that attention is never stored. The fabric (INV-FAB-010) and the planner (D-012) record what was shown and what was opened.
+- **The time Danny spends with something he opened may count as his use of it**, for his own analysis ("Either is fine for me"). Nothing records it yet; it is held in the epic. The house's refusal of reading time and session length as metrics on people still holds for the site and its visitors.
+- **Table and bulk views wait** ("It's not necessarily important to worry about the table views right now").
+
+**Because.** Danny asked for the earlier versions at full volume, expecting his direction where they converge, and the choices where they disagreed with the planner or the house were his to make. The refusal of reading time was written about measuring people. Here the person measured is the one asking, for his own reading of his own use.
+
+**Alternatives.**
+
+- *Pick a few of the 35 types first.* He chose all of them. A schema is data, so a later one can drop any type.
+- *Commit the types to the code as a second starter schema.* Not done: `dyerverse` is private, this repository is public, and `DYERVERSE.md` leaves the visibility of the lineage's documents to Danny's word.
+- *Keep Decision 23.* Rejected: use can't be measured without recording what was shown.
+
+**Reopens when.** Danny wants the types in the code; a tag needs a page of its own; or a measure needs the time spent.

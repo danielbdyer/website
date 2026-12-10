@@ -252,10 +252,10 @@ Danny linked three earlier repositories on 2026-12-10 and asked for what they of
 - A field that points at another node, one or several, and fields for a web address and a scale (`dyerverse` `ENTITY_MODEL_DISCUSSION.md:68-149`). JSON-LD needs it to write `@id` links. This ends the wait on the held "field that points at another block".
 - Typed links with an origin (declared, discovered or emergent) and an optional note, with rules per kind, such as no cycles in "version of" (`living-graph` `src/domain/relation.ts:13-23`, `bootstrap.md:703-708`). The kinds come from the engine's set (`cathedrals` `ACCEPTANCE.md:123`), not a new list.
 - Inherited fields: a tag can extend another and take its fields, as Tana's tags and Schema.org's types do, with a base tag as `schema:Thing` (`dyerverse` `ENTITY_MODEL_DISCUSSION.md:54-64, 157-158`).
-- Types as nodes: a tag is a node that can be opened, linked and extended, and a type is an "is a" link (`cathedrals` Decision 30, `docs/architecture/DECISIONS.md:752`, `src/app/services/recognize.ts:26`). Whether a tag is a node is Danny's decision.
+- Types as nodes: a tag is a node that can be opened, linked and extended, and a type is an "is a" link (`cathedrals` Decision 30, `docs/architecture/DECISIONS.md:752`, `src/app/services/recognize.ts:26`). Danny's answer on 2026-12-10: not for now, since it can be added later (D-013). It is held below.
 - Changing a node's type keeps its id (`living-graph` `bootstrap.md:579`, `CONSTITUTION.md:374`).
 - Matching a name to a node that already exists, by exact name, other name, last name, first name or normalized text, each with a score (`cathedrals` `src/app/services/resolver.ts:64-139`), so a suggestion points at the person node Danny already has.
-- Danny's 2025 type list, about 35 types with fields, written for Tana (`dyerverse` `ENTITY_MODEL_DISCUSSION.md:68-149`; its Section VI, lines 184-193, is the 2025 plan for Tana and matches steps 2 and 4). Sent through `define_schema` it becomes a schema he can choose, and once discussions run under it, 5.4's trigger fires. Some types are intimate; he picks which to keep.
+- Danny's 2025 type list: 35 types with fields, written for Tana (`dyerverse` `ENTITY_MODEL_DISCUSSION.md:68-149`; its Section VI, lines 184-193, is the 2025 plan for Tana and matches steps 2 and 4). Danny chose on 2026-12-10 to bring all 35 in (D-013). They go to his planner as one schema through `define_schema`, with v0 as its parent and v0's prompts, so that comparing the two compares only their tags. The schema stays out of git: `dyerverse` is private, and `DYERVERSE.md` leaves the lineage's visibility to Danny. The fields every type shares in the 2025 model (name, description, layer, domain, the three states, related entities) wait for inherited fields, above. A field that points at another type is a text field of names until a field can point at a node. Once discussions run under the schema, 5.4's trigger fires.
 - An import from Tana, private by default (`cathedrals` `NORTH_STAR.md:468`).
 
 **Step 5, tables and bulk fill.**
@@ -278,7 +278,11 @@ Danny linked three earlier repositories on 2026-12-10 and asked for what they of
 - The canvas, its layout and minimap (`living-graph`): the sky already holds it, and the planner is an outliner. A data layer that waits for the server before the screen changes (`living-graph` `components/data-layer.md:114-118`): INV-PLN-004.
 - The LDP format and its parsers, the keyword prompts, the DSPy backend, Effect, Vectorize and the engine's other runtime: the house kept them as lineage, and the planner's log, schemas and agents do these jobs. A third list of link kinds, and the engine's metabolic names: directive 12.
 
-Three tensions to name, not settle: `living-graph`'s Article VII (`CONSTITUTION.md:184-190`) leaves out task lists and calendars, which the planner holds. `cathedrals` Decision 23 says attention is never stored, and 5.1 stores what was shown and opened, as the fabric does. And the house refuses reading time as a measure (`DYERVERSE.md:178`; `dyerverse` `TECHNICAL_MANIFESTO.md:237-241`), so it is no longer among the held uses.
+Three tensions were named here, and Danny settled them on 2026-12-10 (D-013):
+
+- `living-graph`'s Article VII (`CONSTITUTION.md:184-190`) leaves out task lists and calendars. The planner keeps both.
+- `cathedrals` Decision 23 says attention is never stored. It is dropped: 5.1 stores what was shown and opened, as the fabric does.
+- The house refuses reading time as a metric on people (`DYERVERSE.md:178`; `dyerverse` `TECHNICAL_MANIFESTO.md:237-241`). In the planner, the time Danny spends with something he opened may count as his use of it, for his own analysis. It is held below. The refusal still holds for the site's visitors.
 
 ### Alongside, from now — Making it Danny's
 
@@ -324,7 +328,8 @@ Every harvested file a change touches carries the notice that it was modified (s
 - **The queries typed on the way.** Search records the query it closed on, not the ones Danny typed and changed before it. *Trigger:* a missing name for a page that only the earlier queries would show.
 - **Names a page is also found by.** `read_retrievals` lists recent searches where nothing was opened; an agent could propose another name for a page from them (the fabric's aliases). *Trigger:* the same words searched twice with nothing opened.
 - **An agent's retrievals.** The MCP tools `search` and `list_new_blocks` show an agent things from memory. What it cites or edits next would be its use. *Trigger:* comparing how agents and Danny find things, or the fabric reading the planner's retrievals.
-- **Use beyond opening and answering.** Copying from what search found, or editing it, are uses too. Time spent reading is not counted: the house refuses it as a measure (`DYERVERSE.md:178`). *Trigger:* a measure that opening and answering can't explain.
+- **Use beyond opening and answering.** Copying from what search found, or editing it, are uses too. So is the time Danny spends with something he opened, which D-013 allows for his own analysis. It can be read from the openings already recorded, as the time until the next opening, with a limit for a planner left open. *Trigger:* a measure that opening and answering can't explain.
+- **A tag as a node.** A tag that can be opened, linked and extended, with a type as an "is a" link (`cathedrals` Decision 30). Danny said not for now (D-013). *Trigger:* Danny's word, or a tag that needs a page of its own.
 - **The budget on this machine.** The container that measured Phase 2 misses 16 ms by about 2 ms on every build, the one before the sync included (see "With the sync"). *Trigger:* a measurement on Danny's own machine, or a container that measures as the earlier one did.
 
 ---
