@@ -13,8 +13,10 @@ import { eventsOf, exportOf } from '../src/fabric/export';
 import { folderOf } from '../src/fabric/render';
 import {
   answer,
+  answerEach,
   append,
   readClientMessage,
+  readClientMessages,
   sharedEvents,
   welcome,
   type Reply,
@@ -237,6 +239,47 @@ describe('the shared log, as the server keeps it', () => {
       },
     ]);
     expect(store.head()).toBe(0);
+  });
+});
+
+describe('the sync door, for a device that sends a request', () => {
+  it('answers a request as a socket that opens, sends its messages and closes', () => {
+    const store = memoryStore();
+    append(store, toPieces('phone', 1, note('a')));
+    const replies = answerEach(store, [
+      { type: 'hello', device: 'relay', after: 0 },
+      { type: 'append', pieces: toPieces('relay', 1, note('b')) },
+    ]);
+    expect(replies.map((r) => [r.to, r.message.type])).toEqual([
+      ['sender', 'welcome'],
+      ['sender', 'shared'],
+      ['everyone', 'shared'],
+    ]);
+    expect(sharedPiecesIn(replies).map((p) => [p.seq, p.origin])).toEqual([
+      [1, 'phone'],
+      [2, 'relay'],
+    ]);
+  });
+
+  it('takes an append only after a hello, and an event sent again keeps its place', () => {
+    const store = memoryStore();
+    const event = { type: 'append', pieces: toPieces('relay', 1, note('a')) } as const;
+    const hello = { type: 'hello', device: 'relay', after: 0 } as const;
+    expect(messages(answerEach(store, [event])).map((m) => m.type)).toEqual(['refused']);
+    expect(store.head()).toBe(0);
+    answerEach(store, [hello, event]);
+    const again = answerEach(store, [hello, event]);
+    expect(again.map((r) => r.to)).toEqual(['sender', 'sender', 'sender']);
+    expect(store.head()).toBe(1);
+  });
+
+  it('reads a list of messages, and nothing from an empty list or one with a bad message', () => {
+    const hello = { type: 'hello', device: 'relay', after: 0 };
+    expect(readClientMessages(JSON.stringify([hello]))).toEqual([hello]);
+    expect(readClientMessages('[]')).toBeUndefined();
+    expect(readClientMessages(JSON.stringify(hello))).toBeUndefined();
+    expect(readClientMessages(JSON.stringify([hello, { type: 'goodbye' }]))).toBeUndefined();
+    expect(readClientMessages('not json')).toBeUndefined();
   });
 });
 

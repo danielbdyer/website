@@ -7,6 +7,9 @@
 // event, gives it the next seq, and sends its pieces to every device of the person, the sender included.
 // The sender treats its own event coming back as the acknowledgement. An event is never stored twice: if
 // a device sends an event again, the server sends it back with its existing seq to that device only.
+//
+// A device that can't hold a socket open, such as the relay, sends its messages to the sync door
+// (`POST /sync`) as a list, and receives its replies as a list.
 
 import { z } from 'zod';
 import type { PlannerEvent } from '../src/log/events';
@@ -74,6 +77,13 @@ const parseJson = (text: string): unknown => {
 export const readClientMessage = (data: string | ArrayBuffer): ClientMessage | undefined => {
   const text = typeof data === 'string' ? data : new TextDecoder().decode(data);
   const read = clientShape.safeParse(parseJson(text));
+  return read.success ? read.data : undefined;
+};
+
+/** Parses the list of messages a request to the sync door carries, or returns undefined if the list is
+ *  empty or any message is not valid. */
+export const readClientMessages = (text: string): readonly ClientMessage[] | undefined => {
+  const read = z.array(clientShape).min(1).safeParse(parseJson(text));
   return read.success ? read.data : undefined;
 };
 
@@ -201,6 +211,17 @@ export const answer = (
     }
   }
 };
+
+/** Returns the replies to the messages of one request to the sync door, in order. A request is answered
+ *  as a socket that opens, sends them and closes would be, so an append is taken only after a hello. */
+export const answerEach = (store: Store, messages: readonly ClientMessage[]): readonly Reply[] =>
+  messages.reduce<{ readonly greeted: boolean; readonly replies: readonly Reply[] }>(
+    ({ greeted, replies }, message) => {
+      const now = greeted || message.type === 'hello';
+      return { greeted: now, replies: [...replies, ...answer(store, message, now)] };
+    },
+    { greeted: false, replies: [] },
+  ).replies;
 
 /** Returns the shared events after seq `after`, in order. From 0, this is the full export
  *  (DECISIONS.md D-009). */

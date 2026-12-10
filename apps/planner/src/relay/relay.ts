@@ -277,7 +277,8 @@ export const relayWrites = (
       return sheetWrites(state, command.sheet, now, newId);
     }
     case 'write': {
-      const said = `write ${String(command.paragraphs.length)} paragraphs to ${command.day}`;
+      const count = command.paragraphs.length;
+      const said = `write ${String(count)} ${count === 1 ? 'paragraph' : 'paragraphs'} to ${command.day}`;
       return [
         { said, events: [writeEvent(projection, command.day, command.paragraphs, now, newId)] },
       ];

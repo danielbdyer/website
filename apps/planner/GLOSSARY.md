@@ -41,7 +41,9 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Messages.** A device sends `hello` (its device id and the last seq it holds) and `append` (pieces). The server sends `welcome` (the length of the shared log), `shared` (pieces with their seq) and `refused` (an event it will not store, with the reason).
 - **Secrets.** The API keys a person enters in settings. They stay in the device's own log and are never sent to the server.
 - **PlannerRoom.** The Durable Object that holds one person's shared log. The class name stays as it is, because renaming a Durable Object class needs a migration.
-- **Tenant.** The person a request belongs to, read from Cloudflare Access.
+- **Tenant.** The person a request belongs to, read from Cloudflare Access: the email in the token Access signed, or for a service token, the person its client id is paired with.
+- **Service token.** A token the person issues in Cloudflare Access so a program can reach the planner's sync door as them without signing in. The relay uses one.
+- **Sync door.** `POST /sync`. It takes a list of messages and answers with a list, as a socket that opens, sends them and closes would be answered.
 
 ## How agents reach it
 
