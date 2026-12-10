@@ -254,6 +254,8 @@ A candidate has no rank field, as the fabric's does. Its rank is its place in th
 6. "The whole idea is to create an interface for the graph to help the agent to be as advanced with maintaining it on behalf of the user as possible, inclusive of hygiene and deduplication and continuous improvement over time as a cyclic property of its tilling of the soil. The stimulation, invigoration, digesting, composting, exhuming of new meaning can be a continuous yet very grounded and embodied process, and the agent and the MCP of the app represent a federated senatorial surface for representational commitment to the user's meaning overall."
 7. On seeing six suggestions with a sentence each: "I like somewhere between the second and third group of examples in that screenshot, but none of them completely hit for me 100%. I'd prefer a single robust agent interpretation than six competing ones."
 8. "You're okay to propose multiple competing sentence suggestions if you like if it's complex but I'd say I'd prefer quality over quantity." And: "I'd be interested in looking into @tobilu/qmd for the local and cloud processing of the embeddings for the search as well." And: "It could be an enhancement for Claude Code cloud or desktop sessions though, right? That way it could be progressive optimization."
+9. "Good, but you'd have to realize that it needs to be almost automatic. I'd say the agent should get better and better over time at predicting a likely outcome and then be able to move forward independently on high leverage and high confidence changes, only escalating when it is at a certain threshold of confidence or or sensitivity or what have you and they want to feel sure it would be right if they added it. Basically any new connections or inferences or information. If it's well-founded I would want to approve less and less of it over time based on the hit rate and the correlation with the confidence score."
+10. "Also I notice that we're proposing a state here - I would say it would be great if the agent could determine interlinked entities that reference one another or each other and represent that semi-visually so it's easily understood and accepted"
 
 He asked for these to be kept, with the agent's reflections, as "of critical importance to our codebase's future."
 
@@ -267,8 +269,8 @@ He asked for these to be kept, with the agent's reflections, as "of critical imp
 
 **What this commits the code to.** Every later step of the planner keeps these:
 
-1. *Agents propose; Danny decides.* Every change an agent makes to the meaning graph (a tag, a field, a link, a merge, a retirement) comes to him as a suggestion he accepts, declines or puts off. His writing stays as he wrote it.
-2. *Every proposal is one reading that shows its understanding and moves the meaning forward:* what the agent understood, what accepting would record, and the question or link that would help it connect (EPIC.md Phase 4, "One reading per comment").
+1. *Agents earn autonomy.* At first every change an agent makes to the meaning graph (a tag, a field, a link, a merge, a retirement) comes to Danny as a suggestion he accepts, declines or puts off. Each suggestion carries the agent's confidence. The planner measures how often he accepts at each confidence. As that hit rate shows an agent's confidence can be trusted, the agent applies well-founded, high-confidence changes itself, recorded as its own with a reason. He can undo any of them. Below his threshold, and for anything sensitive whatever the confidence, it still asks. The threshold and what counts as sensitive are his. His writing stays as he wrote it.
+2. *Every proposal is one reading that shows its understanding and moves the meaning forward:* what the agent understood, what accepting would record, and the question or link that would help it connect (EPIC.md Phase 4, "One reading per comment"). When the parts of a reading refer to one another, or to what already exists, the panel shows those links, so the shape of the reading can be taken in at a glance.
 3. *The graph is easy for an agent to read mid-thought.* Reading tools are read-only and cheap to call many times in one pass: `find_related`, `fill_prompt`, `read_discussions`, `search`, and the reading tools the node page will add.
 4. *Many agents, one record.* Each agent writes under its own name with a reason, into the one log. What any agent did can be read back.
 5. *Tending is a cycle.* Hygiene, merging duplicates, returning to declined or faded suggestions, and bringing old blocks back next to new ones all arrive as the same kind of proposal, at a pace his answers set.
@@ -279,9 +281,11 @@ He asked for these to be kept, with the agent's reflections, as "of critical imp
 **Alternatives.**
 
 - *Agents change the graph directly, with an undo.* Faster, but the graph would then hold the agents' reading instead of his, and he would audit their work instead of deciding.
-- *A process that tends in the background without asking.* It would produce more than he can read.
+- *A process that tends in the background without asking, from the start.* It would act before anything showed its judgment could be trusted. Autonomy comes from the measured hit rate, and grows with it.
 - *Similarity by meaning, through embeddings, from the start.* Shared words come first (`src/discussion/related.ts`), to see what they miss. Danny named qmd to look into, run in the agent's session as an enhancement over `find_related`; it is held in EPIC.md Phase 4.
 
 **Built so far (2026-12-10).** One reading per comment, with the suggestions as its parts; the `{related}` prompt variable and the `find_related` tool; each suggestion's empty fields in `read_discussions`. Held in EPIC.md are a reader that runs on a schedule (the cycle itself), merge suggestions (step 4), and a way to bring back declined or faded suggestions when new writing relates to them.
 
-**Reopens when.** Danny wants some tending done without his decision (merging exact duplicates, say), or the measures show the tending returns nothing to him.
+**Reopens when.** The measures show the tending returns nothing to him, or an agent's applied changes are undone more often than its confidence said they would be.
+
+**What changes with earned autonomy.** INV-PLN-009 says only the person decides. When agents apply changes themselves, an applied change becomes an event of its own kind, by the agent, which Danny can undo; it is never a decision in his name. INV-PLN-009 then reads: only the person decides on a suggestion or chooses a schema, and an agent applies a change only within the threshold he set. That amendment goes in with the code that applies changes, not before.

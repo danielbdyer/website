@@ -171,6 +171,15 @@ Three things are held here. A reply that fills an empty field comes back today a
 - *Why not in the Worker.* qmd needs native modules (`better-sqlite3`, `node-llama-cpp`) and a file system, which a Worker doesn't have, and its HTTP endpoints have no authentication of their own.
 - *A first step.* In one session, index a planner's text with qmd and compare what it finds with `find_related` for the same blocks, before any of it is built in.
 
+**Earned autonomy** *(planned, 2026-12-10, D-014)*. Danny: "it needs to be almost automatic. … the agent should get better and better over time at predicting a likely outcome and then be able to move forward independently on high leverage and high confidence changes, only escalating when it is at a certain threshold of confidence or or sensitivity … If it's well-founded I would want to approve less and less of it over time based on the hit rate and the correlation with the confidence score." This brings back what was left out earlier, accepting a suggestion on its own above a confidence (`cathedrals` `PRAXIS-ENGINE.md:874`, `NORTH_STAR.md:472`), with the autonomy earned from measurement. In order:
+
+1. **A confidence on each suggestion**, from the agent: how likely it thinks Danny is to accept it (`living-graph` `bootstrap.md:1320-1350`; `cathedrals` `pending.ts:15-29`).
+2. **Calibration.** `read_retrievals` reports, for each band of confidence, how many suggestions he accepted, declined or put off, and whether higher confidence goes with more accepted. Nothing is applied until this has enough decisions behind it.
+3. **A threshold and what is sensitive**, set by Danny in the planner. The planner proposes a threshold where the hit rate at or above it is high, and he chooses. Some kinds of change always ask, such as anything about another person.
+4. **Applied changes.** Above the threshold an agent applies the change itself, as an event of its own kind with its reason and confidence. The panel lists what was applied since he last looked, each with Undo. An undo counts against the hit rate. INV-PLN-009 is amended in this step (D-014).
+
+**Links between the parts** *(planned, 2026-12-10)*. Danny: "it would be great if the agent could determine interlinked entities that reference one another or each other and represent that semi-visually so it's easily understood and accepted." When a value in one suggestion names another suggestion in the same reading, or something he accepted before, the card shows the link under the suggestions: each entity as a small labeled chip, with an arrow named for the field, such as *Practice instance → practice ref → Morning practice ✓*. A pure function finds the links by matching names in the fields that hold names. Real links between nodes wait for step 4 below; this shows the shape of a reading before then.
+
 **Tools added to the MCP server:** `read_schema`, `fill_prompt`, `find_related`, `list_new_blocks`, `read_discussions`, `open_discussion`, `add_comment` and `define_schema`. Deciding and choosing a schema happen only in the planner, by Danny (INV-PLN-009).
 
 *Done when:* an agent finds a new block over MCP and opens a discussion about it, with a suggestion and a question; the discussion appears in the review panel on Danny's device; his accept, decline or reply lands in the log as his; and the machinery's invariants hold for any generated schema.
@@ -304,7 +313,6 @@ Danny linked three earlier repositories on 2026-12-10 and asked for what they of
 
 **Left out, and why.**
 
-- Accepting a suggestion on its own above a confidence (`cathedrals` `PRAXIS-ENGINE.md:874`, `NORTH_STAR.md:472`): only Danny decides (INV-PLN-009).
 - A link to a new page waiting for approval (`cathedrals` `WIKILINK_SPEC.md:182`), and suggestions while he writes (`dyerverse` `REFLECTION_ENGINE_DESIGN.md:160-176`): INV-PLN-005.
 - Rating things from 1 to 10 (`dyerverse` `DSPY_BACKEND_ARCHITECTURE.md:276-314`): use is read from later acts (INV-PLN-017).
 - The canvas, its layout and minimap (`living-graph`): the sky already holds it, and the planner is an outliner. A data layer that waits for the server before the screen changes (`living-graph` `components/data-layer.md:114-118`): INV-PLN-004.
