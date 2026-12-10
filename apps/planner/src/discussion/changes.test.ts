@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { parsePlannerEvent } from '../log/events';
+import type { CommentInput } from './check';
 import { applyDiscussionChange, type DiscussionChange } from './changes';
 import { AGENT, december, newId, planner } from './fixtures';
 import { EMPTY_DISCUSSIONS } from './fold';
@@ -12,7 +13,10 @@ const run = (change: DiscussionChange) =>
 
 describe('a discussion change', () => {
   it('opens a discussion as one agent event, with its reason, and names the new ids', () => {
-    const { event, summary } = run({
+    const {
+      events: [event],
+      summary,
+    } = run({
       kind: 'open-discussion',
       input: {
         blocks: ['b2'],
@@ -38,11 +42,11 @@ describe('a discussion change', () => {
   });
 
   it('defines a schema, and tells the agent the person chooses it', () => {
-    const { event, summary } = run({
+    const { events, summary } = run({
       kind: 'define-schema',
       schema: { ...STARTER_SCHEMA, id: 'v1', parent: 'v0', note: 'Adds a place tag.' },
     });
-    expect(event.kind).toBe('schema.defined');
+    expect(events.map(({ kind }) => kind)).toEqual(['schema.defined']);
     expect(summary).toBe(
       'Defined schema v1. It is a proposal, since it adds nothing to v0, the schema in use. It is used once the person chooses it in the planner. To add without waiting, keep every tag, field and prompt of v0 as it is and name it as the parent.',
     );
@@ -78,9 +82,9 @@ describe('a discussion change', () => {
     expect(
       send(
         '',
-        Array.from({ length: 9 }, () => noticing),
+        Array.from({ length: 6 }, () => noticing),
       ),
-    ).toThrow(/A packet carries at most 8 suggestions/);
+    ).toThrow(/A packet carries at most 5 suggestions/);
     expect(send('', [{ ...noticing, confidence: 1.5 }])).toThrow(/a confidence from 0 to 1/);
   });
 
@@ -133,5 +137,36 @@ describe('a discussion change', () => {
     expect(() =>
       run({ kind: 'add-comment', discussion: 'd9', input: { text: 'Hello', suggestions: [] } }),
     ).toThrow(/No discussion has number or id d9/);
+  });
+
+  it('takes plain points and parents, and refuses a point under itself or two under each other', () => {
+    const send = (suggestions: CommentInput['suggestions']) => () =>
+      run({ kind: 'open-discussion', input: { blocks: ['b1', 'b3'], text: '', suggestions } });
+    const walk = { block: 'b3', values: { text: 'Walk' }, confidence: 0.5 };
+    expect(
+      send([
+        { ...walk, quotes: { text: 'Walk by the water' } },
+        {
+          block: 'b3',
+          values: { text: 'Mom' },
+          quotes: { text: 'Mom' },
+          parent: 'walk',
+          confidence: 0.5,
+        },
+      ]),
+    ).not.toThrow();
+    expect(send([{ ...walk, values: { text: 'Walk', about: 'body' } }])).toThrow(
+      /A point with no tag has one value, text: its words/,
+    );
+    expect(send([{ ...walk, parent: 'Walk' }])).toThrow(/The point "Walk" can't sit under itself/);
+    expect(
+      send([
+        { ...walk, parent: 'Water' },
+        { ...walk, values: { text: 'Water' }, parent: 'Walk' },
+      ]),
+    ).toThrow(/The points "Walk" and "Water" sit under each other/);
+    expect(send([{ ...walk, quotes: { text: 'Call Nana' } }])).toThrow(
+      /The quote "Call Nana" for the point’s words is not in any of the discussion’s 2 blocks/,
+    );
   });
 });

@@ -53,12 +53,14 @@ export const describeTags = (schema: Schema): string =>
     .flatMap((tag) => [`${tag.name}: ${tag.description}`, ...tag.fields.map(describeField)])
     .join('\n');
 
-/** Describes a suggestion's tag and values, such as `person (name: Mom)`. */
+/** Describes a suggestion's tag and values, such as `person (name: Mom)`. A plain point is
+ *  `point (text: …)`. */
 export const describeSuggestion = (suggestion: Suggestion): string => {
+  const tag = suggestion.tag ?? 'point';
   const values = Object.entries(suggestion.values).map(
     ([field, value]) => `${field}: ${String(value)}`,
   );
-  return values.length === 0 ? suggestion.tag : `${suggestion.tag} (${values.join(', ')})`;
+  return values.length === 0 ? tag : `${tag} (${values.join(', ')})`;
 };
 
 const describeDecisions = (state: DiscussionState, schema: Schema): string => {

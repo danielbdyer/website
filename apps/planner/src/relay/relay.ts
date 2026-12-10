@@ -11,10 +11,9 @@ import { fail } from '../discussion/check';
 import {
   findDiscussion,
   findSchema,
-  foldDiscussion,
-  isDiscussionEvent,
   latestDecision,
   packetsOf,
+  withDiscussionEvents,
 } from '../discussion/fold';
 import { drawPacket, goalNames, knownNames, renderPacket, type Part } from '../discussion/packet';
 import { reviewQueue } from '../discussion/review';
@@ -37,7 +36,12 @@ export const RELAY_DEVICE = 'relay';
 
 /** One line of an answer sheet, with the line as the person's session wrote it. */
 export type SheetLine = { readonly text: string } & (
-  | { readonly kind: 'take'; readonly discussion: number; readonly packet: number; readonly drop: readonly number[] }
+  | {
+      readonly kind: 'take';
+      readonly discussion: number;
+      readonly packet: number;
+      readonly drop: readonly number[];
+    }
   | { readonly kind: 'later'; readonly discussion: number; readonly packet: number }
   | {
       readonly kind: 'revise';
@@ -51,6 +55,7 @@ export type SheetLine = { readonly text: string } & (
 
 export type RelayCommand =
   | { readonly kind: 'queue' }
+  | { readonly kind: 'trees' }
   | { readonly kind: 'answer'; readonly sheet: readonly SheetLine[] }
   | { readonly kind: 'write'; readonly day: DayKey; readonly paragraphs: readonly string[] };
 
@@ -62,6 +67,7 @@ export interface Writing {
 
 const USAGE = [
   'queue',
+  'trees',
   'answer [one line of the sheet; without it, the sheet is read from the input]',
   'write <day or today> <text, or - to read paragraphs from the input>',
 ].join('\n  ');
@@ -93,8 +99,10 @@ export const paragraphsOf = (text: string): readonly string[] =>
 const sheetError = (text: string): never =>
   fail(`Can't read "${text}". Each line of a sheet is one of:\n  ${SHEET_USAGE}`);
 
-const partNumber = (text: string) => (word: string): number =>
-  /^[1-8]$/u.test(word) ? Number(word) : sheetError(text);
+const partNumber =
+  (text: string) =>
+  (word: string): number =>
+    /^[1-8]$/u.test(word) ? Number(word) : sheetError(text);
 
 /** Reads one line of an answer sheet. */
 const parseLine = (text: string): SheetLine => {
@@ -102,9 +110,14 @@ const parseLine = (text: string): SheetLine => {
   const [discussion, packet, part] = reference.split('.').map(Number);
   const words = rest.join(' ');
   if (discussion === undefined || !/^\d+(\.\d+){0,2}$/u.test(reference)) return sheetError(text);
-  if (packet === undefined) return verb === 'say' && words !== '' ? { text, kind: 'say', discussion, words } : sheetError(text);
+  if (packet === undefined)
+    return verb === 'say' && words !== ''
+      ? { text, kind: 'say', discussion, words }
+      : sheetError(text);
   if (part !== undefined)
-    return verb === 'revise' && words !== '' ? { text, kind: 'revise', discussion, packet, part, words } : sheetError(text);
+    return verb === 'revise' && words !== ''
+      ? { text, kind: 'revise', discussion, packet, part, words }
+      : sheetError(text);
   if (verb === 'later' && rest.length === 0) return { text, kind: 'later', discussion, packet };
   if (verb !== 'all') return sheetError(text);
   if (rest.length === 0) return { text, kind: 'take', discussion, packet, drop: [] };
@@ -118,18 +131,17 @@ const parseLine = (text: string): SheetLine => {
 export const parseSheet = (sheet: string): readonly SheetLine[] =>
   sheet
     .split('\n')
-    .flatMap((line) => (line.trim() === '' || line.trim().startsWith('#') ? [] : [parseLine(line)]));
+    .flatMap((line) =>
+      line.trim() === '' || line.trim().startsWith('#') ? [] : [parseLine(line)],
+    );
 
 /** Reads a command from the words after the server's address. `today` is the day key a write to
  *  today goes to, and `input` is what the session sent on the input, for a sheet or a text. */
-export const parseCommand = (
-  words: readonly string[],
-  today: DayKey,
-  input = '',
-): RelayCommand => {
+export const parseCommand = (words: readonly string[], today: DayKey, input = ''): RelayCommand => {
   const [kind, ...rest] = words;
   switch (kind) {
-    case 'queue': {
+    case 'queue':
+    case 'trees': {
       return { kind };
     }
     case 'answer': {
@@ -197,13 +209,12 @@ const lineEvents = (
     }
     case 'revise': {
       const suggestion = partIn(discussion, packet, line.part);
-      return [discussionDecidedEvent(authored, now, discussion.id, suggestion, 'revised', line.words)];
+      return [
+        discussionDecidedEvent(authored, now, discussion.id, suggestion, 'revised', line.words),
+      ];
     }
   }
 };
-
-const withEvents = (state: DiscussionState, events: readonly NewEvent[]): DiscussionState =>
-  events.filter(isDiscussionEvent).reduce(foldDiscussion, state);
 
 /** Returns what each line of a sheet writes. Revisions are written first, so taking a packet leaves
  *  its revised parts as revised. Each line is read against the discussions as the lines before it
@@ -214,17 +225,19 @@ const sheetWrites = (
   now: string,
   newId: () => string,
 ): readonly Writing[] =>
-  [...sheet.filter(({ kind }) => kind === 'revise'), ...sheet.filter(({ kind }) => kind !== 'revise')]
-    .reduce<{ readonly state: DiscussionState; readonly written: readonly Writing[] }>(
-      (done, line) => {
-        const events = lineEvents(done.state, line, now, newId);
-        return {
-          state: withEvents(done.state, events),
-          written: [...done.written, { said: line.text, events }],
-        };
-      },
-      { state, written: [] },
-    ).written;
+  [
+    ...sheet.filter(({ kind }) => kind === 'revise'),
+    ...sheet.filter(({ kind }) => kind !== 'revise'),
+  ].reduce<{ readonly state: DiscussionState; readonly written: readonly Writing[] }>(
+    (done, line) => {
+      const events = lineEvents(done.state, line, now, newId);
+      return {
+        state: withDiscussionEvents(done.state, events),
+        written: [...done.written, { said: line.text, events }],
+      };
+    },
+    { state, written: [] },
+  ).written;
 
 const writeEvent = (
   projection: Projection,
@@ -251,15 +264,23 @@ export const relayWrites = (
   switch (command.kind) {
     case 'queue': {
       const ids = reviewQueue(state, now).map(({ id }) => id);
-      const events = ids.length === 0 ? [] : [retrievalSurfacedEvent(authored, now, reviewRetrieval(newId(), ids))];
+      const events =
+        ids.length === 0
+          ? []
+          : [retrievalSurfacedEvent(authored, now, reviewRetrieval(newId(), ids))];
       return [{ said: 'queue', events }];
+    }
+    case 'trees': {
+      return [];
     }
     case 'answer': {
       return sheetWrites(state, command.sheet, now, newId);
     }
     case 'write': {
       const said = `write ${String(command.paragraphs.length)} paragraphs to ${command.day}`;
-      return [{ said, events: [writeEvent(projection, command.day, command.paragraphs, now, newId)] }];
+      return [
+        { said, events: [writeEvent(projection, command.day, command.paragraphs, now, newId)] },
+      ];
     }
   }
 };
@@ -295,7 +316,12 @@ const commentLines =
     const said = `- ${speakerOf(comment.by)}, ${comment.at.slice(0, 10)}`;
     if (comment.suggestions.length === 0) return [`${said}: ${comment.text}`];
     const known = knownNames(state, goalNames(projection.document));
-    const drawing = drawPacket(discussion.anchors, findSchema(state, discussion.schema), comment, known);
+    const drawing = drawPacket(
+      discussion.anchors,
+      findSchema(state, discussion.schema),
+      comment,
+      known,
+    );
     const open = new Set(openParts(discussion, comment.id, now));
     const number = `${String(discussion.number)}.${String(packetsOf(discussion).indexOf(comment) + 1)}`;
     return [

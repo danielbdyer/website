@@ -192,3 +192,9 @@ export const foldDiscussion = (state: DiscussionState, event: DiscussionEvent): 
     }
   }
 };
+
+/** Applies the discussion events among new events, in order. */
+export const withDiscussionEvents = (
+  state: DiscussionState,
+  events: readonly NewEvent[],
+): DiscussionState => events.filter(isDiscussionEvent).reduce(foldDiscussion, state);

@@ -1,44 +1,73 @@
 // What the person has: each suggestion they accepted, with the updates they accepted after it folded
-// in (EPIC.md Phase 4, "Answering many at once"). An update is an accepted suggestion with the same tag
-// and name as one accepted before it. Each value it gives replaces the old one, with its own quote or
-// none. The other values stay. Pure.
+// in (EPIC.md Phase 4, "Answering many at once" and "Trees"). An update is an accepted suggestion with
+// the same name as one accepted before it. Their tags are the same, or one of the two has none. Each
+// value it gives replaces the old one, with its own quote or none. Its parent replaces the old parent.
+// The other values stay. An update with a tag gives a plain point that tag, with the update's values
+// in place of the point's words. Pure.
 
 import { acceptedSuggestions, findSchema, type DecidedSuggestion } from './fold';
-import { nameKey, nameOf } from './packet';
+import { isSameEntity, pointName } from './packet';
 import type { DiscussionState, Suggestion } from './types';
 
-/** Returns the tag and name that make suggestions the same entity, or undefined for one with no
- *  name. */
-const entityKey = (state: DiscussionState, { suggestion, schema }: DecidedSuggestion) => {
-  const tag = findSchema(state, schema)?.tags.find(({ name }) => name === suggestion.tag);
-  const name = nameOf(tag, suggestion.values);
-  return name === undefined ? undefined : `${suggestion.tag}\n${nameKey(name)}`;
-};
+/** An entity the person has, with its name, or undefined for one with no name. */
+export interface Entity extends DecidedSuggestion {
+  readonly name: string | undefined;
+}
 
-/** Returns a suggestion with an update's values in place of its own. */
+const withParent = (suggestion: Suggestion, parent: string | undefined): Suggestion =>
+  parent === undefined ? suggestion : { ...suggestion, parent };
+
+/** Returns a suggestion with an update folded in. */
 const withUpdate = (entity: Suggestion, update: Suggestion): Suggestion => {
+  const parent = update.parent ?? entity.parent;
+  if (update.tag === undefined && entity.tag !== undefined) return withParent(entity, parent);
+  if (entity.tag === undefined && update.tag !== undefined)
+    return withParent({ ...update, id: entity.id, block: entity.block }, parent);
   const replaced = new Set(Object.keys(update.values));
   const kept = Object.entries(entity.quotes ?? {}).filter(([field]) => !replaced.has(field));
-  return {
-    ...entity,
-    values: { ...entity.values, ...update.values },
-    quotes: { ...Object.fromEntries(kept), ...update.quotes },
-  };
+  return withParent(
+    {
+      ...entity,
+      values: { ...entity.values, ...update.values },
+      quotes: { ...Object.fromEntries(kept), ...update.quotes },
+    },
+    parent,
+  );
+};
+
+const entityOf = (state: DiscussionState, accepted: DecidedSuggestion): Entity => ({
+  ...accepted,
+  name: pointName(findSchema(state, accepted.schema), accepted.suggestion),
+});
+
+/** Returns the index of the entity an accepted suggestion updates: one with the same tag first, then
+ *  one where either has no tag. -1 when it updates none. */
+const indexOfSame = (entities: readonly Entity[], accepted: Entity): number => {
+  const { name } = accepted;
+  if (name === undefined) return -1;
+  const tag = accepted.suggestion.tag;
+  const isSame = (entity: Entity) =>
+    entity.name !== undefined &&
+    isSameEntity({ name: entity.name, tag: entity.suggestion.tag }, { name, tag });
+  const sameTag = entities.findIndex((entity) => isSame(entity) && entity.suggestion.tag === tag);
+  return sameTag === -1 ? entities.findIndex(isSame) : sameTag;
 };
 
 /** Returns each entity the person has, in the order they first accepted it. */
-export const acceptedEntities = (state: DiscussionState): readonly DecidedSuggestion[] =>
+export const acceptedEntities = (state: DiscussionState): readonly Entity[] =>
   acceptedSuggestions(state)
     .toSorted((a, b) => a.decision.at.localeCompare(b.decision.at))
-    .reduce<readonly DecidedSuggestion[]>((entities, accepted) => {
-      const key = entityKey(state, accepted);
-      const index =
-        key === undefined ? -1 : entities.findIndex((entity) => entityKey(state, entity) === key);
+    .map((accepted) => entityOf(state, accepted))
+    .reduce<readonly Entity[]>((entities, accepted) => {
+      const index = indexOfSame(entities, accepted);
       const entity = entities[index];
-      return entity === undefined
-        ? [...entities, accepted]
-        : entities.with(index, {
-            ...entity,
-            suggestion: withUpdate(entity.suggestion, accepted.suggestion),
-          });
+      if (entity === undefined) return [...entities, accepted];
+      const suggestion = withUpdate(entity.suggestion, accepted.suggestion);
+      const schema = suggestion.tag === entity.suggestion.tag ? entity.schema : accepted.schema;
+      return entities.with(index, {
+        ...entity,
+        suggestion,
+        schema,
+        name: pointName(findSchema(state, schema), suggestion) ?? entity.name,
+      });
     }, []);

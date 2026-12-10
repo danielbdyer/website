@@ -2,7 +2,9 @@
 // discovery, client registration, consent, token exchange, then MCP tool calls, checking that a device
 // connected to the sync receives each edit as an `agent:` event, that a discussion an agent opens is
 // decided by the person from a device, and that read_retrievals reads what a device recorded it showed
-// and opened (Phase 5), while a retrieval by an agent is refused. Run by hand from the house's root, not part of planner:check:
+// and opened (Phase 5), while a retrieval by an agent is refused, and that a tree an agent proposes is
+// cut into packets and read back as a tree once the person accepts a point. Run by hand from the
+// house's root, not part of planner:check:
 //
 //   pnpm exec tsx apps/planner/worker/mcp.e2e.mjs
 //
@@ -244,7 +246,7 @@ const exerciseTools = async (base, token, device) => {
   check('instructions do not mention the user', !/danny/i.test(init.result?.instructions ?? ''));
   const list = await mcpRequest(base, token, 2, 'tools/list');
   const names = (list.result?.tools ?? []).map((tool) => tool.name);
-  check('tools/list returns 21 tools', names.length === 21, names.join(', '));
+  check('tools/list returns 23 tools', names.length === 23, names.join(', '));
   const goal = await callTool(base, token, 3, 'add_goal', {
     page: 'Health',
     name: 'Rest',
@@ -421,6 +423,49 @@ const exerciseDiscussions = async (base, token, device) => {
   );
 };
 
+/** Proposes a tree of seven points under the accepted Mom, accepts its top point from the device,
+ *  and reads the tree back. */
+const exerciseTrees = async (base, token, device) => {
+  const steps = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+  const proposed = await callTool(base, token, 30, 'propose_tree', {
+    points: [
+      {
+        values: { text: 'Walks by the water' },
+        quotes: { text: 'Walked by the water' },
+        parent: 'Mom',
+        confidence: 0.8,
+      },
+      ...steps.map((text) => ({ values: { text }, parent: 'Walks by the water', confidence: 0.6 })),
+    ],
+    reason: 'Test: a tree cut into packets.',
+    agent: 'e2e',
+  });
+  check(
+    'propose_tree cuts seven points into packets of five and two, under a point the person has',
+    /^Opened discussion 2 \(id \S+\) with a tree of 7 points in 2 packets\./.test(proposed) &&
+      proposed.includes('¹ Point, 80%, under Mom ✓: Walks by the water') &&
+      proposed.includes('Packet 2.2:'),
+    proposed,
+  );
+  const none = await callTool(base, token, 31, 'read_trees');
+  check('read_trees has no tree before the person accepts', none.startsWith('No trees yet.'), none);
+  const opened = device.state.whole.findLast(({ event }) => event.kind === 'discussion.opened');
+  const discussion = opened?.event.payload.discussion ?? '';
+  const top = opened?.event.payload.comment.suggestions[0]?.id ?? '';
+  const count = device.state.whole.length;
+  device.send(
+    8,
+    discussionDecidedEvent(authored, new Date().toISOString(), discussion, top, 'accepted'),
+  );
+  await waitFor('the acceptance on the device', () => device.state.whole.length > count);
+  const trees = await callTool(base, token, 32, 'read_trees');
+  check(
+    'read_trees shows the accepted point under Mom, on a page named for her',
+    trees.startsWith('## Mom #person') && trees.includes('\n- Walks by the water'),
+    trees,
+  );
+};
+
 const DAY_AFTER_SEED = (minutes) => new Date(Date.UTC(2026, 11, 9, 9, minutes)).toISOString();
 
 /** Records, as the person's device, a search and the block opened from it, then the review panel
@@ -527,6 +572,7 @@ const main = async () => {
     await exerciseTools(worker.url, token, device);
     await exerciseDiscussions(worker.url, token, device);
     await exerciseRetrievals(worker.url, token, device);
+    await exerciseTrees(worker.url, token, device);
     device.close();
   } catch (error) {
     check('run completed', false, error instanceof Error ? error.message : String(error));

@@ -166,7 +166,7 @@ export class PlannerRoom extends DurableObject<Env> {
     ].join('\n');
   }
 
-  /** Checks an agent's discussion change, appends it to the log, and returns its summary. */
+  /** Checks an agent's discussion change, appends its events to the log, and returns its summary. */
   discuss(change: DiscussionChange, reason: string, agent?: string): string {
     const document = this.currentDocument();
     const now = new Date().toISOString();
@@ -180,7 +180,9 @@ export class PlannerRoom extends DurableObject<Env> {
       now,
       newId,
     );
-    appendAgentEvent(this.store, this.ctx, result.event);
+    result.events.forEach((event) => {
+      appendAgentEvent(this.store, this.ctx, event);
+    });
     return result.summary;
   }
 

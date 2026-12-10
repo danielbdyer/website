@@ -1,5 +1,5 @@
 // Checks what an agent writes against the schema it reads with, before it is written to the log
-// (EPIC.md Phase 4, "Packets"). Nothing here names a tag: a suggestion is checked against the tags and fields of
+// (EPIC.md Phase 4, "Packets" and "Trees"). Nothing here names a tag: a suggestion is checked against the tags and fields of
 // the discussion's schema, whatever they are (INV-PLN-010). A comment that uses a phrasing the house
 // avoids is refused (AGENTS.md directive 19, ../agent/prose.ts). A problem is thrown as an error
 // whose message tells the agent what to change, as edits.ts does. Pure.
@@ -7,8 +7,8 @@
 import { locateBlock, parseDocument, plainText } from '../agent/blocks';
 import { findProsePatterns } from '../agent/prose';
 import type { DiscussionOpening } from '../log/events';
-import { findDiscussion, findSchema, schemaInUse } from './fold';
-import { findQuote, PACKET } from './packet';
+import { findDiscussion, findSchema, latestDecision, schemaInUse, suggestionsOf } from './fold';
+import { findQuote, goalNames, knownNames, nameKey, PACKET, POINT_TEXT, pointName } from './packet';
 import { PROMPT_VARIABLES, unknownVariables } from './prompts';
 import type {
   Anchor,
@@ -24,8 +24,11 @@ import type {
 
 export interface SuggestionInput {
   readonly block: string;
-  readonly tag: string;
+  /** None for a plain point, whose words are its one value, text. */
+  readonly tag?: string | undefined;
   readonly values: Readonly<Record<string, FieldValue>>;
+  /** The name of the point it sits under. */
+  readonly parent?: string | undefined;
   /** For each value that came from the block, the block's words it came from, by field name. */
   readonly quotes?: Readonly<Record<string, string>> | undefined;
   /** The agent's estimate, from 0 to 1, that the person will accept it. */
@@ -35,6 +38,9 @@ export interface SuggestionInput {
 export interface CommentInput {
   readonly text: string;
   readonly suggestions: readonly SuggestionInput[];
+  /** Blocks the suggestions quote besides their own, which the comment brings into its
+   *  discussion. */
+  readonly quoted?: readonly string[] | undefined;
 }
 
 export interface DiscussionInput extends CommentInput {
@@ -125,44 +131,97 @@ const checkValue =
     if (expected !== undefined) fail(`Field ${name} of tag ${tag.name} must be ${expected}.`);
   };
 
-/** Refuses a quote for a field with no value, or one whose words are neither in the block nor in
- *  what the person wrote in the discussion (INV-PLN-018). */
+/** Names a suggestion's value in an error: a field of its tag, or a plain point's words. */
+const valueLabel = (suggestion: SuggestionInput, field: string): string =>
+  suggestion.tag === undefined ? 'the point’s words' : `field ${field} of tag ${suggestion.tag}`;
+
+/** Names the blocks a quote was looked for in, for an error. */
+const blocksLabel = (anchors: readonly Anchor[]): string =>
+  anchors.length === 1
+    ? `block ${anchors[0]?.block ?? ''}`
+    : `any of the discussion’s ${String(anchors.length)} blocks`;
+
+/** Refuses a quote for a field with no value, or one whose words are neither in one of the
+ *  discussion's blocks nor in what the person wrote in the discussion (INV-PLN-018). */
 const checkQuote =
-  (suggestion: SuggestionInput, anchor: Anchor, personWords: readonly string[]) =>
+  (suggestion: SuggestionInput, anchors: readonly Anchor[], personWords: readonly string[]) =>
   ([field, quote]: readonly [string, string]) => {
     if (suggestion.values[field] === undefined)
       fail(
-        `Field ${field} of tag ${suggestion.tag} has a quote but no value. Give the value, or leave the quote out.`,
+        `${valueLabel(suggestion, field)} has a quote but no value. Give the value, or leave the quote out.`,
       );
-    const isQuoted = [anchor.quote, ...personWords].some(
+    const isQuoted = [...anchors.map((anchor) => anchor.quote), ...personWords].some(
       (text) => findQuote(text, quote) !== undefined,
     );
     if (!isQuoted)
       fail(
-        `The quote "${quote}" for field ${field} of tag ${suggestion.tag} is not in block ${anchor.block} or in anything the person wrote in the discussion. Copy their own words, or leave the quote out to mark the value as inferred.`,
+        `The quote "${quote}" for ${valueLabel(suggestion, field)} is not in ${blocksLabel(anchors)} or in anything the person wrote in the discussion. Copy their own words, or leave the quote out to mark the value as inferred.`,
       );
   };
+
+/** Refuses a plain point unless its one value is its words. */
+const checkPlainPoint = (suggestion: SuggestionInput): void => {
+  const fields = Object.keys(suggestion.values);
+  const text = suggestion.values[POINT_TEXT];
+  if (fields.length !== 1 || typeof text !== 'string' || text.trim() === '')
+    fail(
+      `A point with no tag has one value, ${POINT_TEXT}: its words. Give values.${POINT_TEXT}, or give a tag.`,
+    );
+};
 
 const checkSuggestion =
   (schema: Schema, anchors: readonly Anchor[], personWords: readonly string[]) =>
   (suggestion: SuggestionInput) => {
-    const anchor =
-      anchors.find((one) => one.block === suggestion.block) ??
+    if (!anchors.some((one) => one.block === suggestion.block))
       fail(
         `The discussion is not about block ${suggestion.block}. Its blocks: ${anchors.map((one) => one.block).join(', ')}.`,
       );
-    const tag =
-      schema.tags.find((one) => one.name === suggestion.tag) ??
-      fail(
-        `Schema ${schema.id} has no tag ${suggestion.tag}. Its tags: ${schema.tags.map((one) => one.name).join(', ')}.`,
-      );
+    if (suggestion.tag === undefined) checkPlainPoint(suggestion);
+    else {
+      const tag =
+        schema.tags.find((one) => one.name === suggestion.tag) ??
+        fail(
+          `Schema ${schema.id} has no tag ${suggestion.tag}. Its tags: ${schema.tags.map((one) => one.name).join(', ')}.`,
+        );
+      Object.entries(suggestion.values).forEach(checkValue(tag));
+    }
     if (!(suggestion.confidence >= 0 && suggestion.confidence <= 1))
       fail(
-        `Give the ${suggestion.tag} suggestion a confidence from 0 to 1: how likely the person is to accept it.`,
+        `Give the ${suggestion.tag ?? 'point'} suggestion a confidence from 0 to 1: how likely the person is to accept it.`,
       );
-    Object.entries(suggestion.values).forEach(checkValue(tag));
-    Object.entries(suggestion.quotes ?? {}).forEach(checkQuote(suggestion, anchor, personWords));
+    Object.entries(suggestion.quotes ?? {}).forEach(checkQuote(suggestion, anchors, personWords));
   };
+
+/** Refuses a parent that names no point the comment can sit under, and parts that sit under
+ *  themselves or under each other. `names` holds the names outside the comment a part can sit
+ *  under. */
+const checkParents = (
+  schema: Schema,
+  suggestions: readonly SuggestionInput[],
+  names: readonly string[],
+): void => {
+  const own = suggestions.map((suggestion) => pointName(schema, suggestion));
+  const ownKeys = own.map((name) => (name === undefined ? undefined : nameKey(name)));
+  const outside = new Set(names.map(nameKey));
+  const parentIndex = (index: number): number => {
+    const parent = suggestions[index]?.parent;
+    return parent === undefined ? -1 : ownKeys.indexOf(nameKey(parent));
+  };
+  suggestions.forEach(({ parent }, index) => {
+    if (parent === undefined) return;
+    const key = nameKey(parent);
+    if (ownKeys[index] === key) fail(`The point "${parent}" can't sit under itself.`);
+    if (!ownKeys.includes(key) && !outside.has(key))
+      fail(
+        `No point is named "${parent}". A parent is a part of this packet, a part of an earlier packet in the discussion that the person hasn't declined, or something they have.`,
+      );
+    const above = (at: number, seen: readonly number[]): readonly number[] =>
+      at === -1 || seen.includes(at) ? seen : above(parentIndex(at), [...seen, at]);
+    const chain = above(parentIndex(index), []);
+    if (chain.includes(index))
+      fail(`The points "${own[index] ?? ''}" and "${parent}" sit under each other.`);
+  });
+};
 
 /** Refuses a packet's text unless it is one short question, or nothing (INV-PLN-013). */
 const checkQuestion = (text: string): void => {
@@ -192,6 +251,7 @@ const commentOf = (
   schema: Schema,
   anchors: readonly Anchor[],
   personWords: readonly string[],
+  names: readonly string[],
   input: CommentInput,
   newId: () => string,
 ): NewComment => {
@@ -199,19 +259,21 @@ const commentOf = (
     fail('A comment needs text or a suggestion.');
   if (input.suggestions.length > PACKET.parts)
     fail(
-      `A packet carries at most ${PACKET.parts} suggestions. Send the rest as another comment, each quoting its own part of the block.`,
+      `A packet carries at most ${PACKET.parts} suggestions. Send the rest as another comment, or send them all as a tree with propose_tree, which the planner cuts into packets.`,
     );
   if (input.suggestions.length > 0) checkQuestion(input.text);
   checkPlainText(input.text, 'The comment');
   input.suggestions.forEach(checkSuggestion(schema, anchors, personWords));
+  checkParents(schema, input.suggestions, names);
   return {
     id: newId(),
     text: input.text,
-    suggestions: input.suggestions.map(({ block, tag, values, quotes, confidence }) => ({
+    suggestions: input.suggestions.map(({ block, tag, values, parent, quotes, confidence }) => ({
       id: newId(),
       block,
-      tag,
+      ...(tag === undefined ? {} : { tag }),
       values,
+      ...(parent === undefined ? {} : { parent }),
       ...(quotes === undefined ? {} : { quotes }),
       confidence,
     })),
@@ -239,9 +301,10 @@ export const discussionOpening = (
     input.schema === undefined
       ? schemaInUse(state)
       : (findSchema(state, input.schema) ?? fail(`No schema has id ${input.schema}.`));
-  const anchors = anchorsFor(document, input.blocks);
+  const anchors = anchorsFor(document, [...input.blocks, ...(input.quoted ?? [])]);
   if (anchors.length === 0) fail('A discussion needs at least one block.');
-  const comment = commentOf(schema, anchors, [], input, newId);
+  const names = knownNames(state, goalNames(document)).map(({ name }) => name);
+  const comment = commentOf(schema, anchors, [], names, input, newId);
   return { discussion: newId(), schema: schema.id, anchors, comment };
 };
 
@@ -251,6 +314,14 @@ export const personWordsIn = (discussion: Discussion): readonly string[] => [
   ...discussion.comments.flatMap(({ by, text }) => (by.startsWith('author:') ? [text] : [])),
   ...discussion.decisions.flatMap(({ words }) => (words === undefined ? [] : [words])),
 ];
+
+/** Returns the names of a discussion's parts that the person hasn't declined. */
+const openNamesIn = (schema: Schema, discussion: Discussion): readonly string[] =>
+  suggestionsOf(discussion).flatMap((suggestion) => {
+    if (latestDecision(discussion, suggestion.id)?.kind === 'declined') return [];
+    const name = pointName(schema, suggestion);
+    return name === undefined ? [] : [name];
+  });
 
 export interface CommentWriting {
   readonly discussion: Discussion;
@@ -276,12 +347,19 @@ export const discussionComment = (
   const known = new Set(discussion.anchors.map(({ block }) => block));
   const anchors = anchorsFor(
     document,
-    input.suggestions.flatMap(({ block }) => (known.has(block) ? [] : [block])),
+    [...input.suggestions.map(({ block }) => block), ...(input.quoted ?? [])].filter(
+      (block) => !known.has(block),
+    ),
   );
+  const names = [
+    ...knownNames(state, goalNames(document)).map(({ name }) => name),
+    ...openNamesIn(schema, discussion),
+  ];
   const comment = commentOf(
     schema,
     [...discussion.anchors, ...anchors],
     personWordsIn(discussion),
+    names,
     input,
     newId,
   );

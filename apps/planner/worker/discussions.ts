@@ -1,8 +1,8 @@
 // The MCP server's discussion tools (EPIC.md Phase 4, DECISIONS.md D-011). An agent reads the schema
 // in use, finds blocks no discussion is about yet, fills a schema's prompt for a block, and opens a
-// discussion with a comment and suggestions. Deciding on a suggestion and choosing a schema are left
-// to the person, in the planner. Each change is appended by the PlannerRoom as one event by
-// `agent:claude`, or by `agent:<name>` when the agent gives a name, with the agent's reason.
+// discussion with a comment and suggestions, or proposes a tree of points. Deciding on a suggestion and choosing a schema are left
+// to the person, in the planner. The PlannerRoom appends each change's events, by `agent:claude`, or
+// by `agent:<name>` when the agent gives a name, with the agent's reason.
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -20,30 +20,64 @@ const agent = z
   .optional()
   .describe('A name for the agent writing, such as claude-code or coach. Default: claude.');
 
+const tag = z
+  .string()
+  .optional()
+  .describe('A tag in the discussion’s schema. Leave it out for a plain point: words with no tag.');
+const values = z
+  .record(z.string(), fieldValue)
+  .optional()
+  .describe(
+    'Field values by field name. A plain point has one value, text: its words. A date is yyyy-mm-dd; a choice is one of its options. To link to another point, an accepted suggestion or a goal, put its name in a text field, or write [[Name]] anywhere in a text value.',
+  );
+const quotes = z
+  .record(z.string(), z.string())
+  .optional()
+  .describe(
+    'For each value that came from the person, their words it came from, by field name: words from any of the discussion’s blocks, or in add_comment, from their replies and revisions in the discussion. Leave a guessed value unquoted: it is shown as inferred.',
+  );
+const confidence = z
+  .number()
+  .min(0)
+  .max(1)
+  .describe('How likely you think the person is to accept this suggestion, from 0 to 1.');
+const parent = z
+  .string()
+  .optional()
+  .describe(
+    'The name of the point this one sits under: another part of this packet, a part of an earlier packet in the discussion, or something the person has.',
+  );
+
 const suggestionInput = z.object({
   block: z
     .string()
     .describe(
       'Id of the block the suggestion is for. In add_comment it can be a block the discussion is not about yet: the comment brings it in.',
     ),
-  tag: z.string().describe('A tag in the discussion’s schema.'),
-  values: z
-    .record(z.string(), fieldValue)
+  tag,
+  values,
+  parent,
+  quotes,
+  confidence,
+});
+
+const pointInput = z.object({
+  block: z
+    .string()
     .optional()
     .describe(
-      'Field values by field name. A date is yyyy-mm-dd; a choice is one of its options. To link to another suggestion, an accepted suggestion or a goal, put its name in a text field.',
+      'Id of the block the point is for. Default: the block holding its first quote, or else its parent’s block.',
     ),
-  quotes: z
-    .record(z.string(), z.string())
+  tag,
+  values,
+  parent: z
+    .string()
     .optional()
     .describe(
-      'For each value that came from the person, their words it came from, by field name: the block’s words, or in add_comment, words from their replies and revisions in the discussion. Leave a guessed value unquoted: it is shown as inferred.',
+      'The name of the point it sits under: another point of the tree, or for a top point, something the person has.',
     ),
-  confidence: z
-    .number()
-    .min(0)
-    .max(1)
-    .describe('How likely you think the person is to accept this suggestion, from 0 to 1.'),
+  quotes,
+  confidence,
 });
 
 const suggestions = z
@@ -51,7 +85,7 @@ const suggestions = z
   .max(PACKET.parts)
   .optional()
   .describe(
-    `The packet’s parts: at most ${PACKET.parts} tags suggested for the discussion’s blocks. The person decides on each one.`,
+    `The packet’s parts: at most ${PACKET.parts} points, tagged or plain, for the discussion’s blocks. The person decides on each one.`,
   );
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
@@ -70,8 +104,9 @@ const runRoomCall = async (call: () => Promise<string>) => {
   }
 };
 
-const withValues = (list: z.infer<typeof suggestions>) =>
-  (list ?? []).map(({ values, ...suggestion }) => ({ ...suggestion, values: values ?? {} }));
+const withValues = <T extends { readonly values?: z.infer<typeof values> }>(
+  list: readonly T[] | undefined,
+) => (list ?? []).map((suggestion) => ({ ...suggestion, values: suggestion.values ?? {} }));
 
 const registerReadTools = (server: McpServer, room: Room) => {
   const read = (view: DiscussionView) => runRoomCall(() => room.readDiscussions(view));
@@ -140,11 +175,25 @@ const registerReadTools = (server: McpServer, room: Room) => {
     },
     ({ all }) => read({ kind: 'discussions', all: all ?? false }),
   );
+  server.registerTool(
+    'read_trees',
+    {
+      title: 'Read trees',
+      description:
+        'The trees of points the person has accepted, each as a page named for its top point, with the points under it as an outline. Each point shows its tag as #Tag and its values. Points whose parent the person doesn’t have yet are listed after the trees.',
+      annotations: READ_ONLY,
+    },
+    () => read({ kind: 'trees' }),
+  );
 };
 
-const registerWriteTools = (server: McpServer, room: Room) => {
-  const discuss = (change: DiscussionChange, why: string, name: string | undefined) =>
+/** Returns a function that sends a change to the room and returns its summary as a tool result. */
+const discussIn =
+  (room: Room) => (change: DiscussionChange, why: string, name: string | undefined) =>
     runRoomCall(() => room.discuss(change, why, name));
+
+const registerWriteTools = (server: McpServer, room: Room) => {
+  const discuss = discussIn(room);
   server.registerTool(
     'open_discussion',
     {
@@ -220,7 +269,44 @@ const registerWriteTools = (server: McpServer, room: Room) => {
   );
 };
 
+const registerTreeTool = (server: McpServer, room: Room) => {
+  const discuss = discussIn(room);
+  server.registerTool(
+    'propose_tree',
+    {
+      title: 'Propose tree',
+      description: `Propose a tree of points in one call. Each point names its parent: a point under another point of the list sits under it, and a top point can sit under something the person has. The planner finds each point’s block from its first quote, cuts the tree into packets of at most ${PACKET.parts} points, parents first, and writes each packet as a comment. The person answers the packets in any order. A point with the name of something the person has is an update: give only what changes, such as its parent. Returns each packet as the person will see it.`,
+      inputSchema: {
+        discussion: z
+          .string()
+          .optional()
+          .describe(
+            'The discussion it goes in, by number, such as 7, or id. Default: a new discussion.',
+          ),
+        points: z
+          .array(pointInput)
+          .min(1)
+          .describe('The points, each top point before the points under it.'),
+        schema: z
+          .string()
+          .optional()
+          .describe('For a new discussion, the schema id. Default: the schema in use.'),
+        reason,
+        agent,
+      },
+      annotations: WRITE,
+    },
+    ({ discussion, points, schema, reason: why, agent: name }) =>
+      discuss(
+        { kind: 'propose-tree', input: { discussion, schema, points: withValues(points) } },
+        why,
+        name,
+      ),
+  );
+};
+
 export const registerDiscussionTools = (server: McpServer, room: Room): void => {
   registerReadTools(server, room);
   registerWriteTools(server, room);
+  registerTreeTool(server, room);
 };

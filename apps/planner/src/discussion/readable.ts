@@ -31,11 +31,14 @@ export const readableValue = (value: FieldValue): string =>
     : String(value);
 
 /** Returns a suggestion's tag and values on one line, such as
- *  "Encounter · Participants: Mom · Date: Monday, December 7, 2026". */
+ *  "Encounter · Participants: Mom · Date: Monday, December 7, 2026". A plain point is "Point" and
+ *  its words. */
 export const readableValues = (suggestion: Suggestion): string =>
-  [
-    asWords(suggestion.tag),
-    ...Object.entries(suggestion.values).map(
-      ([field, value]) => `${asWords(field)}: ${readableValue(value)}`,
-    ),
-  ].join(' · ');
+  suggestion.tag === undefined
+    ? ['Point', ...Object.values(suggestion.values).map(readableValue)].join(' · ')
+    : [
+        asWords(suggestion.tag),
+        ...Object.entries(suggestion.values).map(
+          ([field, value]) => `${asWords(field)}: ${readableValue(value)}`,
+        ),
+      ].join(' · ');

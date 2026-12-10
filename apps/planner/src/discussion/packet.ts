@@ -1,9 +1,10 @@
-// Draws a packet (EPIC.md Phase 4, "Packets"; DECISIONS.md D-014). A packet is an agent's comment that
-// carries suggestions; each suggestion is one of its parts. The drawing marks the words of the block
-// each part quotes with the part's number. It gives each part its name and its values, and finds the
-// links a part's text values make: to another part, to a suggestion the person accepted, or to a goal.
-// The same drawing is rendered as text for agents (renderPacket) and as a card in the review panel.
-// Nothing here names a tag (INV-PLN-010). Pure.
+// Draws a packet (EPIC.md Phase 4, "Packets" and "Trees"; DECISIONS.md D-014). A packet is an agent's
+// comment that carries suggestions; each suggestion is one of its parts, also called a point. The
+// drawing marks the words of the blocks the parts quote with each part's number. It gives each part
+// its name, its values and the point it sits under. It finds the links a part's text values make: to
+// another part, to a suggestion the person accepted, or to a goal. The same drawing is rendered as text
+// for agents (renderPacket) and as a card in the review panel. Nothing here names a tag
+// (INV-PLN-010). Pure.
 
 import { everyBlock, parseDocument, plainText } from '../agent/blocks';
 import { findSchema, latestDecision, suggestionsOf } from './fold';
@@ -19,7 +20,10 @@ import type {
 } from './types';
 
 /** At most this many parts in a packet, and at most this many words in its question. */
-export const PACKET = { parts: 8, questionWords: 12 } as const;
+export const PACKET = { parts: 5, questionWords: 12 } as const;
+
+/** The value a plain point, a part with no tag, holds its words in. */
+export const POINT_TEXT = 'text';
 
 const escapeWord = (word: string): string =>
   word
@@ -37,6 +41,9 @@ export const findQuote = (text: string, quote: string): readonly [number, number
 };
 
 const NAME_FIELD = /(?:name|text|title)$/i;
+
+const tagIn = (schema: Schema | undefined, name: string | undefined): Tag | undefined =>
+  name === undefined ? undefined : schema?.tags.find((tag) => tag.name === name);
 
 /** Returns a name as it is compared: trimmed, single-spaced and in lower case. */
 export const nameKey = (name: string): string => name.trim().replaceAll(/\s+/g, ' ').toLowerCase();
@@ -62,6 +69,34 @@ export const nameOf = (
   return field === undefined ? undefined : String(values[field]).trim();
 };
 
+/** Returns a part's name: a plain point's words, or the name its tag's fields give it. */
+export const pointName = (
+  schema: Schema | undefined,
+  suggestion: Pick<Suggestion, 'tag' | 'values'>,
+): string | undefined => {
+  if (suggestion.tag !== undefined) return nameOf(tagIn(schema, suggestion.tag), suggestion.values);
+  const text = suggestion.values[POINT_TEXT];
+  return typeof text === 'string' && text.trim() !== '' ? text.trim() : undefined;
+};
+
+/** Returns the field that holds a part's name: a plain point's words, or its tag's name field. */
+export const nameFieldIn = (
+  schema: Schema | undefined,
+  suggestion: Pick<Suggestion, 'tag' | 'values'>,
+): string | undefined =>
+  suggestion.tag === undefined
+    ? POINT_TEXT
+    : nameFieldOf(tagIn(schema, suggestion.tag), suggestion.values);
+
+/** Says whether two named things are the same entity: their names match, and so do their tags, or
+ *  one of them has no tag. */
+export const isSameEntity = (
+  a: { readonly name: string; readonly tag: string | undefined },
+  b: { readonly name: string; readonly tag: string | undefined },
+): boolean =>
+  nameKey(a.name) === nameKey(b.name) &&
+  (a.tag === b.tag || a.tag === undefined || b.tag === undefined);
+
 /** Something a value can link to that the person already has: an accepted suggestion, or a goal. */
 export interface KnownName {
   readonly name: string;
@@ -70,15 +105,12 @@ export interface KnownName {
   readonly suggestion: string | undefined;
 }
 
-const tagIn = (schema: Schema | undefined, name: string): Tag | undefined =>
-  schema?.tags.find((tag) => tag.name === name);
-
 const acceptedNames = (state: DiscussionState): readonly KnownName[] =>
   Object.values(state.discussions).flatMap((discussion) => {
     const schema = findSchema(state, discussion.schema);
     return suggestionsOf(discussion).flatMap((suggestion) => {
       const accepted = latestDecision(discussion, suggestion.id)?.kind === 'accepted';
-      const name = accepted ? nameOf(tagIn(schema, suggestion.tag), suggestion.values) : undefined;
+      const name = accepted ? pointName(schema, suggestion) : undefined;
       return name === undefined ? [] : [{ name, tag: suggestion.tag, suggestion: suggestion.id }];
     });
   });
@@ -104,6 +136,10 @@ export type LinkTarget =
   | { readonly kind: 'part'; readonly number: number }
   | { readonly kind: 'known'; readonly known: KnownName };
 
+/** The point a part sits under: another part of the packet, something the person has, or a point
+ *  named in an earlier packet that the person has not accepted yet. */
+export type ParentTarget = LinkTarget | { readonly kind: 'named'; readonly name: string };
+
 export interface PartValue {
   readonly field: string;
   readonly value: FieldValue;
@@ -118,8 +154,11 @@ export interface Part {
   readonly name: string | undefined;
   /** In the order of the tag's fields. */
   readonly values: readonly PartValue[];
-  /** A suggestion the person accepted with the same tag and name. This part updates it. */
+  /** A suggestion the person accepted that is the same entity. This part updates it. */
   readonly existing: KnownName | undefined;
+  readonly parent: ParentTarget | undefined;
+  /** How many of the packet's parts it sits under. */
+  readonly depth: number;
 }
 
 export interface MarkedSpan {
@@ -153,59 +192,109 @@ interface NamedPart {
  *  otherwise at commas. */
 const namesIn = (text: string): readonly string[] => text.split(text.includes(';') ? ';' : ',');
 
-const linksOf = (
-  text: string,
+/** Returns the names a text links to with [[Name]], as in Tana. */
+export const bracketNames = (text: string): readonly string[] =>
+  [...text.matchAll(/\[\[([^[\]]+)\]\]/g)].flatMap(([, name]) =>
+    name === undefined ? [] : [name],
+  );
+
+/** Finds what a name links to: another part of the packet, or something the person has. */
+const targetOf = (
+  name: string,
   self: NamedPart,
   parts: readonly NamedPart[],
   known: readonly KnownName[],
-): readonly LinkTarget[] =>
-  namesIn(text).flatMap((piece): readonly LinkTarget[] => {
-    const key = nameKey(piece);
-    if (key === '') return [];
-    const part = parts.find(
-      (one) => one.number !== self.number && one.name !== undefined && nameKey(one.name) === key,
-    );
-    if (part !== undefined) return [{ kind: 'part', number: part.number }];
-    const found = known.find(
-      (one) => one.suggestion !== self.suggestion.id && nameKey(one.name) === key,
-    );
-    return found === undefined ? [] : [{ kind: 'known', known: found }];
+): LinkTarget | undefined => {
+  const key = nameKey(name);
+  if (key === '') return undefined;
+  const part = parts.find(
+    (one) => one.number !== self.number && one.name !== undefined && nameKey(one.name) === key,
+  );
+  if (part !== undefined) return { kind: 'part', number: part.number };
+  const found = known.find(
+    (one) => one.suggestion !== self.suggestion.id && nameKey(one.name) === key,
+  );
+  return found === undefined ? undefined : { kind: 'known', known: found };
+};
+
+/** Returns the links a text value makes. Names in brackets link wherever they are. A value without
+ *  brackets links by its whole names, unless it is the part's own name. */
+const linksOf = (
+  text: string,
+  isName: boolean,
+  self: NamedPart,
+  parts: readonly NamedPart[],
+  known: readonly KnownName[],
+): readonly LinkTarget[] => {
+  const bracketed = bracketNames(text);
+  const names = bracketed.length > 0 || isName ? bracketed : namesIn(text);
+  return names.flatMap((name) => {
+    const target = targetOf(name, self, parts, known);
+    return target === undefined ? [] : [target];
   });
+};
+
+const parentOf = (
+  self: NamedPart,
+  parts: readonly NamedPart[],
+  known: readonly KnownName[],
+): ParentTarget | undefined => {
+  const { parent } = self.suggestion;
+  if (parent === undefined) return undefined;
+  return targetOf(parent, self, parts, known) ?? { kind: 'named', name: parent };
+};
+
+/** Returns how many of the packet's parts a part sits under. Stops at a loop. */
+const depthOf = (number: number, parents: ReadonlyMap<number, number>): number => {
+  const above = (at: number, seen: readonly number[]): number => {
+    const parent = parents.get(at);
+    return parent === undefined || seen.includes(parent)
+      ? seen.length
+      : above(parent, [...seen, parent]);
+  };
+  return above(number, []);
+};
 
 const fieldRank = (tag: Tag | undefined, field: string): number => {
   const index = tag?.fields.findIndex(({ name }) => name === field) ?? -1;
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;
 };
 
+/** Says whether a value holds text that can link: a text field of the part's tag, or a plain
+ *  point's words. */
+const isLinkable = (self: NamedPart, field: string): boolean =>
+  self.suggestion.tag === undefined
+    ? field === POINT_TEXT
+    : self.tag?.fields.find((one) => one.name === field)?.kind === 'text';
+
 const partOf =
   (parts: readonly NamedPart[], known: readonly KnownName[]) =>
-  (self: NamedPart): Part => {
+  (self: NamedPart): Omit<Part, 'depth'> => {
     const { suggestion, tag, name } = self;
-    const nameField = nameFieldOf(tag, suggestion.values);
+    const nameField =
+      suggestion.tag === undefined ? POINT_TEXT : nameFieldOf(tag, suggestion.values);
     const values = Object.entries(suggestion.values)
       .toSorted(([a], [b]) => fieldRank(tag, a) - fieldRank(tag, b))
-      .map(([field, value]) => {
-        const canLink =
-          field !== nameField &&
-          typeof value === 'string' &&
-          tag?.fields.find((one) => one.name === field)?.kind === 'text';
-        return {
-          field,
-          value,
-          quote: suggestion.quotes?.[field],
-          links: canLink ? linksOf(value, self, parts, known) : [],
-        };
-      });
+      .map(([field, value]) => ({
+        field,
+        value,
+        quote: suggestion.quotes?.[field],
+        links:
+          typeof value === 'string' && isLinkable(self, field)
+            ? linksOf(value, field === nameField, self, parts, known)
+            : [],
+      }));
     const existing =
       name === undefined
         ? undefined
         : known.find(
             (one) =>
-              one.tag === suggestion.tag &&
+              one.suggestion !== undefined &&
               one.suggestion !== suggestion.id &&
-              nameKey(one.name) === nameKey(name),
+              isSameEntity(one, { name, tag: suggestion.tag }),
           );
-    return { number: self.number, suggestion, name, values, existing };
+    const parent = parentOf(self, parts, known);
+    return { number: self.number, suggestion, name, values, existing, parent };
   };
 
 interface QuotedRange {
@@ -214,15 +303,46 @@ interface QuotedRange {
   readonly part: number;
 }
 
-const rangesIn = (anchor: Anchor, parts: readonly Part[]): readonly QuotedRange[] =>
+/** Returns the block a quote is marked in: the part's own block when its words are there, or else
+ *  the first of the discussion's blocks that holds them. */
+const quoteHome = (
+  part: Pick<Part, 'suggestion'>,
+  quote: string,
+  anchors: readonly Anchor[],
+): string | undefined => {
+  const own = anchors.find((anchor) => anchor.block === part.suggestion.block);
+  if (own !== undefined && findQuote(own.quote, quote) !== undefined) return own.block;
+  return anchors.find((anchor) => findQuote(anchor.quote, quote) !== undefined)?.block;
+};
+
+const rangesIn = (
+  anchor: Anchor,
+  parts: readonly Part[],
+  anchors: readonly Anchor[],
+): readonly QuotedRange[] =>
   parts.flatMap((part) =>
-    part.suggestion.block === anchor.block
-      ? part.values.flatMap(({ quote }) => {
-          const found = quote === undefined ? undefined : findQuote(anchor.quote, quote);
-          return found === undefined ? [] : [{ start: found[0], end: found[1], part: part.number }];
-        })
-      : [],
+    part.values.flatMap(({ quote }) => {
+      if (quote === undefined || quoteHome(part, quote, anchors) !== anchor.block) return [];
+      const found = findQuote(anchor.quote, quote);
+      return found === undefined ? [] : [{ start: found[0], end: found[1], part: part.number }];
+    }),
   );
+
+/** Returns the blocks a packet draws: those its parts are for or quote, or every block when it has
+ *  no parts. */
+const drawnBlocks = (anchors: readonly Anchor[], parts: readonly Part[]): readonly Anchor[] => {
+  if (parts.length === 0) return anchors;
+  const cited = new Set(
+    parts.flatMap((part) => [
+      part.suggestion.block,
+      ...part.values.flatMap(({ quote }) => {
+        const home = quote === undefined ? undefined : quoteHome(part, quote, anchors);
+        return home === undefined ? [] : [home];
+      }),
+    ]),
+  );
+  return anchors.filter(({ block }) => cited.has(block));
+};
 
 const sameParts = (a: MarkedSpan, b: MarkedSpan): boolean =>
   a.parts.join(',') === b.parts.join(',');
@@ -235,9 +355,13 @@ const joinSpans = (spans: readonly MarkedSpan[], span: MarkedSpan): readonly Mar
 };
 
 /** Marks a block's text with the numbers of the parts that quote it. */
-const markBlock = (anchor: Anchor, parts: readonly Part[]): MarkedBlock => {
+const markBlock = (
+  anchor: Anchor,
+  parts: readonly Part[],
+  anchors: readonly Anchor[],
+): MarkedBlock => {
   const text = anchor.quote;
-  const ranges = rangesIn(anchor, parts);
+  const ranges = rangesIn(anchor, parts, anchors);
   const cuts = [
     ...new Set([0, text.length, ...ranges.flatMap(({ start, end }) => [start, end])]),
   ].toSorted((a, b) => a - b);
@@ -259,13 +383,21 @@ export const drawPacket = (
   comment: Pick<NewComment, 'text' | 'suggestions'>,
   known: readonly KnownName[],
 ): PacketDrawing => {
-  const named = comment.suggestions.map((suggestion, index) => {
-    const tag = tagIn(schema, suggestion.tag);
-    return { number: index + 1, suggestion, tag, name: nameOf(tag, suggestion.values) };
-  });
-  const parts = named.map(partOf(named, known));
+  const named = comment.suggestions.map((suggestion, index) => ({
+    number: index + 1,
+    suggestion,
+    tag: tagIn(schema, suggestion.tag),
+    name: pointName(schema, suggestion),
+  }));
+  const linked = named.map(partOf(named, known));
+  const parents = new Map(
+    linked.flatMap(({ number, parent }) =>
+      parent?.kind === 'part' ? [[number, parent.number] as const] : [],
+    ),
+  );
+  const parts = linked.map((part) => ({ ...part, depth: depthOf(part.number, parents) }));
   return {
-    blocks: anchors.map((anchor) => markBlock(anchor, parts)),
+    blocks: drawnBlocks(anchors, parts).map((anchor) => markBlock(anchor, parts, anchors)),
     parts,
     question: comment.text.trim(),
   };
@@ -287,15 +419,35 @@ const renderBlock = ({ block, spans }: MarkedBlock): string =>
 const renderTarget = (target: LinkTarget): string =>
   target.kind === 'part' ? ` → ${superscript(target.number)}` : ' ✓';
 
-const renderValue = ({ field, value, quote, links }: PartValue): string =>
-  `${asWords(field)}: ${readableValue(value)}${links.map(renderTarget).join('')}${quote === undefined ? ' (inferred)' : ''}`;
+const renderParent = (parent: ParentTarget): string => {
+  switch (parent.kind) {
+    case 'part': {
+      return `, under ${superscript(parent.number)}`;
+    }
+    case 'known': {
+      return `, under ${parent.known.name} ✓`;
+    }
+    case 'named': {
+      return `, under ${parent.name}`;
+    }
+  }
+};
 
-const renderPart = ({ number, suggestion, values, existing }: Part): string => {
+/** Renders a value. A plain point's words are shown without their field's name. */
+const renderValue =
+  (isPlain: boolean) =>
+  ({ field, value, quote, links }: PartValue): string =>
+    `${isPlain ? '' : `${asWords(field)}: `}${readableValue(value)}${links.map(renderTarget).join('')}${quote === undefined ? ' (inferred)' : ''}`;
+
+const renderPart = ({ number, suggestion, values, existing, parent, depth }: Part): string => {
   const confidence =
     suggestion.confidence === undefined ? '' : `, ${Math.round(suggestion.confidence * 100)}%`;
   const has = existing === undefined ? '' : ', updates what you have ✓';
-  const shown = values.length === 0 ? 'no values' : values.map(renderValue).join(' · ');
-  return `${superscript(number)} ${asWords(suggestion.tag)}${confidence}${has}: ${shown}`;
+  const under = parent === undefined ? '' : renderParent(parent);
+  const isPlain = suggestion.tag === undefined;
+  const shown = values.length === 0 ? 'no values' : values.map(renderValue(isPlain)).join(' · ');
+  const label = isPlain ? 'Point' : asWords(suggestion.tag ?? '');
+  return `${'  '.repeat(depth)}${superscript(number)} ${label}${confidence}${under}${has}: ${shown}`;
 };
 
 /** Renders a packet as text, one line for each block and one for each part. `note` adds to a part's

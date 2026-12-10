@@ -266,3 +266,98 @@ describe('a quote’s words are in its block (INV-PLN-018)', () => {
     );
   });
 });
+
+describe('points', () => {
+  const anchors = [
+    { block: 'b2', quote: 'Did the morning practice: ten minutes of breathing.' },
+    { block: 'b3', quote: 'Breathing helps with Mom.' },
+  ];
+
+  it('draws a plain point by its words, indented under its parent, and links [[names]] in text', () => {
+    const suggestions = [
+      part(
+        'p1',
+        'practice',
+        { name: 'Morning practice' },
+        { quotes: { name: 'morning practice' } },
+      ),
+      {
+        id: 'p2',
+        block: 'b2',
+        values: { text: 'Ten minutes of [[Breathing]]' },
+        parent: 'Morning practice',
+        confidence: 0.7,
+      },
+      {
+        id: 'p3',
+        block: 'b2',
+        values: { text: 'Breathing' },
+        parent: 'Morning practice',
+        confidence: 0.6,
+      },
+      part(
+        'p4',
+        'person',
+        { Name: 'Mom', Relationship: 'helped by [[Breathing]]' },
+        { parent: 'Morning practice' },
+      ),
+    ];
+    const drawing = drawPacket(anchors, SCHEMA, { text: '', suggestions }, []);
+    expect(renderPacket(drawing)).toEqual([
+      'b2: Did the [morning practice]¹: ten minutes of breathing.',
+      '¹ Practice, 80%: Name: Morning practice',
+      '  ² Point, 70%, under ¹: Ten minutes of [[Breathing]] → ³ (inferred)',
+      '  ³ Point, 60%, under ¹: Breathing (inferred)',
+      '  ⁴ Person, 80%, under ¹: Name: Mom (inferred) · Relationship: helped by [[Breathing]] → ³ (inferred)',
+    ]);
+  });
+
+  it('marks a quote in the block that holds it, and draws only the blocks a packet cites', () => {
+    const suggestions = [part('p1', 'person', { Name: 'Mom' }, { quotes: { Name: 'Mom' } })];
+    const drawing = drawPacket(anchors, SCHEMA, { text: '', suggestions }, []);
+    expect(renderPacket(drawing)).toEqual([
+      'b2: Did the morning practice: ten minutes of breathing.',
+      'b3: Breathing helps with [Mom]¹.',
+      '¹ Person, 80%: Name: Mom',
+    ]);
+  });
+
+  it('shows a parent the person has with ✓, and one in an earlier packet by its name', () => {
+    const suggestions = [
+      {
+        id: 'p1',
+        block: 'b2',
+        values: { text: 'Ten minutes' },
+        parent: 'morning practice',
+        confidence: 0.7,
+      },
+      {
+        id: 'p2',
+        block: 'b2',
+        values: { text: 'Slowly' },
+        parent: 'Evening practice',
+        confidence: 0.7,
+      },
+    ];
+    const drawing = drawPacket(anchors, SCHEMA, { text: '', suggestions }, [MORNING]);
+    expect(renderPacket(drawing).slice(1)).toEqual([
+      '¹ Point, 70%, under morning  Practice ✓: Ten minutes (inferred)',
+      '² Point, 70%, under Evening practice: Slowly (inferred)',
+    ]);
+  });
+
+  it('marks a plain point with the name of one the person has as an update to it', () => {
+    const plainWalk: KnownName = { name: 'Walks', tag: undefined, suggestion: 's9' };
+    const goal: KnownName = { name: 'Run far', tag: undefined, suggestion: undefined };
+    const suggestions = [
+      part('p1', 'practice', { name: 'Walks' }),
+      { id: 'p2', block: 'b2', values: { text: 'Run far' }, confidence: 0.7 },
+    ];
+    const [walks, run] = drawPacket(anchors, SCHEMA, { text: '', suggestions }, [
+      plainWalk,
+      goal,
+    ]).parts;
+    expect(walks?.existing).toBe(plainWalk);
+    expect(run?.existing).toBeUndefined();
+  });
+});

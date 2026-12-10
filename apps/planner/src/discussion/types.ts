@@ -53,8 +53,12 @@ export const suggestionShape = z.object({
   id: z.string().min(1),
   /** The anchored block the tag is suggested for. */
   block: z.string().min(1),
-  tag: name,
+  /** The tag suggested, or none for a plain point: words alone, in the value `text`. */
+  tag: name.optional(),
   values: z.record(z.string(), fieldValue),
+  /** The name of the point this one sits under: a part of the same packet, a part of an earlier
+   *  packet in the discussion, or something the person has. */
+  parent: z.string().min(1).optional(),
   /** For each value that came from the block, the block's words it came from, by field name. A
    *  value with no quote is inferred. Written before packets, a suggestion has none. */
   quotes: z.record(z.string(), z.string()).optional(),

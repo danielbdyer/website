@@ -5,13 +5,14 @@ import {
   discussionCommentedEvent,
   discussionDecidedEvent,
   discussionOpenedEvent,
+  type DiscussionOpening,
   type NewEvent,
 } from '../log/events';
 import { project } from '../log/project';
 import { discussionComment, discussionOpening, type SuggestionInput } from './check';
 import { acceptedEntities } from './entities';
 import { AGENT, december, logOf, newId, PERSON, planner } from './fixtures';
-import { EMPTY_DISCUSSIONS } from './fold';
+import { EMPTY_DISCUSSIONS, withDiscussionEvents } from './fold';
 
 const mom: SuggestionInput = {
   block: 'b1',
@@ -79,5 +80,47 @@ describe('what the person has', () => {
         .values,
     ).toEqual({ name: 'Mom', relation: 'mother' });
     expect(entitiesAfter({ ...mom, values: { name: 'Dad' }, quotes: {} })).toHaveLength(2);
+  });
+
+  it('gives a plain point the tag of an update with its name, and moves a point to a new parent', () => {
+    const opening: DiscussionOpening = {
+      discussion: 'd2',
+      schema: 'v0',
+      anchors: [{ block: 'b1', quote: 'Call Mom about the cello' }],
+      comment: {
+        id: 'c1',
+        text: '',
+        suggestions: [
+          { id: 's1', block: 'b1', values: { text: 'Mom' }, confidence: 0.6 },
+          {
+            id: 's2',
+            block: 'b1',
+            tag: 'person',
+            values: { name: 'mom', relation: 'mother' },
+            parent: 'Cello',
+            confidence: 0.9,
+          },
+          { id: 's3', block: 'b1', values: { text: 'MOM' }, parent: 'Calls', confidence: 0.6 },
+        ],
+      },
+    };
+    const acceptance = (suggestion: string, hour: number): NewEvent =>
+      discussionDecidedEvent(PERSON, december(12, hour), 'd2', suggestion, 'accepted');
+    const entities = (...events: readonly NewEvent[]) =>
+      acceptedEntities(
+        withDiscussionEvents(EMPTY_DISCUSSIONS, [
+          discussionOpenedEvent(AGENT, december(12), opening),
+          ...events,
+        ]),
+      );
+    expect(entities(acceptance('s1', 1), acceptance('s2', 2))).toMatchObject([
+      {
+        name: 'mom',
+        suggestion: { id: 's1', tag: 'person', values: { name: 'mom', relation: 'mother' } },
+      },
+    ]);
+    expect(entities(acceptance('s1', 1), acceptance('s2', 2), acceptance('s3', 3))).toMatchObject([
+      { suggestion: { id: 's1', tag: 'person', parent: 'Calls' } },
+    ]);
   });
 });

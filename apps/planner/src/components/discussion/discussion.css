@@ -159,6 +159,25 @@
   text-underline-offset: 3px;
 }
 
+.part-parent {
+  font-size: 11px;
+  color: var(--faint);
+}
+
+/* A point under another part of the packet is indented under it. */
+.suggestion-row[data-depth='1'] {
+  padding-left: 20px;
+}
+
+.suggestion-row[data-depth='2'] {
+  padding-left: 40px;
+}
+
+.suggestion-row[data-depth='3'],
+.suggestion-row[data-depth='4'] {
+  padding-left: 60px;
+}
+
 .part-link,
 .part-existing {
   color: var(--house-sage, var(--accent));

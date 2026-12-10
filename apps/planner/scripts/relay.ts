@@ -3,6 +3,7 @@
 // shared log, and writes only what the person answered in the session (src/relay/relay.ts).
 //
 //   pnpm --filter @dbd/planner relay <server address> queue
+//   pnpm --filter @dbd/planner relay <server address> trees
 //   pnpm --filter @dbd/planner relay <server address> answer < sheet.txt
 //   pnpm --filter @dbd/planner relay <server address> answer 7.2 all but 1
 //   pnpm --filter @dbd/planner relay <server address> write <day or today> <text, or - for the input>
@@ -17,6 +18,7 @@
 
 import { text } from 'node:stream/consumers';
 import type { NewEvent } from '../src/log/events';
+import { renderTrees } from '../src/discussion/tree';
 import { project } from '../src/log/project';
 import {
   describeEvents,
@@ -139,6 +141,10 @@ const main = async () => {
     await waitFor('the shared log', device.caughtUp);
     const projection = project(device.log().map(({ event }) => event));
     const now = new Date().toISOString();
+    if (command.kind === 'trees') {
+      console.log(renderTrees(projection.discussions));
+      return;
+    }
     const written = relayWrites(projection, command, now, () => crypto.randomUUID());
     if (command.kind === 'queue') console.log(renderQueue(projection, now));
     await write(

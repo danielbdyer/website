@@ -5,7 +5,8 @@ import { DECISION_LABELS } from './state';
 
 /** One suggestion, a part of the packet above it: its tag and the values that accepting it records.
  *  An open part has a checkbox, ticked from the start, and the whole part is its label. A part the
- *  person has decided shows the decision, and a revised part their words. The panel reads the checkbox's data attributes when the
+ *  person has decided shows the decision, and a revised part their words. A part under another part
+ *  of the packet is indented under it. The panel reads the checkbox's data attributes when the
  *  packet is taken. The part's number key ticks or unticks its checkbox. */
 export function SuggestionRow({
   part,
@@ -17,7 +18,7 @@ export function SuggestionRow({
   decision: Decision | undefined;
 }) {
   return (
-    <li className="suggestion-row" data-suggestion={part.suggestion.id}>
+    <li className="suggestion-row" data-suggestion={part.suggestion.id} data-depth={part.depth}>
       {open ? (
         <label className="part-choice">
           <input

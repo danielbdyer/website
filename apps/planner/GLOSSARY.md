@@ -65,13 +65,16 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Number.** A discussion's place in the order discussions were opened, counting from 1. It never changes. A packet's number is its place among the discussion's packets, so 7.2 is the second packet of discussion 7 and 7.2.5 its fifth part. The relay and the MCP tools take numbers wherever they take ids.
 - **Anchor.** The id of a block a discussion is about, with the block's text from when the discussion was opened, or from when a comment brought the block in.
 - **Comment.** One message in a discussion, by an agent or by the person (`discussion.commented`). An agent's comment can carry suggestions, and is then a packet.
-- **Packet.** An agent's comment that carries suggestions: one reading of a block, at most eight parts, and at most one short question as its text. It is what crosses from an agent to the person. The planner draws it (`src/discussion/packet.ts`). Danny's word.
-- **Suggestion.** One tag, with values for its fields, proposed for one anchored block. It is one part of the packet that carries it, and is also called a part.
-- **Quote.** The words a suggestion's value came from: the block's, or what the person wrote in the discussion, such as a reply or a revision. The planner refuses a quote whose words are in neither.
+- **Packet.** An agent's comment that carries suggestions: one reading of a block, at most five parts, and at most one short question as its text. It is what crosses from an agent to the person. The planner draws it (`src/discussion/packet.ts`). Danny's word.
+- **Suggestion.** One tag, with values for its fields, or words with no tag, proposed for one anchored block. It is one part of the packet that carries it, and is also called a part or a point.
+- **Point.** A part as a node of a tree: it can sit under a parent and have points under it. A plain point has no tag, only its words, in the value `text`.
+- **Parent of a point.** The name of the point it sits under: a part of the same packet, a part of an earlier packet in its discussion, or something the person has. An update can change it.
+- **Tree.** A point the person has with points under it, and every point under those. Each tree is shown as a page named for its top point (`read_trees`). An agent proposes a tree in one call (`propose_tree`). The planner cuts it into packets of at most five points (`src/discussion/tree.ts`).
+- **Quote.** The words a suggestion's value came from: those of one of the discussion's blocks, or what the person wrote in the discussion, such as a reply or a revision. The planner refuses a quote whose words are in neither.
 - **Inferred.** A value with no quote: the agent's guess, shown apart from what the person wrote.
 - **Confidence.** The agent's estimate, from 0 to 1, that the person will accept a suggestion.
-- **Name of a part.** The value of the first text field of its tag whose name ends in name, text or title, such as `name` or `Title`.
-- **Link.** A text value that is the name of another part, of an accepted suggestion, or of a goal. A value holds several names separated by commas, or by semicolons when a name holds a comma. The drawing shows it on the value: an arrow and the part's number, or ✓ for something the person has.
+- **Name of a part.** The value of the first text field of its tag whose name ends in name, text or title, such as `name` or `Title`. A plain point's name is its words.
+- **Link.** A text value that is the name of another part, of an accepted suggestion, or of a goal. A value holds several names separated by commas, or by semicolons when a name holds a comma. `[[Name]]` in any text value links to that name, as in Tana. The drawing shows it on the value: an arrow and the part's number, or ✓ for something the person has.
 - **Drawing.** A packet as the planner shows it: the block with its quoted words marked by part number, and a chip for each part with its links. The same drawing is rendered as text for agents and as a card in the review panel.
 - **Calibration.** For each band of confidence, how many suggestions the person accepted, declined or put off. `read_retrievals` reports it.
 - **Answer.** The person's reply to a whole packet: take it, with any parts dropped, or put it off. Taking accepts the parts still ticked and declines the dropped ones. Putting it off puts every open part off (`src/discussion/answer.ts`).
@@ -79,7 +82,7 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Relay.** A device of the person's that a session runs (`scripts/relay.ts`). It shows the review in the session and writes the person's answers, replies and dictated blocks. It writes only what the person chose in the session.
 - **Decision.** The person's answer to one suggestion: accepted, declined, revised or later (`discussion.decided`). Only the person decides. If the person decides on a suggestion more than once, the latest decision is used.
 - **Revision.** A decision that a part is close but not the person's, with their words for what they mean. An agent answers it with a new packet.
-- **Update.** A part with the same tag and name as a suggestion the person accepted. Accepting it changes what they have. Each value it gives replaces the old one. The rest stay.
+- **Update.** A part with the same name as a suggestion the person accepted. Their tags are the same, or one of the two has none. Accepting it changes what they have. Each value it gives replaces the old one, and so does its parent. The rest stay. A tag given to a plain point replaces its words with the tag's values.
 - **Waiting.** A discussion is waiting on the person when an agent spoke last, or a suggestion has no decision, or a suggestion put off with later is due again.
 - **Faded.** A waiting discussion whose last comment or decision is more than fourteen days old. It is not shown.
 - **Review panel.** The panel, opened from the sidebar, that shows at most three waiting discussions.
