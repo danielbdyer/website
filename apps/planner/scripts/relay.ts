@@ -13,8 +13,9 @@
 // and 7.2.5 that packet's fifth part. `relay queue` shows the numbers.
 //
 // It reaches the planner through its sync door, `POST /sync`, so it needs no socket. The live planner
-// lets it in with a service token the person issued, which the session's network adds to each request
-// (EPIC.md Phase 4, "The relay reaches his planner"). Behind a proxy, run it with NODE_USE_ENV_PROXY=1.
+// lets it in with a service token the person issued (EPIC.md Phase 4, "The relay reaches his planner").
+// The relay sends the token's client id from PLANNER_ACCESS_CLIENT_ID. The session's network adds its
+// secret. Behind a proxy, run it with NODE_USE_ENV_PROXY=1.
 // A write to today goes to the day in the time zone TZ names, so run it with the person's.
 
 import { text } from 'node:stream/consumers';
@@ -40,6 +41,13 @@ import type { DayKey } from '../src/fabric/document';
 /** The day key for each day of the week, Sunday first. */
 const DAY_OF_WEEK: readonly DayKey[] = ['weekend', 'mon', 'tue', 'wed', 'thu', 'fri', 'weekend'];
 
+/** Returns the header that names the service token, when PLANNER_ACCESS_CLIENT_ID is set. The id opens
+ *  nothing without the secret, which the session's network adds. */
+const tokenIdHeader = (): Readonly<Record<string, string>> => {
+  const id = process.env.PLANNER_ACCESS_CLIENT_ID ?? '';
+  return id === '' ? {} : { 'CF-Access-Client-Id': id };
+};
+
 /** Sends messages to the planner's sync door and returns its replies. */
 const exchange = async (
   base: string,
@@ -47,7 +55,7 @@ const exchange = async (
 ): Promise<readonly ServerMessage[]> => {
   const response = await fetch(`${base}/sync`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...tokenIdHeader() },
     body: JSON.stringify(messages),
     redirect: 'manual',
   });
