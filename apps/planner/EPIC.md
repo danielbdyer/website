@@ -225,6 +225,61 @@ The order, smallest first. Each becomes a phase with its own *done when* as it s
 
 Earlier versions of this application, in repositories Danny linked on 2026-12-10, are read after this plan was written, so what they add can be seen against it. What they add goes into the steps above or the held list, as Danny chooses.
 
+### What the earlier versions add *(read 2026-12-10)*
+
+Danny linked three earlier repositories on 2026-12-10 and asked for what they offer "at full volume": he expects the direction to lie where they converge, and would rather combine them than filter them. Each was read by its own agent after the plan above was written. Everything they offered is listed under the step it fits, with where it lives. Only what would break the floor (INV-PLN-002, INV-PLN-005) or a refusal the house already made is left out, at the end, with the reason. The table, bulk edit and bulk fill views are in none of the three; where they are is Danny's to say.
+
+`living-graph` is the seed of December 2025. `dyerverse` holds the 2025 design documents and a small reflection app. `cathedrals` is the engine: the clone is the February branch `codex/phase0-gate-a`, and its September `main` was read too. Paths are in those repositories.
+
+**Step 1, retrievals and use.**
+
+- Why each result was shown: a score on each of three measures and the log position the query ran at (`cathedrals` `src/ports/query-read-model.ts:16-46`; the fabric's INV-FAB-010 asks the same). Search's scores are inside `search.ts`, which is harvested and below the bar, so 5.1 records the order and the query; the score is recorded once `search.ts` is rewritten, which the node page needs anyway. Until then a score can be computed again from the log and the code of that day.
+- Time from shown to decided, and acceptance by schema and by agent (`cathedrals` `src/adapters/sqlite/migrations/0001_init.sql:57`, `PRAXIS-ENGINE.md:1336-1410`). Time from shown to answered is in 5.1's measures; the rest follows.
+- Acceptance for each prompt: a comment names the prompt it came from, and the measures read Danny's decisions per prompt (`dyerverse` `COMPONENT_INTERFACE_CONTRACTS.md:265-266`, `REFLECTION_ENGINE_DESIGN.md:113, 136`). One optional field on a comment.
+- Attention read from openings: a score that fades with time, from openings, recent edits and returns, and pairs of things opened together, proposed as links for Danny to decide (`living-graph` `tasks.md:240-267`, `bootstrap.md:1111-1133`). Both are folds over `planner.opened`. Once links exist, an opening also says it came through a link, which splits "missed".
+- Discussing what Danny returns to: untagged blocks opened or linked often, listed for an agent beside `list_new_blocks` (`dyerverse` `REFLECTION_ENGINE_DESIGN.md:208-225`, `ENTITY_SYSTEM_DESIGN.md:233`). This is one way to find the first type "from what recurs".
+
+**Step 2, the node page.**
+
+- Links between nodes: `[[name]]` and `[[text|name]]`, kept by id so they survive a rename, shown as broken when the target is gone, with duplicates and links to the same page dropped, and suggestions after typing `[[` (`living-graph` `src/domain/body.ts:51-118`, `src/application/createEntity.ts:58`; `cathedrals` `docs/contracts/WIKILINK_SPEC.md:45, 252, 407, 437-450, 466`). Backlinks are read from block text, so nothing is added to the write path.
+- A node's outgoing and incoming links in one read (`living-graph` `src/domain/ports.ts:44`).
+- The layout of a node's page: its type, title and status, the body, then its connections grouped by kind, each one opening its node; deleting says how many connections go with it (`living-graph` `DESIGN.md:329-344, 950-998`, `components/ui-overlay-components.md:307`).
+- The authoring keys: create with only a body, link from the selected node and then pick its kind, arrows to move along links, Enter to focus, `?` for the list of keys (`living-graph` `DESIGN.md:882-925`, `components/core-hooks.md:592-695`). In the planner each needs a modifier, since a bare letter is typing. The same verbs can be step 6's tool list.
+- A block that shows another node in place (`cathedrals` `NORTH_STAR.md:651`).
+
+**Step 4, types.**
+
+- A field that points at another node, one or several, and fields for a web address and a scale (`dyerverse` `ENTITY_MODEL_DISCUSSION.md:68-149`). JSON-LD needs it to write `@id` links. This ends the wait on the held "field that points at another block".
+- Typed links with an origin (declared, discovered or emergent) and an optional note, with rules per kind, such as no cycles in "version of" (`living-graph` `src/domain/relation.ts:13-23`, `bootstrap.md:703-708`). The kinds come from the engine's set (`cathedrals` `ACCEPTANCE.md:123`), not a new list.
+- Inherited fields: a tag can extend another and take its fields, as Tana's tags and Schema.org's types do, with a base tag as `schema:Thing` (`dyerverse` `ENTITY_MODEL_DISCUSSION.md:54-64, 157-158`).
+- Types as nodes: a tag is a node that can be opened, linked and extended, and a type is an "is a" link (`cathedrals` Decision 30, `docs/architecture/DECISIONS.md:752`, `src/app/services/recognize.ts:26`). Whether a tag is a node is Danny's decision.
+- Changing a node's type keeps its id (`living-graph` `bootstrap.md:579`, `CONSTITUTION.md:374`).
+- Matching a name to a node that already exists, by exact name, other name, last name, first name or normalized text, each with a score (`cathedrals` `src/app/services/resolver.ts:64-139`), so a suggestion points at the person node Danny already has.
+- Danny's 2025 type list, about 35 types with fields, written for Tana (`dyerverse` `ENTITY_MODEL_DISCUSSION.md:68-149`; its Section VI, lines 184-193, is the 2025 plan for Tana and matches steps 2 and 4). Sent through `define_schema` it becomes a schema he can choose, and once discussions run under it, 5.4's trigger fires. Some types are intimate; he picks which to keep.
+- An import from Tana, private by default (`cathedrals` `NORTH_STAR.md:468`).
+
+**Step 5, tables and bulk fill.**
+
+- Saved views: a hand-picked list, or a filter over type, status and fields (`living-graph` `bootstrap.md:714-738`). A table view is one of these.
+- A confidence and a reason on each suggestion (`living-graph` `bootstrap.md:1320-1350`; `cathedrals` `src/domain/types/pending.ts:15-29`, `docs/architecture/EPISTEMIC_INTAKE_TRIADS.md:178`). The grid shows the least certain first, and the measures check whether confidence predicts what Danny accepts.
+- Suggestions that depend on each other: a cell that points at a proposed node waits on that node; accepting the cell accepts the node, and declining the node withdraws its cells (`cathedrals` `pending.ts`, `PRAXIS-ENGINE.md:646-723`).
+- Deciding many at once: select, accept the selected, decline all, a key for each (`cathedrals` Decision 24, `DECISIONS.md:621-661`). Of the four batch modes in `PRAXIS-ENGINE.md:874-910`, only "batch confirm" and "review exceptions" leave every decision to Danny.
+- A fourth decision, accepted with a changed value, which bulk fill needs (`cathedrals` "modified then blessed"). It ends the wait on the held "editing a suggestion's values".
+
+**Step 6, one set of tools.**
+
+- Tests that two ways in give the same result: one script of calls run through two back ends, with the resulting state and event kinds compared (`cathedrals` `src/tests/parity/runtime-switch-invariance.test.ts`, `src/tests/helpers/runtime-parity.ts`, Decision 32). Here: one script through WebMCP and through the MCP server, and the same across two devices for step 3.
+
+**Left out, and why.**
+
+- Accepting a suggestion on its own above a confidence (`cathedrals` `PRAXIS-ENGINE.md:874`, `NORTH_STAR.md:472`): only Danny decides (INV-PLN-009).
+- A link to a new page waiting for approval (`cathedrals` `WIKILINK_SPEC.md:182`), and suggestions while he writes (`dyerverse` `REFLECTION_ENGINE_DESIGN.md:160-176`): INV-PLN-005.
+- Rating things from 1 to 10 (`dyerverse` `DSPY_BACKEND_ARCHITECTURE.md:276-314`): use is read from later acts (INV-PLN-017).
+- The canvas, its layout and minimap (`living-graph`): the sky already holds it, and the planner is an outliner. A data layer that waits for the server before the screen changes (`living-graph` `components/data-layer.md:114-118`): INV-PLN-004.
+- The LDP format and its parsers, the keyword prompts, the DSPy backend, Effect, Vectorize and the engine's other runtime: the house kept them as lineage, and the planner's log, schemas and agents do these jobs. A third list of link kinds, and the engine's metabolic names: directive 12.
+
+Three tensions to name, not settle: `living-graph`'s Article VII (`CONSTITUTION.md:184-190`) leaves out task lists and calendars, which the planner holds. `cathedrals` Decision 23 says attention is never stored, and 5.1 stores what was shown and opened, as the fabric does. And the house refuses reading time as a measure (`DYERVERSE.md:178`; `dyerverse` `TECHNICAL_MANIFESTO.md:237-241`), so it is no longer among the held uses.
+
 ### Alongside, from now — Making it Danny's
 
 At agent speed, in small diffs, each toward something Danny needs:
@@ -269,7 +324,7 @@ Every harvested file a change touches carries the notice that it was modified (s
 - **The queries typed on the way.** Search records the query it closed on, not the ones Danny typed and changed before it. *Trigger:* a missing name for a page that only the earlier queries would show.
 - **Names a page is also found by.** `read_retrievals` lists recent searches where nothing was opened; an agent could propose another name for a page from them (the fabric's aliases). *Trigger:* the same words searched twice with nothing opened.
 - **An agent's retrievals.** The MCP tools `search` and `list_new_blocks` show an agent things from memory. What it cites or edits next would be its use. *Trigger:* comparing how agents and Danny find things, or the fabric reading the planner's retrievals.
-- **Use beyond opening and answering.** Reading a page for a while, copying from it, or editing what search found are uses too. *Trigger:* a measure that opening and answering can't explain.
+- **Use beyond opening and answering.** Copying from what search found, or editing it, are uses too. Time spent reading is not counted: the house refuses it as a measure (`DYERVERSE.md:178`). *Trigger:* a measure that opening and answering can't explain.
 - **The budget on this machine.** The container that measured Phase 2 misses 16 ms by about 2 ms on every build, the one before the sync included (see "With the sync"). *Trigger:* a measurement on Danny's own machine, or a container that measures as the earlier one did.
 
 ---

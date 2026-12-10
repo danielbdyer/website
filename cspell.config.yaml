@@ -165,6 +165,7 @@ words:
   - Supertags
   - Workflowy
   - outliner
+  - DSPY
   # The planner's Worker (apps/planner/worker): SQL, headers and hosts it names
   - AUTOINCREMENT
   - cloudflareaccess
