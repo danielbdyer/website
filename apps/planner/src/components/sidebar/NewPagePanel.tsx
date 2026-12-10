@@ -34,7 +34,7 @@ export function NewPagePanel({ panel }: { panel: Panel }) {
       <PanelKinds panel={panel} />
       {/* The kind is chosen first, then the name. The name field is focused so typing works at once. */}
       <label className="panel-name">
-        <span className="panel-name-hint">…let's give it a name</span>
+        <span className="panel-name-hint">Page name</span>
         <input
           className="text-field panel-name-input"
           // eslint-disable-next-line jsx-a11y/no-autofocus -- the panel opens because the person asked for a new page, and its name is what they type next

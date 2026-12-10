@@ -52,7 +52,7 @@
 ```ts
 export const pending = define(
   'pending',
-  'The proposals still waiting in a space: what has been offered and not yet answered.',
+  'List the proposals in a space that are waiting for an answer.',
   'observe',
   pendingInput,
   pendingOutput,
@@ -74,7 +74,7 @@ What makes it the standard, as tests a reviewer can apply:
 - **The aggregate is folded, never poked.** The verb reads a projection of the log (`state()`, the fold) and derives; it holds no state of its own and reaches into no store. Purpose-fit means the transform's consequence class is true: an `observe` verb observes.
 - **The description is for the reader who will call it.** The sentence a session sees in its tool list is written to that session, in the register `VOICE_AND_COPY.md` sets for the site's own speech: quiet, definite, no jargon the caller did not bring.
 
-This is the bar for every transform over an aggregate — a verb, a fold handler, a selector, a slice adapter, a route loader: the domain shape and the code shape are the same shape, and the code is read the way the sentence is read. It extends directive 9; where 9 asks for elegance without obscurantism, 16 names what the elegance is for. *(Danny, 2026-09-06; `FABRIC.md` §"Enforced in Code"; `packages/fabric/src/verbs.ts`.)*
+This is the bar for every transform over an aggregate — a verb, a fold handler, a selector, a slice adapter, a route loader: the domain shape and the code shape are the same shape, and the code is read the way the sentence is read. It extends directive 9; where 9 asks for elegance without obscurantism, 16 names what the elegance is for. *(Danny, 2026-09-06; `FABRIC.md` §"Enforced in Code"; `packages/fabric/src/verbs.ts`. Amended 2026-12-09 at Danny's word: the exemplar's description, which defined the verb in the "noun: what it verbs" pattern, now reads as a plain instruction, per directive 19.)*
 
 ---
 

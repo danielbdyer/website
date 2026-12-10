@@ -1,6 +1,6 @@
 # The fabric, described
 
-*Generated from the log by `pnpm fabric describe`; do not edit. As of 2026-12-09T10:56:22.468Z. The specification is `FABRIC.md` one level up; this page is what a system that only has this folder needs.*
+*Generated from the log by `pnpm fabric describe`; do not edit. As of 2026-12-09T19:16:02.439Z. The specification is `FABRIC.md` one level up; this page is what a system that only has this folder needs.*
 
 ## What this is
 
@@ -33,7 +33,7 @@ Where the operator’s space reads from besides the log. A source is proposed an
 
 Waiting for the operator's blessing: `source/skills`, `source/works`, `source/vault`.
 
-Proposals waiting in `danny`: 4 to carry across, 0 to change a node.
+Proposals waiting in `danny`: 5 to carry across, 0 to change a node.
 
 ## The loop, pointed at itself
 
@@ -49,9 +49,9 @@ A corpus compounds when outputs become inputs: something stored is surfaced in a
 
 | Retrievals | Used | Rate | Hit@3 | MRR | Missed | Proposals decided | Blessed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 12 | 0 | 0.00 | 0.00 | 0.00 | 7 | 0 | none yet |
+| 14 | 0 | 0.00 | 0.00 | 0.00 | 7 | 0 | none yet |
 
-By session, oldest first, the last 8: 0/12.
+By session, oldest first, the last 8: 0/14.
 
 ## Speaking to it
 

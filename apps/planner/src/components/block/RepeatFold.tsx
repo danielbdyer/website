@@ -22,7 +22,7 @@ function CustomDays({ item, routine }: { item: EditableItem; routine: Routine })
             key={c.day}
             className={on ? 'sel' : ''}
             disabled={own}
-            title={own ? 'This one' : undefined}
+            title={own ? 'This day' : undefined}
             aria-pressed={on}
             onClick={() => useStore.getState().setRepeat(loc, block.id, days)}
           >

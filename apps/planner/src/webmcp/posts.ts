@@ -1,7 +1,6 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import type { Candidate } from '../mine';
 import {
-  awaiting,
   BEAT_KEYS,
   laneBlocks,
   NEWSLETTER_LIKE,
@@ -9,7 +8,8 @@ import {
   pageCounts,
   platformIds,
   PLATFORMS_FIELD,
-  scheduled,
+  postsToConfirm,
+  scheduledPosts,
   stageOf,
   stateOf,
   STATUS_FIELD,
@@ -17,7 +17,7 @@ import {
   weekTally,
   type BeatKey,
   type CampaignPlan,
-  type Placed,
+  type PlacedPost,
 } from '../social';
 import { newBlock, useStore, type Loc } from '../store';
 import type { Block, List } from '../types';
@@ -188,12 +188,15 @@ export function beatKey(raw: string): BeatKey {
 }
 
 /** Finds a post by text or id, in a lane or on a date. */
-export function findPost(list: List, query: string): Placed {
+export function findPost(list: List, query: string): PlacedPost {
   const q = query.trim();
   if (!q) throw toolError('Say which post, by its text or the id from get_items.');
   const lower = q.toLowerCase();
   const lane: Loc = { kind: 'list', listId: list.id };
-  const pool: Placed[] = [...list.items.map((block) => ({ block, loc: lane })), ...scheduled(list)];
+  const pool: PlacedPost[] = [
+    ...list.items.map((block) => ({ block, loc: lane })),
+    ...scheduledPosts(list),
+  ];
   const hits = firstHits(
     () => pool.filter((p) => p.block.id === q || p.block.id.startsWith(lower)),
     () => pool.filter((p) => plain(p.block.text).toLowerCase() === lower),
@@ -215,7 +218,7 @@ export function findPost(list: List, query: string): Placed {
 }
 
 /** `"text" [X, LinkedIn] scheduled, 2 notes (id abc123)`; the state is left out where the lane already says it. */
-export function describePost(list: List, p: Placed, today: string, withState = true): string {
+export function describePost(list: List, p: PlacedPost, today: string, withState = true): string {
   const names = platformNames(list, p.block);
   const raw = p.date ? stateOf(p.block, p.date, today) : stageOf(p.block, false);
   const state = raw === 'lapsed' ? 'draft, day passed' : raw;
@@ -265,8 +268,8 @@ export function listSocial(list: List, from?: string): string {
     const rows = laneBlocks(list, stage);
     return `${title}: ${rows.length > 0 ? rows.map((p) => `${describePost(list, p, today, false)}${p.date ? ` on ${p.date}` : ''}`).join('; ') : '(none)'}`;
   });
-  const late = awaiting(list, today);
-  const row = (p: Placed) =>
+  const late = postsToConfirm(list, today);
+  const row = (p: PlacedPost) =>
     `${p.date} ${describePost(list, p, today, false)}${stateOf(p.block, p.date!, today) === 'lapsed' ? ' (still a draft)' : ''}`;
   const waiting =
     late.length > 0

@@ -1,13 +1,15 @@
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import * as THREE from 'three'
 import { createVoiceMeter } from './voiceLevel'
 
 /**
- * The orb: a blob of glass that stands for voice and chat. One noise-displaced sphere drawn in
- * four passes — the far wall, a warm cloud drifting inside, a near-clear front shell with an
- * iridescent rim, and a soft outer glow — lit by a key light and a warm fill. Its colours are
- * the accent plus two companions turned around the hue wheel, so it follows whatever accent is set.
+ * The orb is the glass sphere shown for voice and chat. It is one noise-displaced sphere drawn in
+ * four passes (the far wall, a warm cloud moving inside, a nearly clear front shell with an
+ * iridescent rim, and a soft outer glow), lit by a key light and a warm fill. Its colours are the
+ * accent plus two companion colours turned around the hue wheel, so it follows whatever accent is set.
  *
- * Loaded on demand (three.js is heavy); `createOrb` mounts on a canvas and returns a handle.
+ * This module is loaded on demand because three.js is large. `createOrb` draws on a canvas and
+ * returns a handle.
  */
 
 export type OrbMode = 'idle' | 'listening' | 'thinking' | 'speaking'
@@ -21,9 +23,9 @@ export interface OrbOptions {
   halo?: HTMLElement | null
   /** Icosahedron subdivisions: 24 for a big orb, 10 for a small one. */
   detail?: number
-  /** Draw once and hold: for an orb that is furniture (the launcher) rather than a live presence. */
+  /** Draw a few frames and stop, for an orb that does not animate (the launcher). */
   still?: boolean
-  /** Where to hear a voice from; while set, the shape moves to it instead of on its own. */
+  /** The audio node to read a voice level from. While it is set, the shape follows the voice instead of its built-in motion. */
   voice?: AnalyserNode | null
 }
 
@@ -31,7 +33,7 @@ export interface OrbHandle {
   setMode(mode: OrbMode): void
   setAccent(hex: string): void
   setGlass(value: number): void
-  /** Hear a voice (the microphone, or the speaker) through this node; null goes back to built-in motion. */
+  /** Reads the voice level (the microphone, or the speaker) from this node; null returns to the built-in motion. */
   setVoice(source: AnalyserNode | null): void
   destroy(): void
 }
@@ -63,7 +65,7 @@ float snoise(vec3 v){
   return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
 }`
 
-/** Big, slow lobes: one low-frequency octave carries the shape, a faint second one keeps it alive. */
+/** The vertex displacement. One low-frequency noise octave sets the shape, and a faint second octave adds small motion. */
 const VERT = /* glsl */ `
 uniform float uTime; uniform float uAmp; uniform float uFreq;
 varying vec3 vN; varying vec3 vP; varying float vD;
@@ -87,7 +89,7 @@ void main(){
   gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.0);
 }`
 
-/** One program, three layers: 0 the front shell, 1 the far wall, 2 the cloud inside. */
+/** One fragment shader for three layers, chosen by uLayer: 0 the front shell, 1 the far wall, 2 the cloud inside. */
 const FRAG = /* glsl */ `
 precision highp float;
 varying vec3 vN; varying vec3 vP; varying float vD;
@@ -148,21 +150,21 @@ interface ModeSpec {
 }
 
 const MODES: Record<OrbMode, ModeSpec> = {
-  idle: { amp: 0.14, freq: 0.95, scale: 1.0, speed: 0.28, react: 0.3 },
-  listening: { amp: 0.17, freq: 1.1, scale: 1.02, speed: 0.5, react: 1.0 },
+  idle: { amp: 0.14, freq: 0.95, scale: 1, speed: 0.28, react: 0.3 },
+  listening: { amp: 0.17, freq: 1.1, scale: 1.02, speed: 0.5, react: 1 },
   thinking: { amp: 0.24, freq: 1.45, scale: 0.97, speed: 1.1, react: 0.5 },
-  speaking: { amp: 0.16, freq: 1.0, scale: 1.03, speed: 0.65, react: 1.0 },
+  speaking: { amp: 0.16, freq: 1, scale: 1.03, speed: 0.65, react: 1 },
 }
 
-/** What the orb does on its own when nothing is feeding it a level. */
-function simulated(mode: OrbMode, t: number): number {
+/** The level the orb moves to when no voice is set. */
+function builtInLevel(mode: OrbMode, t: number): number {
   if (mode === 'idle') return 0.12 + 0.1 * Math.sin(t * 1.25)
   if (mode === 'listening') {
-    const e = Math.max(0, Math.sin(t * 2.1)) * (0.55 + 0.45 * Math.sin(t * 9.3 + 1.0)) * (0.7 + 0.3 * Math.sin(t * 0.7))
+    const e = Math.max(0, Math.sin(t * 2.1)) * (0.55 + 0.45 * Math.sin(t * 9.3 + 1)) * (0.7 + 0.3 * Math.sin(t * 0.7))
     return Math.min(1, e * 1.1)
   }
   if (mode === 'thinking') return 0.35 + 0.15 * Math.sin(t * 4.2)
-  return Math.min(1, Math.pow(Math.max(0, Math.sin(t * 4.4)), 2.2) * (0.7 + 0.3 * Math.sin(t * 13.0)))
+  return Math.min(1, Math.pow(Math.max(0, Math.sin(t * 4.4)), 2.2) * (0.7 + 0.3 * Math.sin(t * 13)))
 }
 
 /* ————— colour ————— */
@@ -170,37 +172,37 @@ function simulated(mode: OrbMode, t: number): number {
 type Rgb = [number, number, number]
 
 function hexToRgb(hex: string | undefined): Rgb {
-  let h = String(hex || '#5b5bd6').trim().replace('#', '')
-  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]
-  let n = parseInt(h, 16)
-  if (Number.isNaN(n)) n = 0x5b5bd6
+  const digits = String(hex ?? '#5b5bd6').trim().replace('#', '')
+  const h = digits.length === 3 ? digits[0] + digits[0] + digits[1] + digits[1] + digits[2] + digits[2] : digits
+  const parsed = Number.parseInt(h, 16)
+  const n = Number.isNaN(parsed) ? 0x5B_5B_D6 : parsed
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]
 }
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
-const toLin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))
-const toSrgb = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)
+const toLin = (c: number) => (c <= 0.040_45 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))
+const toSrgb = (c: number) => (c <= 0.003_130_8 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)
 const clamp01 = (c: number) => Math.max(0, Math.min(1, c))
 
 function rgbToOklab(rgb: Rgb): Rgb {
   const r = toLin(rgb[0]), g = toLin(rgb[1]), b = toLin(rgb[2])
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  const l = Math.cbrt(0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b)
+  const m = Math.cbrt(0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b)
+  const s = Math.cbrt(0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b)
   return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    0.210_454_255_3 * l + 0.793_617_785 * m - 0.004_072_046_8 * s,
+    1.977_998_495_1 * l - 2.428_592_205 * m + 0.450_593_709_9 * s,
+    0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766 * s,
   ]
 }
 function oklabToRgb(lab: Rgb): Rgb {
-  const l_ = lab[0] + 0.3963377774 * lab[1] + 0.2158037573 * lab[2]
-  const m_ = lab[0] - 0.1055613458 * lab[1] - 0.0638541728 * lab[2]
-  const s_ = lab[0] - 0.0894841775 * lab[1] - 1.291485548 * lab[2]
+  const l_ = lab[0] + 0.396_337_777_4 * lab[1] + 0.215_803_757_3 * lab[2]
+  const m_ = lab[0] - 0.105_561_345_8 * lab[1] - 0.063_854_172_8 * lab[2]
+  const s_ = lab[0] - 0.089_484_177_5 * lab[1] - 1.291_485_548 * lab[2]
   const l = l_ ** 3, m = m_ ** 3, s = s_ ** 3
   return [
-    clamp01(toSrgb(clamp01(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s))),
-    clamp01(toSrgb(clamp01(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s))),
-    clamp01(toSrgb(clamp01(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s))),
+    clamp01(toSrgb(clamp01(4.076_741_662_1 * l - 3.307_711_591_3 * m + 0.230_969_929_2 * s))),
+    clamp01(toSrgb(clamp01(-1.268_438_004_6 * l + 2.609_757_401_1 * m - 0.341_319_396_5 * s))),
+    clamp01(toSrgb(clamp01(-0.004_196_086_3 * l - 0.703_418_614_7 * m + 1.707_614_701 * s))),
   ]
 }
 /** The colour turned `deg` around the hue wheel, `dl` lighter, with chroma scaled by `dc`. */
@@ -227,58 +229,78 @@ const css = (c: Rgb, alpha: number) => `rgb(${Math.round(c[0] * 255)} ${Math.rou
 
 /* ————— the orb ————— */
 
-export function createOrb(canvas: HTMLCanvasElement, opts: OrbOptions = {}): OrbHandle {
-  const none: OrbHandle = { setMode() {}, setAccent() {}, setGlass() {}, setVoice() {}, destroy() {} }
-  let renderer: THREE.WebGLRenderer
+/** Does nothing. Every method of the handle returned without WebGL uses it. */
+function doNothing(): void {
+  // Without WebGL there is no orb to change.
+}
+
+const NO_ORB: OrbHandle = { setMode: doNothing, setAccent: doNothing, setGlass: doNothing, setVoice: doNothing, destroy: doNothing }
+
+function createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer | null {
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' })
+    return new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' })
   } catch {
-    canvas.classList.add('fallback')
-    return none
+    return null
   }
-  renderer.setClearColor(0x000000, 0)
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+}
 
-  const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 10)
-  camera.position.z = 3.6
+const BLEND = {
+  transparent: true,
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendSrcAlpha: THREE.OneFactor,
+  blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+} as const
 
-  const geometry = new THREE.IcosahedronGeometry(1, opts.detail ?? 24)
-  const colors = {
+/** The palette uniforms, shared by every layer. */
+function createColorUniforms() {
+  return {
     cA: { value: new THREE.Vector3() },
     cL: { value: new THREE.Vector3() },
     cD: { value: new THREE.Vector3() },
     cW: { value: new THREE.Vector3() },
     cC: { value: new THREE.Vector3() },
   }
-  const shared = {
+}
+
+/** The level, lift and glass uniforms, shared by every layer. */
+function createSharedUniforms(glass: number | undefined) {
+  return {
     uLevel: { value: 0 },
     uLift: { value: 0 },
-    uGlass: { value: typeof opts.glass === 'number' ? opts.glass : 0.55 },
+    uGlass: { value: typeof glass === 'number' ? glass : 0.55 },
   }
-  const blend = {
-    transparent: true,
-    blending: THREE.CustomBlending,
-    blendSrc: THREE.OneFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha: THREE.OneFactor,
-    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-  } as const
+}
 
-  function layerMaterial(layer: number, side: THREE.Side): THREE.ShaderMaterial {
-    return new THREE.ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: FRAG,
-      uniforms: { uTime: { value: 0 }, uAmp: { value: 0 }, uFreq: { value: 1 }, ...colors, ...shared, uLayer: { value: layer } },
-      side,
-      depthTest: true,
-      depthWrite: true,
-      ...blend,
-    })
-  }
-  const wall = new THREE.Mesh(geometry, layerMaterial(1, THREE.BackSide))
-  const cloud = new THREE.Mesh(geometry, layerMaterial(2, THREE.FrontSide))
-  const shell = new THREE.Mesh(geometry, layerMaterial(0, THREE.FrontSide))
+type ColorUniforms = ReturnType<typeof createColorUniforms>
+type SharedUniforms = ReturnType<typeof createSharedUniforms>
+type OrbMesh = THREE.Mesh<THREE.IcosahedronGeometry, THREE.ShaderMaterial>
+
+interface OrbMeshes {
+  wall: OrbMesh
+  cloud: OrbMesh
+  shell: OrbMesh
+  aura: OrbMesh
+}
+
+function layerMaterial(layer: number, side: THREE.Side, colors: ColorUniforms, shared: SharedUniforms): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    uniforms: { uTime: { value: 0 }, uAmp: { value: 0 }, uFreq: { value: 1 }, ...colors, ...shared, uLayer: { value: layer } },
+    side,
+    depthTest: true,
+    depthWrite: true,
+    ...BLEND,
+  })
+}
+
+/** The four meshes, added to the scene in drawing order. */
+function createMeshes(scene: THREE.Scene, geometry: THREE.IcosahedronGeometry, colors: ColorUniforms, shared: SharedUniforms): OrbMeshes {
+  const wall = new THREE.Mesh(geometry, layerMaterial(1, THREE.BackSide, colors, shared))
+  const cloud = new THREE.Mesh(geometry, layerMaterial(2, THREE.FrontSide, colors, shared))
+  const shell = new THREE.Mesh(geometry, layerMaterial(0, THREE.FrontSide, colors, shared))
   const aura = new THREE.Mesh(
     geometry,
     new THREE.ShaderMaterial({
@@ -288,7 +310,7 @@ export function createOrb(canvas: HTMLCanvasElement, opts: OrbOptions = {}): Orb
       side: THREE.FrontSide,
       depthTest: false,
       depthWrite: false,
-      ...blend,
+      ...BLEND,
     }),
   )
   wall.renderOrder = 0
@@ -300,6 +322,63 @@ export function createOrb(canvas: HTMLCanvasElement, opts: OrbOptions = {}): Orb
     m.frustumCulled = false
     scene.add(m)
   }
+  return { wall, cloud, shell, aura }
+}
+
+interface Pose {
+  rx: number
+  ry: number
+  time: number
+  amp: number
+  freq: number
+  scale: number
+}
+
+function poseMeshes({ wall, cloud, shell, aura }: OrbMeshes, pose: Pose, t: number) {
+  for (const m of [wall, shell, aura]) {
+    m.rotation.set(pose.rx, pose.ry, 0)
+    const u = m.material.uniforms
+    u.uTime.value = pose.time
+    u.uAmp.value = pose.amp
+    u.uFreq.value = pose.freq
+  }
+  wall.scale.setScalar(pose.scale)
+  shell.scale.setScalar(pose.scale)
+  aura.scale.setScalar(pose.scale * 1.15)
+  // The cloud moves slightly inside the shell, so the shell looks like a volume around it.
+  cloud.position.set(0.06 * Math.sin(t * 0.45), 0.05 * Math.cos(t * 0.37) - 0.02, 0.08 * Math.sin(t * 0.3))
+  cloud.rotation.set(pose.rx * 0.6, pose.ry * 1.3, 0)
+  cloud.scale.setScalar(pose.scale * 0.78)
+  const cu = cloud.material.uniforms
+  cu.uTime.value = pose.time + 3.7
+  cu.uAmp.value = pose.amp * 0.55
+  cu.uFreq.value = pose.freq * 1.25
+}
+
+/** The three.js objects that draw the orb. */
+interface OrbScene {
+  setLevel(level: number, lift: number): void
+  setGlass(value: number): void
+  setAccent(hex: string | undefined): void
+  draw(pose: Pose, t: number): void
+  dispose(): void
+}
+
+/** The orb's renderer, scene, camera and meshes on this canvas, or null without WebGL. */
+function createOrbScene(canvas: HTMLCanvasElement, opts: OrbOptions): OrbScene | null {
+  const renderer = createRenderer(canvas)
+  if (!renderer) return null
+  renderer.setClearColor(0x00_00_00, 0)
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 10)
+  camera.position.z = 3.6
+
+  const geometry = new THREE.IcosahedronGeometry(1, opts.detail ?? 24)
+  const colors = createColorUniforms()
+  const shared = createSharedUniforms(opts.glass)
+  const meshes = createMeshes(scene, geometry, colors, shared)
 
   const halo = opts.halo ?? null
   function setAccent(hex: string | undefined) {
@@ -313,66 +392,7 @@ export function createOrb(canvas: HTMLCanvasElement, opts: OrbOptions = {}): Orb
   }
   setAccent(opts.accent)
 
-  let mode: OrbMode = opts.mode && MODES[opts.mode] ? opts.mode : 'idle'
-  const cur = { ...MODES[mode], lvl: 0 }
-  let voice: AnalyserNode | null = opts.voice ?? null
-  let wave = new Float32Array(0)
-  const meter = createVoiceMeter()
-  const still = Boolean(opts.still) || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
-  let raf = 0
-  let running = false
-  let dead = false
-  let phase = 0
-  const t0 = performance.now()
-  let last = t0
-  let frames = 0
-
-  function schedule() {
-    if (dead || running) return
-    running = true
-    raf = requestAnimationFrame(frame)
-  }
-  /** A held orb draws a few fresh frames after a change, then rests again. */
-  function wake() {
-    if (!still) return
-    frames = 0
-    schedule()
-  }
-
-  /** The voice right now as a 0–1 level, or null when nothing is feeding one. */
-  function heard(dt: number): number | null {
-    if (!voice) return null
-    if (wave.length !== voice.fftSize) wave = new Float32Array(voice.fftSize)
-    voice.getFloatTimeDomainData(wave)
-    let sum = 0
-    for (let i = 0; i < wave.length; i++) sum += wave[i] * wave[i]
-    return meter.sample(Math.sqrt(sum / wave.length), dt)
-  }
-
-  function frame(now: number) {
-    running = false
-    if (dead) return
-    frames++
-    // A still orb (the launcher, or reduced motion) settles in a few frames and then stops rendering;
-    // a live one at rest needs only every other frame. Hidden tabs get no frames from the browser at all.
-    if (!(still && frames >= 3)) schedule()
-    if (!still && mode === 'idle' && frames % 2) return
-    const dt = Math.min(0.05, (now - last) / 1000)
-    last = now
-    const t = (now - t0) / 1000
-    const M = MODES[mode]
-    const level = heard(dt) ?? simulated(mode, t)
-    const k = 1 - Math.pow(0.001, dt)
-    cur.amp += (M.amp - cur.amp) * k
-    cur.freq += (M.freq - cur.freq) * k
-    cur.scale += (M.scale - cur.scale) * k
-    cur.speed += (M.speed - cur.speed) * k
-    cur.react += (M.react - cur.react) * k
-    // Quick to rise on a syllable, slower to settle, so the shape follows speech rather than blurring it.
-    cur.lvl += (level - cur.lvl) * Math.min(1, dt * (level > cur.lvl ? 30 : 9))
-    const drive = cur.lvl * cur.react
-    phase += dt * (cur.speed + drive * 1.4)
-
+  const fitToCanvas = () => {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight)
     const size = renderer.getSize(new THREE.Vector2())
     if (size.x !== w || size.y !== h) {
@@ -380,35 +400,134 @@ export function createOrb(canvas: HTMLCanvasElement, opts: OrbOptions = {}): Orb
       camera.aspect = w / h
       camera.updateProjectionMatrix()
     }
+  }
 
-    const amp = cur.amp + drive * 0.3
-    const scale = 0.72 * (cur.scale + drive * 0.12)
-    const rx = 0.28 + 0.05 * Math.sin(t * 0.4), ry = phase * 0.5
-    const tt = phase * 1.6
-    shared.uLevel.value = cur.lvl
-    shared.uLift.value = mode === 'thinking' ? 1 : 0
+  return {
+    setLevel(level, lift) {
+      shared.uLevel.value = level
+      shared.uLift.value = lift
+    },
+    setGlass(value) {
+      shared.uGlass.value = value
+    },
+    setAccent,
+    draw(pose, t) {
+      fitToCanvas()
+      poseMeshes(meshes, pose, t)
+      renderer.render(scene, camera)
+    },
+    dispose() {
+      for (const m of [meshes.wall, meshes.cloud, meshes.shell, meshes.aura]) m.material.dispose()
+      geometry.dispose()
+      renderer.dispose()
+      // Browsers allow a limited number of WebGL contexts, so release this one now instead of waiting for garbage collection.
+      renderer.forceContextLoss()
+    },
+  }
+}
 
-    for (const m of [wall, shell, aura]) {
-      m.rotation.set(rx, ry, 0)
-      const u = (m.material as THREE.ShaderMaterial).uniforms
-      u.uTime.value = tt
-      u.uAmp.value = amp
-      u.uFreq.value = cur.freq
-    }
-    wall.scale.setScalar(scale)
-    shell.scale.setScalar(scale)
-    aura.scale.setScalar(scale * 1.15)
-    // The cloud inside drifts a little, so the shell reads as a volume around it.
-    cloud.position.set(0.06 * Math.sin(t * 0.45), 0.05 * Math.cos(t * 0.37) - 0.02, 0.08 * Math.sin(t * 0.3))
-    cloud.rotation.set(rx * 0.6, ry * 1.3, 0)
-    cloud.scale.setScalar(scale * 0.78)
-    const cu = (cloud.material as THREE.ShaderMaterial).uniforms
-    cu.uTime.value = tt + 3.7
-    cu.uAmp.value = amp * 0.55
-    cu.uFreq.value = cur.freq * 1.25
+/** The current motion values, eased toward the mode's each frame, and the eased level. */
+interface Motion extends ModeSpec {
+  lvl: number
+}
 
-    renderer.render(scene, camera)
+const approach = (from: number, to: number, k: number) => from + (to - from) * k
 
+/** The motion one frame later: each value a step toward the mode's, and the level a step toward `level`. */
+function nextMotion(cur: Motion, spec: ModeSpec, level: number, dt: number): Motion {
+  const k = 1 - Math.pow(0.001, dt)
+  return {
+    amp: approach(cur.amp, spec.amp, k),
+    freq: approach(cur.freq, spec.freq, k),
+    scale: approach(cur.scale, spec.scale, k),
+    speed: approach(cur.speed, spec.speed, k),
+    react: approach(cur.react, spec.react, k),
+    // The level rises quickly and falls slowly, so the shape follows each syllable of speech.
+    lvl: approach(cur.lvl, level, Math.min(1, dt * (level > cur.lvl ? 30 : 9))),
+  }
+}
+
+/** The pose for the frame at `t` seconds, from the motion, the phase and the level's drive. */
+function orbPose(cur: Motion, phase: number, drive: number, t: number): Pose {
+  return {
+    rx: 0.28 + 0.05 * Math.sin(t * 0.4),
+    ry: phase * 0.5,
+    time: phase * 1.6,
+    amp: cur.amp + drive * 0.3,
+    freq: cur.freq,
+    scale: 0.72 * (cur.scale + drive * 0.12),
+  }
+}
+
+/** Reads a voice's level from an analyser node through a voice meter. */
+function createVoiceReader() {
+  const meter = createVoiceMeter()
+  let wave = new Float32Array(0)
+  return {
+    /** The voice's current level, 0 to 1. */
+    level(voice: AnalyserNode, dt: number): number {
+      if (wave.length !== voice.fftSize) wave = new Float32Array(voice.fftSize)
+      voice.getFloatTimeDomainData(wave)
+      const sum = wave.reduce((acc, x) => acc + x * x, 0)
+      return meter.sample(Math.sqrt(sum / wave.length), dt)
+    },
+    reset: () => meter.reset(),
+  }
+}
+
+export function createOrb(canvas: HTMLCanvasElement, opts: OrbOptions = {}): OrbHandle {
+  const orb = createOrbScene(canvas, opts)
+  if (!orb) {
+    canvas.classList.add('fallback')
+    return NO_ORB
+  }
+  return animateOrb(orb, opts)
+}
+
+/** Starts the orb's animation loop and returns its handle. */
+function animateOrb(orb: OrbScene, opts: OrbOptions): OrbHandle {
+  let mode: OrbMode = opts.mode && MODES[opts.mode] ? opts.mode : 'idle'
+  let cur: Motion = { ...MODES[mode], lvl: 0 }
+  let voice: AnalyserNode | null = opts.voice ?? null
+  const reader = createVoiceReader()
+  const halo = opts.halo ?? null
+  const still = Boolean(opts.still) || (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+  let raf = 0
+  let running = false
+  let destroyed = false
+  let phase = 0
+  const t0 = performance.now()
+  let last = t0
+  let frames = 0
+
+  function schedule() {
+    if (destroyed || running) return
+    running = true
+    raf = requestAnimationFrame(frame)
+  }
+  /** A still orb draws a few frames after a change, then stops again. */
+  function redraw() {
+    if (!still) return
+    frames = 0
+    schedule()
+  }
+
+  function frame(now: number) {
+    running = false
+    if (destroyed) return
+    frames = frames + 1
+    // A still orb (the launcher, or reduced motion) renders three frames and then stops; an animated
+    // orb in idle mode renders every other frame. Browsers send no frames to hidden tabs.
+    if (!(still && frames >= 3)) schedule()
+    if (!still && mode === 'idle' && frames % 2) return
+    const dt = Math.min(0.05, (now - last) / 1000)
+    last = now
+    const t = (now - t0) / 1000
+    cur = nextMotion(cur, MODES[mode], voice ? reader.level(voice, dt) : builtInLevel(mode, t), dt)
+    const drive = cur.lvl * cur.react
+    phase = phase + dt * (cur.speed + drive * 1.4)
+    orb.setLevel(cur.lvl, mode === 'thinking' ? 1 : 0)
+    orb.draw(orbPose(cur, phase, drive, t), t)
     if (halo) {
       halo.style.transform = `translate(-50%,-50%) scale(${1 + drive * 0.4 + 0.04 * Math.sin(t * 1.25)})`
       halo.style.opacity = String(0.55 + cur.lvl * 0.45)
@@ -419,30 +538,26 @@ export function createOrb(canvas: HTMLCanvasElement, opts: OrbOptions = {}): Orb
   return {
     setMode(m) {
       if (MODES[m]) mode = m
-      wake()
+      redraw()
     },
     setAccent(hex) {
-      setAccent(hex)
-      wake()
+      orb.setAccent(hex)
+      redraw()
     },
     setGlass(v) {
-      shared.uGlass.value = Math.max(0, Math.min(0.95, Number(v) || 0))
-      wake()
+      orb.setGlass(Math.max(0, Math.min(0.95, Number(v) || 0)))
+      redraw()
     },
     setVoice(source) {
       if (source === voice) return
       voice = source
-      meter.reset()
-      wake()
+      reader.reset()
+      redraw()
     },
     destroy() {
-      dead = true
+      destroyed = true
       cancelAnimationFrame(raf)
-      for (const m of [wall, cloud, shell, aura]) (m.material as THREE.Material).dispose()
-      geometry.dispose()
-      renderer.dispose()
-      // Browsers keep only so many WebGL contexts; give this one back rather than waiting for GC.
-      renderer.forceContextLoss()
+      orb.dispose()
     },
   }
 }

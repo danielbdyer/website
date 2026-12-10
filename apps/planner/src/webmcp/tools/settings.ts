@@ -67,11 +67,11 @@ function weekdayHoursChange(hours: unknown): string | undefined {
 
 function checkedOffChange(c: string): string | undefined {
   if (!c) return undefined;
-  const rise = /^(rise|rises|top|rises to the top)$/.test(c);
-  if (!rise && !/^(stay|stays|stays put|put)$/.test(c))
-    throw toolError('checked_off must be "stays put" or "rises to the top".');
-  useStore.getState().setDoneToTop(rise);
-  return `checked-off to-dos ${rise ? 'rise to the top' : 'stay put'}`;
+  const moveToTop = /^(move to top|top|move)$/.test(c);
+  if (!moveToTop && !/^(stay in place|stay)$/.test(c))
+    throw toolError('checked_off must be "stay in place" or "move to top".');
+  useStore.getState().setDoneToTop(moveToTop);
+  return `checked-off to-dos ${moveToTop ? 'move to the top' : 'stay in place'}`;
 }
 
 /** Normalizes a setting value: trimmed and lower case. */
@@ -140,7 +140,7 @@ export const getSettingsTool: ToolSpec = {
       `Meeting times: ${s.hideMeetingTimes ? 'hidden' : 'shown'}`,
       `Goal labels: ${goalMarkerOf(s.goalMarker)}`,
       `Capacity: ${s.dayHours ?? DEFAULT_DAY_HOURS} hours of work in a weekday`,
-      `Checked off: ${s.doneToTop ? 'rises to the top' : 'stays put'}`,
+      `Checked off: ${s.doneToTop ? 'move to top' : 'stay in place'}`,
       `Goals ${goalPages.length > 1 ? 'pages' : 'page'}: ${goalPages.length > 0 ? goalPages.join(', ') : 'none (goals are off)'}`,
       `Cover: ${coverOf(s)}`,
       `Calendar sync: ${s.calendar ? s.calendar.provider : 'off'}`,
@@ -153,7 +153,7 @@ export const getSettingsTool: ToolSpec = {
 export const setPreferencesTool: ToolSpec = {
   name: 'set_preferences',
   description:
-    "Change the planner's working preferences: how linked items show their goal (tag, plain, dot, or none), how many hours of work a weekday holds for the capacity readout, and whether a checked-off to-do rises to the top of its list or stays put. Set one or several at once. Appearance settings live in set_appearance.",
+    "Change the planner's working preferences: how linked items show their goal (tag, plain, dot, or none), how many hours of work a weekday holds for the capacity readout, and whether a checked-off to-do moves to the top of its list or stays in place. Set one or several at once. Appearance settings live in set_appearance.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -169,7 +169,7 @@ export const setPreferencesTool: ToolSpec = {
       },
       checked_off: {
         type: 'string',
-        enum: ['stays put', 'rises to the top'],
+        enum: ['stay in place', 'move to top'],
         description: 'Where a to-do goes when it is checked off.',
       },
     },

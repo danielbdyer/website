@@ -1,12 +1,12 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { fileToDataUrl } from '../../images';
-import type { Pasted } from '../../paste';
+import type { PastedBlock } from '../../paste';
 import { newBlock, useStore } from '../../store';
 import type { Block, BlockType } from '../../types';
 import { isListType } from './kinds';
 
 /** Converts a parsed paste item into a block for the store. */
-export function toBlock(p: Pasted): Block {
+export function toBlock(p: PastedBlock): Block {
   const b = newBlock(p.type, p.text);
   if (p.type === 'todo') b.done = !!p.done;
   if (p.src) b.src = p.src;
@@ -17,7 +17,7 @@ export function toBlock(p: Pasted): Block {
 }
 
 /** Plain paragraphs pasted into a list item take the list item's type, as in a document editor. */
-export function adoptType(pasted: Pasted[], host: BlockType): Pasted[] {
+export function adoptType(pasted: PastedBlock[], host: BlockType): PastedBlock[] {
   if (!isListType(host)) return pasted;
   return pasted.map((p) => (p.type === 'text' ? { ...p, type: host } : p));
 }

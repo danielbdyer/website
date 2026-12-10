@@ -1,3 +1,4 @@
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import type { AppData, Block, Week } from './types'
 import { DAY_KEYS } from './types'
 
@@ -6,10 +7,10 @@ import { DAY_KEYS } from './types'
  * device last synced (`base`), what this device has now (`local`), and what another device
  * saved since (`remote`).
  *
- * Every block in the planner is treated as one thing that lives somewhere, so a to-do moved
- * from Tuesday to Wednesday on the phone and ticked off on the laptop ends up on Wednesday,
- * done. Additions on either side survive; a block deleted on one side stays deleted unless
- * the other side changed it meanwhile (an edit beats a delete). When both sides changed the
+ * Each block is merged as one item with a location, so a to-do moved from Tuesday to
+ * Wednesday on the phone and ticked off on the laptop ends up on Wednesday, done. Additions on
+ * either side are kept; a block deleted on one side stays deleted unless the other side
+ * changed it meanwhile (an edit wins over a delete). When both sides changed the
  * same field of the same thing, the newer document wins that field.
  *
  * Without a base (the first sync after this merge shipped) nothing counts as deleted: both
@@ -42,8 +43,8 @@ export function deepEqual(a: unknown, b: unknown): boolean {
 /* ---------- generic values ---------- */
 
 /**
- * Something present on one or both sides: kept when added or changed on a side, dropped when
- * the other side deleted it and this side left it alone.
+ * Merges an item present on one or both sides. It is kept when added or changed on a side, and
+ * dropped when the other side deleted it and this side left it alone.
  */
 function mergeItem<T>(
   b: T | undefined,
@@ -57,9 +58,22 @@ function mergeItem<T>(
   return undefined
 }
 
+/** Which side's order comes first: the side that reordered, or the newer document when both did. */
+function leadingOrder(
+  lSeq: string[],
+  rSeq: string[],
+  lChanged: boolean,
+  rChanged: boolean,
+  localWins: boolean,
+): [string[], string[]] {
+  if (lChanged && !rChanged) return [lSeq, rSeq]
+  if (rChanged && !lChanged) return [rSeq, lSeq]
+  return localWins ? [lSeq, rSeq] : [rSeq, lSeq]
+}
+
 /**
- * The order of a list: the side that reordered leads (the newer document when both did), and
- * anything only the other side has slots in after its nearest earlier neighbour.
+ * Merges the order of a list. The side that reordered it comes first (the newer document when
+ * both did), and an id only the other side has is inserted after its nearest earlier neighbour.
  */
 function mergeOrder(
   b: string[] | undefined,
@@ -73,25 +87,15 @@ function mergeOrder(
   const rSeq = r.filter((id) => keep.has(id))
   const lChanged = !b || !deepEqual(lSeq, bSeq)
   const rChanged = !b || !deepEqual(rSeq, bSeq)
-  const [lead, follow] =
-    lChanged && !rChanged ? [lSeq, rSeq] : rChanged && !lChanged ? [rSeq, lSeq] : localWins ? [lSeq, rSeq] : [rSeq, lSeq]
-  const out = [...new Set(lead)]
+  const [lead, follow] = leadingOrder(lSeq, rSeq, lChanged, rChanged, localWins)
+  const out = follow.reduce<string[]>((acc, id, i) => {
+    if (acc.includes(id)) return acc
+    const before = follow.slice(0, i).findLast((prev) => acc.includes(prev))
+    const at = before === undefined ? 0 : acc.indexOf(before) + 1
+    return [...acc.slice(0, at), id, ...acc.slice(at)]
+  }, [...new Set(lead)])
   const present = new Set(out)
-  follow.forEach((id, i) => {
-    if (present.has(id)) return
-    let at = 0
-    for (let j = i - 1; j >= 0; j--) {
-      const idx = out.indexOf(follow[j])
-      if (idx >= 0) {
-        at = idx + 1
-        break
-      }
-    }
-    out.splice(at, 0, id)
-    present.add(id)
-  })
-  for (const id of keep) if (!present.has(id)) out.push(id)
-  return out
+  return [...out, ...[...keep].filter((id) => !present.has(id))]
 }
 
 function mergeIdArray(b: Rec[] | undefined, l: Rec[], r: Rec[], localWins: boolean): Rec[] {
@@ -132,15 +136,15 @@ function mergeObject(b: Rec | undefined, l: Rec, r: Rec, localWins: boolean): Re
 
 /* ---------- blocks ---------- */
 
-/** A block without its children, and where it sits: the container, and its parent when nested. */
-interface Placed {
+/** A block without its children, with its container and, when nested, its parent. */
+interface PlacedBlock {
   block: Block
   loc: string
   parent?: string
 }
 
-interface Soup {
-  blocks: Map<string, Placed>
+interface BlockIndex {
+  blocks: Map<string, PlacedBlock>
   /** Sibling order per slot (a container's top level, or one block's children). */
   order: Map<string, string[]>
 }
@@ -153,20 +157,18 @@ const templateLoc = (listId: string) => `template:${listId}`
 const columnLoc = (listId: string, columnId: string) => `column:${listId}:${columnId}`
 const schedulePrefix = (listId: string) => `schedule:${listId}:`
 
-const samePlace = (p: Placed, q: Placed) => p.loc === q.loc && (p.parent ?? '') === (q.parent ?? '')
+const samePlace = (p: PlacedBlock, q: PlacedBlock) => p.loc === q.loc && (p.parent ?? '') === (q.parent ?? '')
 
 /** Every block in the document, flat, keyed by id. A second block with an id already seen is dropped. */
-function flatten(doc: AppData): Soup {
-  const soup: Soup = { blocks: new Map(), order: new Map() }
+function flatten(doc: AppData): BlockIndex {
+  const index: BlockIndex = { blocks: new Map(), order: new Map() }
   const place = (blocks: Block[] | undefined, loc: string, parent?: string) => {
     for (const b of blocks ?? []) {
-      if (soup.blocks.has(b.id)) continue
+      if (index.blocks.has(b.id)) continue
       const { children, ...rest } = b
-      soup.blocks.set(b.id, { block: rest, loc, parent })
+      index.blocks.set(b.id, { block: rest, loc, parent })
       const key = slot(loc, parent)
-      const ids = soup.order.get(key)
-      if (ids) ids.push(b.id)
-      else soup.order.set(key, [b.id])
+      index.order.set(key, [...(index.order.get(key) ?? []), b.id])
       if (children?.length) place(children, loc, b.id)
     }
   }
@@ -182,15 +184,15 @@ function flatten(doc: AppData): Soup {
     for (const c of l.columns ?? []) place(c.blocks, columnLoc(l.id, c.id))
     for (const [date, bs] of Object.entries(l.schedule ?? {})) place(bs, schedulePrefix(l.id) + date)
   }
-  return soup
+  return index
 }
 
-/** The containers a merged skeleton still has, so blocks whose home went away can be re-homed or dropped. */
+/** The containers a merged skeleton still has, so blocks whose container was removed can be moved back or dropped. */
 function validLocs(skel: Rec): { locs: Set<string>; lists: Set<string> } {
   const locs = new Set<string>()
   const lists = new Set<string>()
   for (const k of DAY_KEYS) locs.add(dayLoc('week', k))
-  for (const w of skel.archive as Rec[]) for (const k of DAY_KEYS) locs.add(dayLoc(`archive:${w.id}`, k))
+  for (const w of skel.archive as Rec[]) for (const k of DAY_KEYS) locs.add(dayLoc(`archive:${w.id as string}`, k))
   for (const l of skel.lists as Rec[]) {
     const id = l.id as string
     lists.add(id)
@@ -202,51 +204,60 @@ function validLocs(skel: Rec): { locs: Set<string>; lists: Set<string> } {
   return { locs, lists }
 }
 
-function mergeSoups(
-  base: Soup,
-  local: Soup,
-  remote: Soup,
+/** Where a block changed on both sides ends up: the side that moved it, or the newer document when both did. */
+function mergePlace(b: PlacedBlock | undefined, l: PlacedBlock, r: PlacedBlock, localWins: boolean): PlacedBlock {
+  if (samePlace(l, r)) return l
+  if (b && samePlace(l, b)) return r
+  if (b && samePlace(r, b)) return l
+  return localWins ? l : r
+}
+
+/** Whether each parent up the chain is in the container `loc`, without a cycle. */
+function hasValidParents(
+  blocks: Map<string, PlacedBlock>,
+  loc: string,
+  parent: string | undefined,
+  seen: Set<string>,
+): boolean {
+  if (!parent) return true
+  const up = blocks.get(parent)
+  if (up?.loc !== loc || seen.has(parent)) return false
+  return hasValidParents(blocks, loc, up.parent, new Set([...seen, parent]))
+}
+
+function mergeBlockIndexes(
+  base: BlockIndex,
+  local: BlockIndex,
+  remote: BlockIndex,
   localWins: boolean,
   valid: { locs: Set<string>; lists: Set<string> },
-): Soup {
-  const blocks = new Map<string, Placed>()
+): BlockIndex {
+  const blocks = new Map<string, PlacedBlock>()
   for (const id of new Set([...local.blocks.keys(), ...remote.blocks.keys()])) {
     const kept = mergeItem(base.blocks.get(id), local.blocks.get(id), remote.blocks.get(id), (b, l, r) => {
       const block = mergeObject(b?.block as unknown as Rec, l.block as unknown as Rec, r.block as unknown as Rec, localWins)
-      const at = samePlace(l, r) ? l : b && samePlace(l, b) ? r : b && samePlace(r, b) ? l : localWins ? l : r
+      const at = mergePlace(b, l, r, localWins)
       return { block: block as unknown as Block, loc: at.loc, parent: at.parent }
     })
     if (kept) blocks.set(id, kept)
   }
 
-  // A block whose container is gone goes back to where the base had it, or leaves with the container.
+  // A block whose container was removed goes back to its container in the base, or is dropped with the container.
   const isValid = (loc: string) => {
     if (valid.locs.has(loc)) return true
     const m = /^schedule:([^:]+):/.exec(loc)
-    return !!m && valid.lists.has(m[1])
+    return m !== null && valid.lists.has(m[1])
   }
-  for (const [id, p] of [...blocks]) {
+  for (const [id, p] of blocks) {
     if (isValid(p.loc)) continue
     const was = base.blocks.get(id)
     if (was && isValid(was.loc)) blocks.set(id, { ...p, loc: was.loc, parent: was.parent })
     else blocks.delete(id)
   }
-  // Nesting has to point at a block in the same container, and never loop.
+  // A block's parent must be in the same container, and parents must not form a cycle.
   for (const [id, p] of blocks) {
     if (!p.parent) continue
-    const seen = new Set([id])
-    let cur: Placed | undefined = p
-    let ok = true
-    while (cur?.parent) {
-      const up = blocks.get(cur.parent)
-      if (!up || up.loc !== p.loc || seen.has(cur.parent)) {
-        ok = false
-        break
-      }
-      seen.add(cur.parent)
-      cur = up
-    }
-    if (!ok) blocks.set(id, { ...p, parent: undefined })
+    if (!hasValidParents(blocks, p.loc, p.parent, new Set([id]))) blocks.set(id, { ...p, parent: undefined })
   }
 
   const members = new Map<string, Set<string>>()
@@ -286,18 +297,16 @@ function skeleton(doc: AppData): Rec {
 }
 
 /** Put the merged blocks back into the merged skeleton. */
-function rebuild(skel: Rec, soup: Soup): AppData {
+function rebuild(skel: Rec, index: BlockIndex): AppData {
   const blocksAt = (loc: string, parent: string | undefined, seen: Set<string>): Block[] => {
-    const out: Block[] = []
-    for (const id of soup.order.get(slot(loc, parent)) ?? []) {
-      const p = soup.blocks.get(id)
-      if (!p || seen.has(id)) continue
+    return (index.order.get(slot(loc, parent)) ?? []).flatMap((id) => {
+      const p = index.blocks.get(id)
+      if (!p || seen.has(id)) return []
       seen.add(id)
-      const children = soup.order.get(slot(loc, id))?.length ? blocksAt(loc, id, seen) : undefined
+      const children = index.order.get(slot(loc, id))?.length ? blocksAt(loc, id, seen) : undefined
       seen.delete(id)
-      out.push(children?.length ? { ...p.block, children } : p.block)
-    }
-    return out
+      return [children?.length ? { ...p.block, children } : p.block]
+    })
   }
   const top = (loc: string) => blocksAt(loc, undefined, new Set())
   const week = (w: Rec, prefix: string): Week =>
@@ -305,15 +314,15 @@ function rebuild(skel: Rec, soup: Soup): AppData {
   const schedule = (listId: string): Record<string, Block[]> => {
     const prefix = schedulePrefix(listId)
     const out: Record<string, Block[]> = {}
-    for (const key of soup.order.keys()) {
+    for (const key of index.order.keys()) {
       if (!key.startsWith(prefix) || !key.endsWith('#')) continue
       const loc = key.slice(0, -1)
       const blocks = top(loc)
-      if (blocks.length) out[loc.slice(prefix.length)] = blocks
+      if (blocks.length > 0) out[loc.slice(prefix.length)] = blocks
     }
     return out
   }
-  const hasAny = (loc: string) => (soup.order.get(slot(loc))?.length ?? 0) > 0
+  const hasAny = (loc: string) => (index.order.get(slot(loc))?.length ?? 0) > 0
   const lists = (skel.lists as Rec[]).map((l) => {
     const id = l.id as string
     const sched = schedule(id)
@@ -327,18 +336,18 @@ function rebuild(skel: Rec, soup: Soup): AppData {
       ...(l.columns
         ? { columns: (l.columns as Rec[]).map((c) => ({ ...c, blocks: top(columnLoc(id, c.id as string)) })) }
         : {}),
-      ...(l.schedule || Object.keys(sched).length ? { schedule: sched } : {}),
+      ...(l.schedule || Object.keys(sched).length > 0 ? { schedule: sched } : {}),
     }
   })
   return {
     ...skel,
     week: week(skel.week as Rec, 'week'),
-    archive: (skel.archive as Rec[]).map((w) => week(w, `archive:${w.id}`)),
+    archive: (skel.archive as Rec[]).map((w) => week(w, `archive:${w.id as string}`)),
     lists,
   } as unknown as AppData
 }
 
-const EMPTY_SOUP: Soup = { blocks: new Map(), order: new Map() }
+const EMPTY_BLOCK_INDEX: BlockIndex = { blocks: new Map(), order: new Map() }
 
 /**
  * Merge `local` and `remote` against `base` (null when this device has never synced since the
@@ -348,14 +357,15 @@ const EMPTY_SOUP: Soup = { blocks: new Map(), order: new Map() }
 export function mergeDocs(base: AppData | null, local: AppData, remote: AppData): AppData {
   const localWins = (local.updatedAt ?? 0) >= (remote.updatedAt ?? 0)
   const skel = mergeObject(base ? skeleton(base) : undefined, skeleton(local), skeleton(remote), localWins)
-  const soup = mergeSoups(base ? flatten(base) : EMPTY_SOUP, flatten(local), flatten(remote), localWins, validLocs(skel))
-  const doc = rebuild(skel, soup)
-  const settings = { ...doc.settings }
-  delete settings.anthropicKey
-  delete settings.unsplashKey
-  delete settings.geminiKey
-  if (local.settings.anthropicKey) settings.anthropicKey = local.settings.anthropicKey
-  if (local.settings.unsplashKey) settings.unsplashKey = local.settings.unsplashKey
-  if (local.settings.geminiKey) settings.geminiKey = local.settings.geminiKey
+  const index = mergeBlockIndexes(base ? flatten(base) : EMPTY_BLOCK_INDEX, flatten(local), flatten(remote), localWins, validLocs(skel))
+  const doc = rebuild(skel, index)
+  const { anthropicKey: _anthropicKey, unsplashKey: _unsplashKey, geminiKey: _geminiKey, ...shared } = doc.settings
+  const { anthropicKey, unsplashKey, geminiKey } = local.settings
+  const settings = {
+    ...shared,
+    ...(anthropicKey ? { anthropicKey } : {}),
+    ...(unsplashKey ? { unsplashKey } : {}),
+    ...(geminiKey ? { geminiKey } : {}),
+  }
   return { ...doc, settings, version: 1 }
 }

@@ -1,6 +1,6 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { minedSources, mineIdeas, SOURCE_FIELD, type Candidate } from '../../mine';
-import { committed, planCampaign, PLATFORMS_FIELD, stateOf, STATUS_FIELD } from '../../social';
+import { isCommitted, planCampaign, PLATFORMS_FIELD, stateOf, STATUS_FIELD } from '../../social';
 import { newBlock, useStore } from '../../store';
 import type { Block, List } from '../../types';
 import { toISODate } from '../../week';
@@ -221,7 +221,7 @@ export const planCampaignTool: ToolSpec = {
         `Nothing left to plan: ${plan.skipped.join('; ')}. For something that has passed, add a recap with add_post.`,
       );
     const busy = plan.posts.filter((p) =>
-      (list.schedule?.[p.date] ?? []).some((b) => committed(stateOf(b, p.date, today))),
+      (list.schedule?.[p.date] ?? []).some((b) => isCommitted(stateOf(b, p.date, today))),
     );
 
     if (confirmed !== true) {

@@ -1,13 +1,13 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import {
-  awaiting,
   PLATFORMS_FIELD,
+  postsToConfirm,
   stageOf,
   STAGES,
   stateOf,
   STATUS_FIELD,
   withStage,
-  type Placed,
+  type PlacedPost,
   type Stage,
 } from '../../social';
 import { newBlock, useStore, type BlockRef, type Loc } from '../../store';
@@ -35,7 +35,7 @@ function asStage(stage: Stage): string {
 }
 
 /** Moves a post onto a date or off the calendar, or changes its stage in place. Returns what it did. */
-function placePost(list: List, p: Placed, s: string, d: string): string | undefined {
+function placePost(list: List, p: PlacedPost, s: string, d: string): string | undefined {
   const store = useStore.getState();
   const ref: BlockRef = { id: p.block.id, loc: p.loc };
   if (d && OFF_CALENDAR.test(d)) {
@@ -75,7 +75,7 @@ function placePost(list: List, p: Placed, s: string, d: string): string | undefi
 }
 
 /** Replaces a post's platforms with the ones named. Returns a description of the new platforms. */
-function platformsChange(list: List, p: Placed, platforms: unknown): string {
+function platformsChange(list: List, p: PlacedPost, platforms: unknown): string {
   const ids = resolvePlatforms(list, str(platforms));
   const now = findPost(currentList(list.id), p.block.id);
   const fields = { ...now.block.fields, [PLATFORMS_FIELD]: ids.join(',') };
@@ -226,7 +226,7 @@ export const confirmPostsTool: ToolSpec = {
   execute: ({ page, posts, except }) => {
     const list = socialPage(str(page));
     const today = toISODate(new Date());
-    const late = awaiting(list, today);
+    const late = postsToConfirm(list, today);
     if (late.length === 0)
       return `Nothing to confirm on ${list.name}: every post whose day has passed is marked posted.`;
     const findPosts = (text: string) => csv(text).map((n) => findPost(list, n));

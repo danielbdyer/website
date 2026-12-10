@@ -154,7 +154,7 @@ export const goalBalanceTool: ToolSpec = {
     }
     const b = goalBalance(goalList, w, earlier);
     const rows = b.goals.map((s) => {
-      if (s.starving)
+      if (s.unplanned)
         return `◎ ${s.goal.label} — nothing planned${s.lastTouched ? ` · last touched ${formatWeekShort(s.lastTouched)}` : ' · never touched'}`;
       const share =
         b.totalDoneMinutes && s.doneMinutes

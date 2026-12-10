@@ -6,8 +6,8 @@ import { GOAL_MARKERS, goalMarkerOf } from '../../types';
 import { SegmentedControl, type Choice } from './Segmented';
 
 const CHECKED_OFF: Choice<boolean>[] = [
-  { id: false, label: 'Stays put' },
-  { id: true, label: 'Rises to the top' },
+  { id: false, label: 'Stay in place' },
+  { id: true, label: 'Move to top' },
 ];
 
 const MEETING_TIMES: Choice<boolean>[] = [

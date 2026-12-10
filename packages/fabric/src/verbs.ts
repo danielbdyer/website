@@ -234,7 +234,7 @@ const because = z
   .string()
   .min(1)
   .describe(
-    'Why this call, in one sentence: the context you are in. It travels with the receipt and is what a later session reads.',
+    'Why you are making this call, in one sentence. It is stored with the receipt, and later sessions read it.',
   );
 
 /** The JSON Schema a zod schema emits, in canonical form: what a verb
@@ -352,7 +352,7 @@ const sliceOutput = z.object({}).passthrough();
 
 export const slice = define(
   'slice',
-  'Load a space for this turn as a slice: nodes, edges, axes, and the proposals still waiting as ghosts. Your own space whole; the operator’s through its blessed sources and what he has blessed across.',
+  'Load a space for this turn as a slice: its nodes, edges and axes, with proposals still waiting for an answer shown as ghosts. Your own space loads in full; the operator’s loads through its blessed sources and the nodes he has blessed across.',
   'observe',
   sliceInput,
   sliceOutput,
@@ -396,12 +396,12 @@ const reflectInput = z.object({
   inferred: z
     .array(z.string().min(1))
     .default([])
-    .describe('What you concluded from the observations. Kept apart from them.'),
+    .describe('What you concluded from the observations, kept separate from them.'),
   shouldChange: z
     .array(changeRequestSchema)
     .default([])
     .describe(
-      'What a prompt, skill, verb, or policy should do differently, and why. A wish; `propose` is the patch.',
+      'What a prompt, skill, verb, or policy should do differently, and why. This is a suggestion; use `propose` to submit the change itself.',
     ),
   outcomes: z
     .array(outcomeReportSchema)
@@ -445,7 +445,7 @@ const outcomesOf = (
 
 export const reflect = define(
   'reflect',
-  'Record what this session noticed, in the shape the next session can retrieve. Lands in your own space at once; a proposal to carry it into the operator’s memory waits for blessing. Outcomes you report on applied patches are the loop’s own measure.',
+  'Record what this session noticed, in a form the next session can retrieve. The reflection is stored in your own space at once; a proposal to carry it into the operator’s memory waits for his blessing. The outcomes you report on applied patches are how the loop is measured.',
   'propose',
   reflectInput,
   reflectOutput,
@@ -519,7 +519,7 @@ const proposeOutput = z.object({
 
 export const propose = define(
   'propose',
-  'Propose a change to one of the operator’s nodes: its whole new text, against the base you read, with why and what should be observable if it worked. The fabric evaluates what it can and the patch waits in his space; only his terminal applies it, and only to the base you named.',
+  'Propose a change to one of the operator’s nodes: its whole new text, the base you read, why, and what should be observable if it works. The fabric runs the checks it can and the patch waits in his space; only his terminal applies it, and only to the base you named.',
   'propose',
   proposeInput,
   proposeOutput,
@@ -622,7 +622,7 @@ export const turnsFrom = (slice: Slice): readonly SourceTurn[] =>
 
 export const recall = define(
   'recall',
-  'Ask your memory a question. Resonance ranks the reflections nearest it; those are compiled into claims and events with their times and quantities, conflicts between them are named, and the compile answers as far as it can. Without a compiler wired, it says so.',
+  'Ask your memory a question. The reflections nearest the question are ranked by resonance and compiled into claims and events with their times and quantities; conflicts between them are listed, and the answer covers what the compiled claims support. Without a compiler configured, it says so.',
   'observe',
   recallInput,
   recallOutput,
@@ -669,7 +669,7 @@ const pendingOutput = z.object({
 
 export const pending = define(
   'pending',
-  'What is still waiting in a space: the proposals to carry a node across, and the patches to change one, each with what the fabric could check. Offered and not yet answered.',
+  'List the proposals and patches in a space that are waiting for an answer: proposals to carry a node across, and patches to change one, each with the results of the checks the fabric could run.',
   'observe',
   pendingInput,
   pendingOutput,
