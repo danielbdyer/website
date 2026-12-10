@@ -1,0 +1,109 @@
+// Turns what an agent asks for over MCP into one checked discussion event, and renders the views it
+// reads (EPIC.md Phase 4). The Worker's PlannerRoom calls these with its current projection and appends
+// the event. Deciding and choosing a schema are not here: only the person does those, in the planner.
+// Pure.
+
+import type { Provenance } from '../fabric/provenance';
+import {
+  discussionCommentedEvent,
+  discussionOpenedEvent,
+  schemaDefinedEvent,
+  type Attribution,
+  type NewEvent,
+} from '../log/events';
+import {
+  checkSchema,
+  discussionComment,
+  discussionOpening,
+  type CommentInput,
+  type DiscussionInput,
+} from './check';
+import {
+  renderDiscussions,
+  renderNewBlocks,
+  renderPrompt,
+  renderSchema,
+  type PromptRequest,
+} from './read';
+import type { DiscussionState, NewComment, Schema } from './types';
+
+export type DiscussionChange =
+  | { readonly kind: 'open-discussion'; readonly input: DiscussionInput }
+  | { readonly kind: 'add-comment'; readonly discussion: string; readonly input: CommentInput }
+  | { readonly kind: 'define-schema'; readonly schema: Schema };
+
+export type DiscussionView =
+  | { readonly kind: 'schema' }
+  | { readonly kind: 'discussions'; readonly all: boolean }
+  | { readonly kind: 'new-blocks' }
+  | { readonly kind: 'prompt'; readonly request: PromptRequest };
+
+export interface ChangeResult {
+  readonly event: NewEvent;
+  /** What was written, with the new ids, for the agent. */
+  readonly summary: string;
+}
+
+const describeSuggestionIds = (comment: NewComment): string =>
+  comment.suggestions.length === 0
+    ? ''
+    : ` Suggestions: ${comment.suggestions.map((one) => `${one.id} (${one.tag} for ${one.block})`).join(', ')}.`;
+
+/** Checks a change against the projection and returns the event that records it. */
+export const applyDiscussionChange = (
+  document: unknown,
+  state: DiscussionState,
+  change: DiscussionChange,
+  who: Attribution,
+  at: string,
+  newId: () => string,
+): ChangeResult => {
+  switch (change.kind) {
+    case 'open-discussion': {
+      const opening = discussionOpening(document, state, change.input, newId);
+      const blocks = opening.anchors.map((anchor) => anchor.block).join(', ');
+      return {
+        event: discussionOpenedEvent(who, at, opening),
+        summary: `Opened discussion ${opening.discussion} about ${blocks}, with schema ${opening.schema}.${describeSuggestionIds(opening.comment)}`,
+      };
+    }
+    case 'add-comment': {
+      const comment = discussionComment(state, change.discussion, change.input, newId);
+      return {
+        event: discussionCommentedEvent(who, at, change.discussion, comment),
+        summary: `Added comment ${comment.id} to discussion ${change.discussion}.${describeSuggestionIds(comment)}`,
+      };
+    }
+    case 'define-schema': {
+      const schema = checkSchema(state, change.schema);
+      return {
+        event: schemaDefinedEvent(who, at, schema),
+        summary: `Defined schema ${schema.id}. It is used once the person chooses it in the planner.`,
+      };
+    }
+  }
+};
+
+/** Renders a view of the schemas and discussions. `provenance` is read only for the new blocks. */
+export const renderDiscussionView = (
+  document: unknown,
+  state: DiscussionState,
+  provenance: () => Provenance,
+  view: DiscussionView,
+  now: string,
+): string => {
+  switch (view.kind) {
+    case 'schema': {
+      return renderSchema(state);
+    }
+    case 'discussions': {
+      return renderDiscussions(state, now, view.all);
+    }
+    case 'new-blocks': {
+      return renderNewBlocks(document, provenance(), state);
+    }
+    case 'prompt': {
+      return renderPrompt(document, state, view.request);
+    }
+  }
+};

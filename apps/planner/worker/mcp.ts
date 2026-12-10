@@ -12,6 +12,7 @@ import { DAY_KEYS } from '../src/agent/blocks';
 import { BLOCK_TYPES, PAGE_KINDS, type Edit } from '../src/agent/edits';
 import { renderInstructions } from '../src/agent/model';
 import type { View } from '../src/agent/read';
+import { registerDiscussionTools } from './discussions';
 import type { Env } from './env';
 import type { PlannerRoom } from './room';
 
@@ -227,6 +228,7 @@ const createServer = (room: Room): McpServer => {
   registerReadTools(server, room);
   registerBlockTools(server, room);
   registerPageTools(server, room);
+  registerDiscussionTools(server, room);
   return server;
 };
 

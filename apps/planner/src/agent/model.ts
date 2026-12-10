@@ -47,6 +47,23 @@ export const PLANNER_MODEL: readonly EntityType[] = [
       'Moving a block from a goal’s children onto a day keeps its goal link.',
     ],
   },
+  {
+    name: 'schema',
+    description:
+      'A set of tags, each with fields, and prompts, that agents read the planner with. read_schema shows the schema in use.',
+    rules: [
+      'A schema is never changed. define_schema adds a new one, and the person chooses which is in use.',
+    ],
+  },
+  {
+    name: 'discussion',
+    description:
+      'A thread about one or more blocks, read with one schema. It holds comments, and a comment can carry suggestions: one tag with field values, for one block.',
+    rules: [
+      'list_new_blocks shows blocks no discussion is about yet. fill_prompt fills one of the schema’s prompts for a block.',
+      'Only the person decides on a suggestion (accepted, declined or later), in the planner. read_discussions shows their decisions and replies.',
+    ],
+  },
 ];
 
 const GUIDELINES = [

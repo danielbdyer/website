@@ -72,9 +72,21 @@ const sync =
     ? undefined
     : syncClient({ connect: (listener) => connect(socketUrl(SYNC_PATH), listener), onStatus: showStatus })
 
+const discussionListeners = new Set<() => void>()
+
+/** Hear each change to the schemas and discussions, from this device or another. Returns a function
+ *  that stops listening. Read them with `storage.discussions()`. */
+export const onDiscussionsChange = (listener: () => void): (() => void) => {
+  discussionListeners.add(listener)
+  return () => discussionListeners.delete(listener)
+}
+
 export const storage: LogAdapter = logAdapter(openLog(), {
   legacy: localStorageAdapter,
   onPersisted: announce,
   ...(sync === undefined ? {} : { sync }),
   onRemote: (data) => remoteListeners.current?.(data),
+  onDiscussions: () => {
+    for (const listener of discussionListeners) listener()
+  },
 })

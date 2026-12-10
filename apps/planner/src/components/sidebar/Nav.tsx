@@ -1,5 +1,6 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { useStore } from '../../store';
+import { usePanel } from '../discussion/state';
 import { ArchiveNav } from './ArchiveNav';
 import { Icon } from './Icon';
 import { NavItem } from './NavItem';
@@ -23,6 +24,19 @@ function SearchButton({ closeMenu }: { closeMenu: () => void }) {
   );
 }
 
+function DiscussionsButton({ closeMenu }: { closeMenu: () => void }) {
+  const open = () => {
+    closeMenu();
+    usePanel.getState().open();
+  };
+  return (
+    <button type="button" className="nav-item quiet" onClick={open}>
+      <Icon name="discuss" />
+      <span className="nav-text">Discussions</span>
+    </button>
+  );
+}
+
 export function Nav({ closeMenu }: { closeMenu: () => void }) {
   return (
     <nav className="nav">
@@ -31,6 +45,7 @@ export function Nav({ closeMenu }: { closeMenu: () => void }) {
         <span className="nav-text">This Week</span>
       </NavItem>
       <SearchButton closeMenu={closeMenu} />
+      <DiscussionsButton closeMenu={closeMenu} />
       <PagesLabel />
       <PageTree />
       <NewPage />

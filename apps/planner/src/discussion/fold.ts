@@ -1,0 +1,141 @@
+// Folds the discussion events of the planner's log into the schemas and discussions they describe
+// (EPIC.md Phase 4). The fold checks references only: an event naming a schema, discussion or
+// suggestion that does not exist changes nothing. Suggestions are checked against their schema before
+// they are written (check.ts). Pure.
+
+import type { NewEvent } from '../log/events';
+import { STARTER_SCHEMA } from './starter';
+import type {
+  Activity,
+  Decision,
+  DefinedSchema,
+  Discussion,
+  DiscussionState,
+  Schema,
+  Suggestion,
+} from './types';
+
+export const DISCUSSION_EVENT_KINDS = [
+  'schema.defined',
+  'schema.chosen',
+  'discussion.opened',
+  'discussion.commented',
+  'discussion.decided',
+] as const;
+export type DiscussionEventKind = (typeof DISCUSSION_EVENT_KINDS)[number];
+/** A discussion event, with or without its step in the log. */
+export type DiscussionEvent = Extract<NewEvent, { readonly kind: DiscussionEventKind }>;
+
+export const isDiscussionEvent = (event: NewEvent): event is DiscussionEvent =>
+  (DISCUSSION_EVENT_KINDS as readonly string[]).includes(event.kind);
+
+export const EMPTY_DISCUSSIONS: DiscussionState = { schemas: {}, inUse: null, discussions: {} };
+
+/** Returns the schema with `id`: one defined in the log, or the starter schema. */
+export const findSchema = (state: DiscussionState, id: string): Schema | undefined =>
+  state.schemas[id] ?? (id === STARTER_SCHEMA.id ? STARTER_SCHEMA : undefined);
+
+/** Returns the schema the person chose last, or the starter schema. */
+export const schemaInUse = (state: DiscussionState): Schema =>
+  (state.inUse === null ? undefined : findSchema(state, state.inUse)) ?? STARTER_SCHEMA;
+
+/** Returns the newest schema defined since the one in use, if any: a schema the person has not yet
+ *  chosen or passed over. */
+export const proposedSchema = (state: DiscussionState): DefinedSchema | undefined => {
+  const inUse = state.inUse === null ? undefined : state.schemas[state.inUse];
+  return Object.values(state.schemas)
+    .filter((schema) => schema.id !== inUse?.id && schema.at > (inUse?.at ?? ''))
+    .toSorted((a, b) => a.at.localeCompare(b.at))
+    .at(-1);
+};
+
+export const suggestionsOf = (discussion: Discussion): readonly Suggestion[] =>
+  discussion.comments.flatMap((comment) => comment.suggestions);
+
+/** Returns the decision that counts on a suggestion: the latest one. */
+export const latestDecision = (discussion: Discussion, suggestion: string): Decision | undefined =>
+  discussion.decisions.findLast((decision) => decision.suggestion === suggestion);
+
+export interface DecidedSuggestion {
+  readonly decision: Decision;
+  readonly suggestion: Suggestion;
+  /** The text of the block the suggestion is for. */
+  readonly quote: string;
+}
+
+const decidedSuggestions = (discussion: Discussion): readonly DecidedSuggestion[] =>
+  suggestionsOf(discussion).flatMap((suggestion) => {
+    const decision = latestDecision(discussion, suggestion.id);
+    const quote = discussion.anchors.find((anchor) => anchor.block === suggestion.block)?.quote ?? '';
+    return decision === undefined ? [] : [{ decision, suggestion, quote }];
+  });
+
+/** Returns the decision that counts on every decided suggestion under a schema, oldest first. */
+export const latestDecisions = (
+  state: DiscussionState,
+  schema: string,
+): readonly DecidedSuggestion[] =>
+  Object.values(state.discussions)
+    .filter((discussion) => discussion.schema === schema)
+    .flatMap(decidedSuggestions)
+    .toSorted((a, b) => a.decision.at.localeCompare(b.decision.at));
+
+/** Returns the ids of every block a discussion is about. */
+export const discussedBlocks = (state: DiscussionState): ReadonlySet<string> =>
+  new Set(
+    Object.values(state.discussions).flatMap((discussion) =>
+      discussion.anchors.map((anchor) => anchor.block),
+    ),
+  );
+
+const activityOf = (event: DiscussionEvent): Activity => ({ by: event.actor, at: event.at });
+
+const updateDiscussion = (
+  state: DiscussionState,
+  id: string,
+  update: (discussion: Discussion) => Discussion,
+): DiscussionState => {
+  const current = state.discussions[id];
+  return current === undefined
+    ? state
+    : { ...state, discussions: { ...state.discussions, [id]: update(current) } };
+};
+
+const addDecision = (discussion: Discussion, decision: Decision): Discussion =>
+  suggestionsOf(discussion).some((suggestion) => suggestion.id === decision.suggestion)
+    ? { ...discussion, decisions: [...discussion.decisions, decision] }
+    : discussion;
+
+/** Applies one discussion event. */
+export const foldDiscussion = (state: DiscussionState, event: DiscussionEvent): DiscussionState => {
+  switch (event.kind) {
+    case 'schema.defined': {
+      const { schema } = event.payload;
+      if (findSchema(state, schema.id) !== undefined) return state;
+      return { ...state, schemas: { ...state.schemas, [schema.id]: { ...schema, ...activityOf(event) } } };
+    }
+    case 'schema.chosen': {
+      const id = event.payload.schema;
+      return findSchema(state, id) === undefined ? state : { ...state, inUse: id };
+    }
+    case 'discussion.opened': {
+      const { discussion: id, schema, anchors, comment } = event.payload;
+      if (state.discussions[id] !== undefined) return state;
+      const discussion = { id, schema, anchors, comments: [{ ...comment, ...activityOf(event) }], decisions: [] };
+      return { ...state, discussions: { ...state.discussions, [id]: discussion } };
+    }
+    case 'discussion.commented': {
+      const comment = { ...event.payload.comment, ...activityOf(event) };
+      return updateDiscussion(state, event.payload.discussion, (discussion) => ({
+        ...discussion,
+        comments: [...discussion.comments, comment],
+      }));
+    }
+    case 'discussion.decided': {
+      const { suggestion, decision: kind } = event.payload;
+      return updateDiscussion(state, event.payload.discussion, (discussion) =>
+        addDecision(discussion, { suggestion, kind, ...activityOf(event) }),
+      );
+    }
+  }
+};

@@ -9,5 +9,5 @@
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true
   },
-  "include": ["src/log", "src/sync", "src/fabric", "src/agent"]
+  "include": ["src/log", "src/sync", "src/fabric", "src/agent", "src/discussion"]
 }

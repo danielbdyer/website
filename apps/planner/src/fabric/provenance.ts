@@ -44,7 +44,12 @@ const idsChangedBy = (event: PlannerEvent): readonly string[] => {
     case 'planner.changed': {
       return event.payload.ops.flatMap(idsOf);
     }
-    case 'planner.drafted': {
+    case 'planner.drafted':
+    case 'schema.defined':
+    case 'schema.chosen':
+    case 'discussion.opened':
+    case 'discussion.commented':
+    case 'discussion.decided': {
       return [];
     }
   }

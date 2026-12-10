@@ -1,7 +1,7 @@
-// End-to-end test of the MCP server against `wrangler dev` (EPIC.md Milestone 5): OAuth discovery,
-// client registration, consent, token exchange, then MCP tool calls, checking that a device connected
-// to the sync receives each edit as an `agent:claude` event. Run by hand from the house's root, not part
-// of planner:check:
+// End-to-end test of the MCP server against `wrangler dev` (EPIC.md Milestone 5 and Phase 4): OAuth
+// discovery, client registration, consent, token exchange, then MCP tool calls, checking that a device
+// connected to the sync receives each edit as an `agent:` event, and that a discussion an agent opens
+// is decided by the person from a device. Run by hand from the house's root, not part of planner:check:
 //
 //   pnpm exec tsx apps/planner/worker/mcp.e2e.mjs
 //
@@ -14,7 +14,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { authored, seededEvent } from '../src/log/events.ts';
+import { authored, discussionDecidedEvent, seededEvent } from '../src/log/events.ts';
 import { assemble, toPieces } from '../src/sync/protocol.ts';
 
 const PLANNER = path.join(import.meta.dirname, '..');
@@ -84,7 +84,15 @@ const SEED_DOCUMENT = {
   week: {
     id: 'w1',
     start: '2026-12-07',
-    days: { mon: [], tue: [], wed: [], thu: [], fri: [], weekend: [], notes: [] },
+    days: {
+      mon: [{ id: 'b-cello', type: 'todo', text: 'Call Mom about the cello', done: false }],
+      tue: [],
+      wed: [],
+      thu: [],
+      fri: [],
+      weekend: [],
+      notes: [],
+    },
   },
   archive: [],
   lists: [{ id: 'p1', name: 'Reading', kind: 'doc', items: [] }],
@@ -110,7 +118,9 @@ const connectDevice = (base) =>
       socket.send(JSON.stringify({ type: 'hello', device: 'laptop', after: 0 }));
       const event = seededEvent(authored, '2026-12-08T09:00:00.000Z', SEED_DOCUMENT);
       socket.send(JSON.stringify({ type: 'append', pieces: toPieces('laptop', 1, event) }));
-      resolve({ state, close: () => socket.close() });
+      const send = (seq, next) =>
+        socket.send(JSON.stringify({ type: 'append', pieces: toPieces('laptop', seq, next) }));
+      resolve({ state, send, close: () => socket.close() });
     });
   });
 
@@ -225,7 +235,7 @@ const exerciseTools = async (base, token, device) => {
   check('instructions do not mention the user', !/danny/i.test(init.result?.instructions ?? ''));
   const list = await mcpRequest(base, token, 2, 'tools/list');
   const names = (list.result?.tools ?? []).map((tool) => tool.name);
-  check('tools/list returns 12 tools', names.length === 12, names.join(', '));
+  check('tools/list returns 19 tools', names.length === 19, names.join(', '));
   const goal = await callTool(base, token, 3, 'add_goal', {
     page: 'Health',
     name: 'Rest',
@@ -262,6 +272,68 @@ const exerciseTools = async (base, token, device) => {
   );
 };
 
+const exerciseDiscussions = async (base, token, device) => {
+  const schema = await callTool(base, token, 10, 'read_schema');
+  check('read_schema shows the starter schema', schema.startsWith('Schema in use: v0'), schema);
+  const fresh = await callTool(base, token, 11, 'list_new_blocks');
+  check(
+    'list_new_blocks lists what the person wrote and not what an agent added',
+    fresh.includes('b-cello') && !fresh.includes('Nap after lunch'),
+    fresh,
+  );
+  const prompt = await callTool(base, token, 12, 'fill_prompt', {
+    prompt: 'suggest',
+    block: 'b-cello',
+  });
+  check('fill_prompt fills the block into the prompt', prompt.includes('Call Mom about the cello'));
+  const unknownTag = await mcpRequest(base, token, 13, 'tools/call', {
+    name: 'open_discussion',
+    arguments: {
+      blocks: ['b-cello'],
+      text: 'Who is this?',
+      suggestions: [{ block: 'b-cello', tag: 'missing' }],
+      reason: 'Test: an unknown tag.',
+    },
+  });
+  check('an unknown tag returns a tool error', unknownTag.result?.isError === true);
+  const count = device.state.whole.length;
+  const opened = await callTool(base, token, 14, 'open_discussion', {
+    blocks: ['b-cello'],
+    text: 'Is this about the summer concert?',
+    suggestions: [{ block: 'b-cello', tag: 'person', values: { name: 'Mom', relation: 'mother' } }],
+    reason: 'Test: open a discussion.',
+    agent: 'e2e',
+  });
+  const ids = /Opened discussion (\S+) .* Suggestions: (\S+) /.exec(opened);
+  check('open_discussion returns the new ids', ids !== null, opened);
+  await waitFor('the discussion on the device', () => device.state.whole.length > count);
+  const event = device.state.whole.at(-1)?.event;
+  check(
+    'the device receives the discussion as agent:e2e with its reason',
+    event?.kind === 'discussion.opened' &&
+      event.actor === 'agent:e2e' &&
+      event.because === 'Test: open a discussion.',
+  );
+  const after = await callTool(base, token, 15, 'list_new_blocks');
+  check('a discussed block is no longer new', !after.includes('b-cello'), after);
+  const decided = discussionDecidedEvent(
+    authored,
+    new Date().toISOString(),
+    ids?.[1] ?? '',
+    ids?.[2] ?? '',
+    'accepted',
+  );
+  device.send(2, decided);
+  await waitFor('the decision on the device', () => device.state.whole.length > count + 1);
+  const discussions = await callTool(base, token, 16, 'read_discussions');
+  check(
+    'read_discussions shows the person accepted the suggestion',
+    discussions.includes('the person decided') && discussions.includes('person (name: Mom'),
+    discussions,
+  );
+  check('the suggestion reads as accepted', / accepted on /.test(discussions), discussions);
+};
+
 const main = async () => {
   const worker = await startWorker();
   try {
@@ -275,6 +347,7 @@ const main = async () => {
     await waitFor('the seed event', () => device.state.whole.length === 1);
     const token = await getAccessToken(worker.url);
     await exerciseTools(worker.url, token, device);
+    await exerciseDiscussions(worker.url, token, device);
     device.close();
   } catch (error) {
     check('run completed', false, error instanceof Error ? error.message : String(error));

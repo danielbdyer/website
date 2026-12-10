@@ -4,6 +4,16 @@
 
 import { eventEnvelope, isAgent } from '@dbd/fabric/schema';
 import { z } from 'zod';
+import {
+  anchorShape,
+  DECISION_KINDS,
+  newCommentShape,
+  schemaShape,
+  type Anchor,
+  type DecisionKind,
+  type NewComment,
+  type Schema,
+} from '../discussion/types';
 import type { Op } from './ops';
 
 /** The space every planner event belongs to: the person who writes the planner. */
@@ -44,15 +54,62 @@ const plannerUnion = z.discriminatedUnion('kind', [
     kind: z.literal('planner.drafted'),
     payload: z.object({ place: z.string(), text: z.string() }),
   }),
+  /** A schema that agents read the planner with (src/discussion). */
+  eventEnvelope.extend({
+    kind: z.literal('schema.defined'),
+    payload: z.object({ schema: schemaShape }),
+  }),
+  /** The schema in use, chosen by the person. */
+  eventEnvelope.extend({
+    kind: z.literal('schema.chosen'),
+    payload: z.object({ schema: z.string().min(1) }),
+  }),
+  /** A discussion about one or more blocks, with its first comment. */
+  eventEnvelope.extend({
+    kind: z.literal('discussion.opened'),
+    payload: z.object({
+      discussion: z.string().min(1),
+      schema: z.string().min(1),
+      anchors: z.array(anchorShape).min(1).readonly(),
+      comment: newCommentShape,
+    }),
+  }),
+  /** A comment in a discussion. */
+  eventEnvelope.extend({
+    kind: z.literal('discussion.commented'),
+    payload: z.object({ discussion: z.string().min(1), comment: newCommentShape }),
+  }),
+  /** The person's decision on one suggestion in a discussion. */
+  eventEnvelope.extend({
+    kind: z.literal('discussion.decided'),
+    payload: z.object({
+      discussion: z.string().min(1),
+      suggestion: z.string().min(1),
+      decision: z.enum(DECISION_KINDS),
+    }),
+  }),
 ]);
 
-/** Schema for a planner event. An agent's event must have a `because` (INV-FAB-011). */
+/** Event kinds only the person may write (INV-PLN-009). */
+const PERSON_ONLY: ReadonlySet<string> = new Set(['schema.chosen', 'discussion.decided']);
+
+const isPerson = (actor: string): boolean => actor.startsWith('author:');
+
+/** Schema for a planner event. An agent's event must have a `because` (INV-FAB-011), and only the
+ *  person decides or chooses a schema (INV-PLN-009). */
 export const plannerEventSchema = plannerUnion.superRefine((event, ctx) => {
   if (isAgent(event.actor) && !event.because) {
     ctx.addIssue({
       code: 'custom',
       path: ['because'],
       message: `INV-FAB-011: an agent event must have a because; ${event.kind} by ${event.actor} has none`,
+    });
+  }
+  if (PERSON_ONLY.has(event.kind) && !isPerson(event.actor)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['actor'],
+      message: `INV-PLN-009: only the person writes ${event.kind}; this one is by ${event.actor}`,
     });
   }
 });
@@ -107,6 +164,54 @@ export const draftedEvent = (
   ...envelope(who, at),
   kind: 'planner.drafted',
   payload: { place, text },
+});
+
+export const schemaDefinedEvent = (who: Attribution, at: string, schema: Schema): NewEvent => ({
+  ...envelope(who, at),
+  kind: 'schema.defined',
+  payload: { schema },
+});
+
+export const schemaChosenEvent = (who: Attribution, at: string, schema: string): NewEvent => ({
+  ...envelope(who, at),
+  kind: 'schema.chosen',
+  payload: { schema },
+});
+
+export interface DiscussionOpening {
+  readonly discussion: string;
+  readonly schema: string;
+  readonly anchors: readonly Anchor[];
+  readonly comment: NewComment;
+}
+
+export const discussionOpenedEvent = (
+  who: Attribution,
+  at: string,
+  payload: DiscussionOpening,
+): NewEvent => ({ ...envelope(who, at), kind: 'discussion.opened', payload });
+
+export const discussionCommentedEvent = (
+  who: Attribution,
+  at: string,
+  discussion: string,
+  comment: NewComment,
+): NewEvent => ({
+  ...envelope(who, at),
+  kind: 'discussion.commented',
+  payload: { discussion, comment },
+});
+
+export const discussionDecidedEvent = (
+  who: Attribution,
+  at: string,
+  discussion: string,
+  suggestion: string,
+  decision: DecisionKind,
+): NewEvent => ({
+  ...envelope(who, at),
+  kind: 'discussion.decided',
+  payload: { discussion, suggestion, decision },
 });
 
 /** Parses unknown input as one planner event, or throws listing every issue. */

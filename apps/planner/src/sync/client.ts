@@ -6,6 +6,8 @@
 // stores, sends and receives them.
 
 import { z } from 'zod';
+import { EMPTY_DISCUSSIONS } from '../discussion/fold';
+import type { DiscussionState } from '../discussion/types';
 import type { PlannerEvent, NewEvent } from '../log/events';
 import type { LogStore } from '../log/idb';
 import { EMPTY, project, type Projection } from '../log/project';
@@ -28,6 +30,7 @@ type Doc = Readonly<Record<string, unknown>>;
 export interface DeviceView {
   readonly document: Doc | undefined;
   readonly drafts: Readonly<Record<string, string>>;
+  readonly discussions: DiscussionState;
 }
 
 export interface SyncStatus {
@@ -102,12 +105,17 @@ const withStep = (event: NewEvent, step: number): PlannerEvent => ({ ...event, s
 
 const deviceView = ({ state }: Client): DeviceView => {
   const replica = state.replica;
-  if (replica === undefined) return { document: undefined, drafts: {} };
+  if (replica === undefined)
+    return { document: undefined, drafts: {}, discussions: EMPTY_DISCUSSIONS };
   const seen = project(
     state.inFlight.map((event) => withStep(event, 0)),
     view(replica),
   );
-  return { document: withSecrets(seen.document, state.secrets), drafts: seen.drafts };
+  return {
+    document: withSecrets(seen.document, state.secrets),
+    drafts: seen.drafts,
+    discussions: seen.discussions,
+  };
 };
 
 const reportStatus = (client: Client, change: Partial<SyncStatus> = {}): void => {

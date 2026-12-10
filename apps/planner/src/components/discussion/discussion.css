@@ -1,0 +1,117 @@
+/*
+  The review panel (EPIC.md Phase 4). Written here, so every color is a token the looks already set,
+  and the House look gives it the house's serifs and paper through those tokens.
+*/
+
+.discussion-panel {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+
+.discussion-panel h2 {
+  margin-bottom: 16px;
+  font-family: var(--display, inherit);
+}
+
+.discussion-card {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.discussion-card.answered {
+  opacity: 0.6;
+}
+
+.discussion-quote {
+  margin: 0 0 10px;
+  padding-left: 10px;
+  border-left: 2px solid var(--house-sage, var(--accent));
+  font-family: var(--body-serif, inherit);
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.discussion-comments,
+.suggestion-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.discussion-comment {
+  margin-bottom: 10px;
+}
+
+.discussion-speaker {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  color: var(--faint);
+}
+
+.discussion-text,
+.discussion-answered,
+.discussion-tags,
+.discussion-done {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.discussion-answered,
+.discussion-tags,
+.discussion-done {
+  color: var(--muted);
+}
+
+.discussion-heading {
+  margin: 0 0 6px;
+  font-family: var(--display, inherit);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.suggestion-row {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin: 4px 0 8px;
+  padding: 4px 8px;
+}
+
+.suggestion-text {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.suggestion-choices {
+  display: flex;
+  gap: 4px;
+}
+
+.suggestion-choices kbd {
+  font-size: 10px;
+  color: var(--faint);
+}
+
+.suggestion-decision {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.discussion-reply {
+  display: block;
+  margin-top: 6px;
+  resize: vertical;
+  font-family: inherit;
+}
