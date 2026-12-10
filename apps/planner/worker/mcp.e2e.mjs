@@ -300,7 +300,7 @@ const exerciseDiscussions = async (base, token, device) => {
     arguments: {
       blocks: ['b-cello'],
       text: 'Who is this?',
-      suggestions: [{ block: 'b-cello', tag: 'missing' }],
+      suggestions: [{ block: 'b-cello', tag: 'missing', confidence: 0.5 }],
       reason: 'Test: an unknown tag.',
     },
   });
@@ -318,29 +318,32 @@ const exerciseDiscussions = async (base, token, device) => {
     mannered.result?.isError === true && resultText(mannered).includes('Write it plainly'),
     resultText(mannered),
   );
-  const unsaid = await mcpRequest(base, token, 18, 'tools/call', {
+  const wordy = await mcpRequest(base, token, 18, 'tools/call', {
     name: 'open_discussion',
     arguments: {
       blocks: ['b-cello'],
-      text: '',
-      suggestions: [{ block: 'b-cello', tag: 'person', values: { name: 'Mom' } }],
-      reason: 'Test: suggestions with no reading.',
+      text: 'This one is about your mom, so I would keep her as a person. Is that right?',
+      suggestions: [{ block: 'b-cello', tag: 'person', values: { name: 'Mom' }, confidence: 0.9 }],
+      reason: 'Test: a packet with a written reading.',
     },
   });
   check(
-    'a comment with suggestions and no reading is refused',
-    unsaid.result?.isError === true || unsaid.error !== undefined,
-    JSON.stringify(unsaid),
+    'a packet whose text is more than one short question is refused',
+    wordy.result?.isError === true &&
+      resultText(wordy).includes('one question of at most 12 words'),
+    resultText(wordy),
   );
   const count = device.state.whole.length;
   const opened = await callTool(base, token, 14, 'open_discussion', {
     blocks: ['b-cello'],
-    text: 'This one is about your mom, so I’d keep her in your planner as a person, your mother. Is the call about the summer concert?',
+    text: 'Is the call about the summer concert?',
     suggestions: [
       {
         block: 'b-cello',
         tag: 'person',
         values: { name: 'Mom', relation: 'mother' },
+        quotes: { name: 'mom' },
+        confidence: 0.9,
       },
     ],
     reason: 'Test: open a discussion.',
@@ -348,6 +351,12 @@ const exerciseDiscussions = async (base, token, device) => {
   });
   const ids = /Opened discussion (\S+) .* Suggestions: (\S+) /.exec(opened);
   check('open_discussion returns the new ids', ids !== null, opened);
+  check(
+    'open_discussion shows the packet as the person will see it',
+    opened.includes('Call [Mom]¹ about the cello') &&
+      opened.includes('¹ Person, 90%: Name: Mom · Relation: mother (inferred)'),
+    opened,
+  );
   await waitFor('the discussion on the device', () => device.state.whole.length > count);
   const event = device.state.whole.at(-1)?.event;
   check(
@@ -370,13 +379,14 @@ const exerciseDiscussions = async (base, token, device) => {
   const discussions = await callTool(base, token, 16, 'read_discussions');
   check(
     'read_discussions shows the person accepted the suggestion',
-    discussions.includes('the person decided') && discussions.includes('person (name: Mom'),
+    discussions.includes('the person decided') && discussions.includes('¹ Person, 90%: Name: Mom'),
     discussions,
   );
   check('the suggestion reads as accepted', / accepted on /.test(discussions), discussions);
   check(
-    'read_discussions shows the comment’s reading',
-    discussions.includes('so I’d keep her in your planner as a person, your mother.'),
+    'read_discussions draws the packet with its question',
+    discussions.includes('a packet: Is the call about the summer concert?') &&
+      discussions.includes('[Mom]¹'),
     discussions,
   );
   const related = await callTool(base, token, 22, 'find_related', { text: 'Mom needs rest' });
@@ -454,6 +464,12 @@ const exerciseRetrievals = async (base, token, device) => {
     'read_retrievals reads the discussion as answered, five minutes after the panel opened',
     measures.includes('showing 1 discussion. The person answered 1 (100%)') &&
       measures.includes('to an answer: 5 minutes'),
+    measures,
+  );
+  check(
+    'read_retrievals reads the packet as taken whole, at 90% confidence',
+    measures.includes('1 packet: 1 taken whole') &&
+      measures.includes('90% to 100%: 1, 0, 0, 0; 100% accepted'),
     measures,
   );
   device.send(

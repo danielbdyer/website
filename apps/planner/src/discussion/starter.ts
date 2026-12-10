@@ -21,7 +21,7 @@ Tags in this schema:
 Recent decisions on suggestions:
 {decisions}
 
-Suggest the tags that fit this block, with values for their fields. Suggest none if none fit. Suggest more than one where several would carry it further, and leave a field empty when the block doesn't say. Then write the comment as your one reading of the block, to the person: what you understood, what each suggestion would record, a link to something above when one fits, and at most one question, for the empty field that would most help it connect. To look further while you write, call find_related with any text, such as a suggestion's values.`;
+Suggest the tags that fit this block, with values for their fields. Suggest none if none fit. Suggest more than one where several would carry it further, and leave a field empty when the block doesn't say. Send them as one packet. For each value that comes from the block, quote the block's words it came from; leave a guess unquoted. To link a suggestion to another, or to something above, put that thing's name in a text field. Give each suggestion your confidence, from 0 to 1, that the person will accept it. The comment's text is one short question, for the empty field that would most help, or nothing. To look further, call find_related with any text, such as a suggestion's values.`;
 
 const ASK = `Block, in {place}:
 {block}

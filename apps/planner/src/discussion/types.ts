@@ -55,6 +55,12 @@ export const suggestionShape = z.object({
   block: z.string().min(1),
   tag: name,
   values: z.record(z.string(), fieldValue),
+  /** For each value that came from the block, the block's words it came from, by field name. A
+   *  value with no quote is inferred. Written before packets, a suggestion has none. */
+  quotes: z.record(z.string(), z.string()).optional(),
+  /** The agent's estimate, from 0 to 1, that the person will accept it. Written before packets, a
+   *  suggestion has none. */
+  confidence: z.number().min(0).max(1).optional(),
 });
 
 export const newCommentShape = z.object({

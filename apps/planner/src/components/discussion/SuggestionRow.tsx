@@ -1,5 +1,6 @@
-import { readableValues } from '../../discussion/readable';
-import type { DecisionKind, Suggestion } from '../../discussion/types';
+import type { Part } from '../../discussion/packet';
+import type { DecisionKind } from '../../discussion/types';
+import { PartLine } from './PartLine';
 import { DECISION_LABELS } from './state';
 
 const CHOICES: readonly {
@@ -12,22 +13,26 @@ const CHOICES: readonly {
   { kind: 'later', key: 'l', label: 'Later' },
 ];
 
-/** One suggestion, a part of the reading in the comment above it: its tag and the values that
- *  accepting it records, with its decision or the buttons that make one. The panel reads the row's
- *  data attributes to handle a click on a button, or the key a, d or l pressed on one. */
+/** One suggestion, a part of the packet above it: its tag and the values that accepting it records,
+ *  with its decision or the buttons that make one. The panel reads the row's data attributes to
+ *  handle a click on a button, or the key a, d or l pressed on one. */
 export function SuggestionRow({
   discussion,
-  suggestion,
+  part,
   decision,
 }: {
   discussion: string;
-  suggestion: Suggestion;
+  part: Part;
   decision: DecisionKind | undefined;
 }) {
   const open = decision === undefined || decision === 'later';
   return (
-    <li className="suggestion-row" data-discussion={discussion} data-suggestion={suggestion.id}>
-      <span className="suggestion-text">{readableValues(suggestion)}</span>
+    <li
+      className="suggestion-row"
+      data-discussion={discussion}
+      data-suggestion={part.suggestion.id}
+    >
+      <PartLine part={part} />
       {open ? (
         <span className="suggestion-choices">
           {CHOICES.map(({ kind, key, label }) => (

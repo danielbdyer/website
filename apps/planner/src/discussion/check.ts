@@ -1,5 +1,5 @@
 // Checks what an agent writes against the schema it reads with, before it is written to the log
-// (EPIC.md Phase 4). Nothing here names a tag: a suggestion is checked against the tags and fields of
+// (EPIC.md Phase 4, "Packets"). Nothing here names a tag: a suggestion is checked against the tags and fields of
 // the discussion's schema, whatever they are (INV-PLN-010). A comment that uses a phrasing the house
 // avoids is refused (AGENTS.md directive 19, ../agent/prose.ts). A problem is thrown as an error
 // whose message tells the agent what to change, as edits.ts does. Pure.
@@ -8,6 +8,7 @@ import { locateBlock, parseDocument, plainText } from '../agent/blocks';
 import { findProsePatterns } from '../agent/prose';
 import type { DiscussionOpening } from '../log/events';
 import { findSchema, schemaInUse } from './fold';
+import { findQuote, PACKET } from './packet';
 import { PROMPT_VARIABLES, unknownVariables } from './prompts';
 import type {
   Anchor,
@@ -24,6 +25,10 @@ export interface SuggestionInput {
   readonly block: string;
   readonly tag: string;
   readonly values: Readonly<Record<string, FieldValue>>;
+  /** For each value that came from the block, the block's words it came from, by field name. */
+  readonly quotes?: Readonly<Record<string, string>> | undefined;
+  /** The agent's estimate, from 0 to 1, that the person will accept it. */
+  readonly confidence: number;
 }
 
 export interface CommentInput {
@@ -119,19 +124,51 @@ const checkValue =
     if (expected !== undefined) fail(`Field ${name} of tag ${tag.name} must be ${expected}.`);
   };
 
+/** Refuses a quote for a field with no value, or one whose words are not in the block
+ *  (INV-PLN-018). */
+const checkQuote =
+  (suggestion: SuggestionInput, anchor: Anchor) =>
+  ([field, quote]: readonly [string, string]) => {
+    if (suggestion.values[field] === undefined)
+      fail(
+        `Field ${field} of tag ${suggestion.tag} has a quote but no value. Give the value, or leave the quote out.`,
+      );
+    if (findQuote(anchor.quote, quote) === undefined)
+      fail(
+        `The quote "${quote}" for field ${field} of tag ${suggestion.tag} is not in block ${anchor.block}. Copy the block's own words, or leave the quote out to mark the value as inferred.`,
+      );
+  };
+
 const checkSuggestion =
   (schema: Schema, anchors: readonly Anchor[]) => (suggestion: SuggestionInput) => {
-    if (!anchors.some((anchor) => anchor.block === suggestion.block))
+    const anchor =
+      anchors.find((one) => one.block === suggestion.block) ??
       fail(
-        `The discussion is not about block ${suggestion.block}. Its blocks: ${anchors.map((anchor) => anchor.block).join(', ')}.`,
+        `The discussion is not about block ${suggestion.block}. Its blocks: ${anchors.map((one) => one.block).join(', ')}.`,
       );
     const tag =
       schema.tags.find((one) => one.name === suggestion.tag) ??
       fail(
         `Schema ${schema.id} has no tag ${suggestion.tag}. Its tags: ${schema.tags.map((one) => one.name).join(', ')}.`,
       );
+    if (!(suggestion.confidence >= 0 && suggestion.confidence <= 1))
+      fail(
+        `Give the ${suggestion.tag} suggestion a confidence from 0 to 1: how likely the person is to accept it.`,
+      );
     Object.entries(suggestion.values).forEach(checkValue(tag));
+    Object.entries(suggestion.quotes ?? {}).forEach(checkQuote(suggestion, anchor));
   };
+
+/** Refuses a packet's text unless it is one short question, or nothing (INV-PLN-013). */
+const checkQuestion = (text: string): void => {
+  const question = text.trim();
+  const words = question.split(/\s+/).length;
+  const isOneQuestion = question.endsWith('?') && question.indexOf('?') === question.length - 1;
+  if (question !== '' && (!isOneQuestion || words > PACKET.questionWords))
+    fail(
+      `With suggestions, the comment's text is one question of at most ${PACKET.questionWords} words, or nothing. The planner draws the suggestions for the person, so leave out any summary of them.`,
+    );
+};
 
 /** Refuses text that uses a phrasing the person asked agents not to use. `what` names the text in
  *  the error, such as "The comment". */
@@ -153,20 +190,23 @@ const commentOf = (
 ): NewComment => {
   if (input.text.trim() === '' && input.suggestions.length === 0)
     fail('A comment needs text or a suggestion.');
-  if (input.text.trim() === '')
+  if (input.suggestions.length > PACKET.parts)
     fail(
-      'A comment with suggestions needs text: your one reading of the block, written to the person, saying what you understood and what each suggestion would record, with at most one question.',
+      `A packet carries at most ${PACKET.parts} suggestions. Send the rest as another comment, each quoting its own part of the block.`,
     );
+  if (input.suggestions.length > 0) checkQuestion(input.text);
   checkPlainText(input.text, 'The comment');
   input.suggestions.forEach(checkSuggestion(schema, anchors));
   return {
     id: newId(),
     text: input.text,
-    suggestions: input.suggestions.map(({ block, tag, values }) => ({
+    suggestions: input.suggestions.map(({ block, tag, values, quotes, confidence }) => ({
       id: newId(),
       block,
       tag,
       values,
+      ...(quotes === undefined ? {} : { quotes }),
+      confidence,
     })),
   };
 };

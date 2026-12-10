@@ -21,7 +21,7 @@ const openOn = (day: number) => {
     {
       blocks: ['b1'],
       text: `Day ${String(day)}?`,
-      suggestions: [{ block: 'b1', tag: 'question', values: {} }],
+      suggestions: [{ block: 'b1', tag: 'question', values: {}, confidence: 0.5 }],
     },
     newId,
   );

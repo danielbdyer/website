@@ -7,6 +7,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { DiscussionChange, DiscussionView } from '../src/discussion/changes';
+import { PACKET } from '../src/discussion/packet';
 import { fieldValue, promptShape, tagShape } from '../src/discussion/types';
 import type { PlannerRoom } from './room';
 
@@ -25,13 +26,29 @@ const suggestionInput = z.object({
   values: z
     .record(z.string(), fieldValue)
     .optional()
-    .describe('Field values by field name. A date is yyyy-mm-dd; a choice is one of its options.'),
+    .describe(
+      'Field values by field name. A date is yyyy-mm-dd; a choice is one of its options. To link to another suggestion, an accepted suggestion or a goal, put its name in a text field.',
+    ),
+  quotes: z
+    .record(z.string(), z.string())
+    .optional()
+    .describe(
+      'For each value that came from the block, the block’s words it came from, by field name. Leave a guessed value unquoted: it is shown as inferred.',
+    ),
+  confidence: z
+    .number()
+    .min(0)
+    .max(1)
+    .describe('How likely you think the person is to accept this suggestion, from 0 to 1.'),
 });
 
 const suggestions = z
   .array(suggestionInput)
+  .max(PACKET.parts)
   .optional()
-  .describe('Tags suggested for the discussion’s blocks. The person decides on each one.');
+  .describe(
+    `The packet’s parts: at most ${PACKET.parts} tags suggested for the discussion’s blocks. The person decides on each one.`,
+  );
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
@@ -50,7 +67,7 @@ const runRoomCall = async (call: () => Promise<string>) => {
 };
 
 const withValues = (list: z.infer<typeof suggestions>) =>
-  (list ?? []).map(({ block, tag, values }) => ({ block, tag, values: values ?? {} }));
+  (list ?? []).map(({ values, ...suggestion }) => ({ ...suggestion, values: values ?? {} }));
 
 const registerReadTools = (server: McpServer, room: Room) => {
   const read = (view: DiscussionView) => runRoomCall(() => room.readDiscussions(view));
@@ -113,7 +130,7 @@ const registerReadTools = (server: McpServer, room: Room) => {
     {
       title: 'Read discussions',
       description:
-        'Discussions with something said in the last fourteen days, newest first: their blocks, comments, suggestions with the fields that have no value yet, and the person’s decisions.',
+        'Discussions with something said in the last fourteen days, newest first: their blocks and comments, each packet drawn as the person sees it, with each suggestion’s id, decision and fields that have no value yet.',
       inputSchema: { all: z.boolean().optional().describe('Every discussion, however old.') },
       annotations: READ_ONLY,
     },
@@ -129,13 +146,13 @@ const registerWriteTools = (server: McpServer, room: Room) => {
     {
       title: 'Open discussion',
       description:
-        'Open a discussion about one or more blocks, with a comment: at most one short question, and suggested tags with field values. The person answers in the planner.',
+        'Open a discussion about one or more blocks. With suggestions, the comment is a packet: the planner draws it for the person, with their words marked, and returns the drawing so you can check it. The person answers in the planner.',
       inputSchema: {
         blocks: z.array(z.string()).min(1).describe('Ids of the blocks the discussion is about.'),
         text: z
           .string()
           .describe(
-            'The comment, in plain words. With suggestions, it is your one reading of the block, written to the person: what you understood, what each suggestion would record, any link you found, and at most one question, for the empty field that would most help it connect. Without suggestions, at most one short question the person can answer in a sentence.',
+            `With suggestions: one question of at most ${PACKET.questionWords} words, for the empty field that would most help, or nothing. Without suggestions: one short question the person can answer in a sentence. Plain words.`,
           ),
         suggestions,
         schema: z.string().optional().describe('Schema id. Default: the schema in use.'),
@@ -162,7 +179,7 @@ const registerWriteTools = (server: McpServer, room: Room) => {
         text: z
           .string()
           .describe(
-            'The comment, in plain words. With suggestions, it is your one reading of them, as in open_discussion.',
+            `The comment, in plain words. With suggestions, one question of at most ${PACKET.questionWords} words, or nothing, as in open_discussion.`,
           ),
         suggestions,
         reason,

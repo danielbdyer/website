@@ -95,11 +95,14 @@ const suggestionFor = (tag: Tag): fc.Arbitrary<SuggestionInput> =>
         ...fields.map((field) => valueFor(field).map((value) => [field.name, value] as const)),
       ),
     )
-    .map((entries) => ({
-      block: 'b1',
-      tag: tag.name,
-      values: Object.fromEntries(entries),
-    }));
+    .chain((entries) =>
+      fc.double({ min: 0, max: 1, noNaN: true }).map((confidence) => ({
+        block: 'b1',
+        tag: tag.name,
+        values: Object.fromEntries(entries),
+        confidence,
+      })),
+    );
 
 const schemaWithSuggestions = schemaArbitrary.chain((schema) =>
   fc.tuple(
@@ -149,13 +152,15 @@ describe('the machinery, for any schema (INV-PLN-010)', () => {
   it('refuses a tag the schema does not have, and a value of the wrong kind', () => {
     fc.assert(
       fc.property(schemaArbitrary, (schema) => {
-        expect(() => open(schema, [{ block: 'b1', tag: 'notatagname', values: {} }])).toThrow(
-          /has no tag/,
-        );
+        expect(() =>
+          open(schema, [{ block: 'b1', tag: 'notatagname', values: {}, confidence: 0.5 }]),
+        ).toThrow(/has no tag/);
         schema.tags.forEach((tag) => {
           tag.fields.forEach((field) => {
             const values = { [field.name]: WRONG_VALUE[field.kind] };
-            expect(() => open(schema, [{ block: 'b1', tag: tag.name, values }])).toThrow(/must be/);
+            expect(() =>
+              open(schema, [{ block: 'b1', tag: tag.name, values, confidence: 0.5 }]),
+            ).toThrow(/must be/);
           });
         });
       }),

@@ -116,7 +116,7 @@ const registerReadTools = (server: McpServer, room: Room) => {
     {
       title: 'Read retrievals',
       description:
-        'How the person used what the planner showed them. For search: how often they opened a result, at what rank, R(t) by week, and recent searches they opened nothing from. For the review panel: how many of the discussions shown they answered. Only the person’s devices record these.',
+        'How the person used what the planner showed them. For search: how often they opened a result, at what rank, R(t) by week, and recent searches they opened nothing from. For the review panel: how many of the discussions shown they answered. For packets: by the agent’s confidence, and by quoted or inferred values, how many suggestions they accepted, declined or put off. Only the person’s devices record decisions and retrievals.',
       annotations: READ_ONLY,
     },
     () => runRoomCall(() => room.readRetrievals()),

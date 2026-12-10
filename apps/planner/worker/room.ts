@@ -21,6 +21,7 @@ import { provenanceOf } from '../src/fabric/provenance';
 import { changedEvent, type Attribution, type NewEvent } from '../src/log/events';
 import { diff } from '../src/log/ops';
 import { EMPTY, project, type Projection } from '../src/log/project';
+import { calibrationOf, renderCalibration } from '../src/discussion/calibration';
 import { measuresOf } from '../src/retrieval/measure';
 import { renderMeasures } from '../src/retrieval/read';
 import { toPieces } from '../src/sync/protocol';
@@ -157,7 +158,12 @@ export class PlannerRoom extends DurableObject<Env> {
    *  (src/retrieval/measure.ts). */
   readRetrievals(): string {
     const events = sharedEvents(this.store);
-    return renderMeasures(measuresOf(events, provenanceOf(events)));
+    const calibration = calibrationOf(this.currentProjection().discussions);
+    return [
+      renderMeasures(measuresOf(events, provenanceOf(events))),
+      '',
+      renderCalibration(calibration),
+    ].join('\n');
   }
 
   /** Checks an agent's discussion change, appends it to the log, and returns its summary. */
@@ -178,10 +184,15 @@ export class PlannerRoom extends DurableObject<Env> {
     return result.summary;
   }
 
+  /** Advances the cached projection to the end of the shared log and returns it. */
+  private currentProjection(): Projection {
+    this.projection = project(sharedEvents(this.store, this.projection.step), this.projection);
+    return this.projection;
+  }
+
   /** Advances the cached projection to the end of the shared log and returns its document. */
   private currentDocument(): Readonly<Record<string, unknown>> {
-    this.projection = project(sharedEvents(this.store, this.projection.step), this.projection);
-    const { document } = this.projection;
+    const { document } = this.currentProjection();
     if (document === undefined)
       throw new Error('The planner has not been opened on any device yet.');
     return document;

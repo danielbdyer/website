@@ -27,6 +27,7 @@ const opening = () =>
           block: 'b1',
           tag: 'person',
           values: { name: 'Mom', relation: 'mother' },
+          confidence: 0.9,
         },
       ],
     },
@@ -139,7 +140,7 @@ describe('the checks', () => {
         {
           blocks,
           text: 'This reads as a question. Is it one?',
-          suggestions: [{ block, tag: 'question', values: {} }],
+          suggestions: [{ block, tag: 'question', values: {}, confidence: 0.5 }],
         },
         newId,
       );

@@ -1,25 +1,30 @@
-import { latestDecision } from '../../discussion/fold';
-import type { Comment, Discussion } from '../../discussion/types';
+import { drawPacket, type KnownName } from '../../discussion/packet';
+import type { Comment, Discussion, Schema } from '../../discussion/types';
+import { PacketView } from './PacketView';
 import { speakerName } from './state';
-import { SuggestionRow } from './SuggestionRow';
 
-/** One comment in a discussion, with its suggestions. */
-export function CommentItem({ discussion, comment }: { discussion: Discussion; comment: Comment }) {
+/** One comment in a discussion. A comment that carries suggestions is a packet, drawn as a card. */
+export function CommentItem({
+  discussion,
+  comment,
+  schema,
+  known,
+}: {
+  discussion: Discussion;
+  comment: Comment;
+  schema: Schema | undefined;
+  known: readonly KnownName[];
+}) {
   return (
     <li className="discussion-comment">
       <span className="discussion-speaker">{speakerName(comment.by)}</span>
-      {comment.text.trim() !== '' && <p className="discussion-text">{comment.text}</p>}
-      {comment.suggestions.length > 0 && (
-        <ul className="suggestion-list">
-          {comment.suggestions.map((suggestion) => (
-            <SuggestionRow
-              key={suggestion.id}
-              discussion={discussion.id}
-              suggestion={suggestion}
-              decision={latestDecision(discussion, suggestion.id)?.kind}
-            />
-          ))}
-        </ul>
+      {comment.suggestions.length === 0 ? (
+        <p className="discussion-text">{comment.text}</p>
+      ) : (
+        <PacketView
+          discussion={discussion}
+          drawing={drawPacket(discussion.anchors, schema, comment, known)}
+        />
       )}
     </li>
   );

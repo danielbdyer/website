@@ -22,6 +22,7 @@ describe('a discussion change', () => {
             block: 'b2',
             tag: 'noticing',
             values: { about: 'body' },
+            confidence: 0.6,
           },
         ],
       },
@@ -32,7 +33,7 @@ describe('a discussion change', () => {
       because: 'A test.',
     });
     expect(summary).toMatch(
-      /^Opened discussion \S+ about b2, with schema v0\. Suggestions: \S+ \(noticing for b2\)\.$/,
+      /^Opened discussion \S+ about b2, with schema v0\. Suggestions: \S+ \(noticing for b2\)\.\n/,
     );
   });
 
@@ -57,26 +58,75 @@ describe('a discussion change', () => {
     expect(open('Where do you walk?')).not.toThrow();
   });
 
-  it('refuses a comment with suggestions and no text, since the text is the reading (INV-PLN-013)', () => {
-    const read = (text: string) => () =>
+  it('takes a packet with one short question or none, and refuses more (INV-PLN-013)', () => {
+    const noticing = { block: 'b2', tag: 'noticing', values: { about: 'body' }, confidence: 0.6 };
+    const send =
+      (text: string, suggestions = [noticing]) =>
+      () =>
+        run({ kind: 'open-discussion', input: { blocks: ['b2'], text, suggestions } });
+    expect(send('')).not.toThrow();
+    expect(send('Does it happen at other meetings?')).not.toThrow();
+    const oneQuestion = /one question of at most 12 words, or nothing/;
+    expect(send('You noticed your jaw tighten. I would note it as about your body.')).toThrow(
+      oneQuestion,
+    );
+    expect(send('Is it the standup? Or every meeting?')).toThrow(oneQuestion);
+    expect(
+      send('Does this tension in your jaw come up at other meetings in the week too?'),
+    ).toThrow(oneQuestion);
+    expect(send('Does it happen — at other meetings?')).toThrow(/"an em dash"/);
+    expect(
+      send(
+        '',
+        Array.from({ length: 9 }, () => noticing),
+      ),
+    ).toThrow(/A packet carries at most 8 suggestions/);
+    expect(send('', [{ ...noticing, confidence: 1.5 }])).toThrow(/a confidence from 0 to 1/);
+  });
+
+  it('refuses a quote that is not in the block, or that has no value (INV-PLN-018)', () => {
+    const send = (quotes: Readonly<Record<string, string>>) => () =>
       run({
         kind: 'open-discussion',
         input: {
           blocks: ['b2'],
-          text,
-          suggestions: [{ block: 'b2', tag: 'noticing', values: { about: 'body' } }],
+          text: '',
+          suggestions: [
+            { block: 'b2', tag: 'noticing', values: { about: 'body' }, quotes, confidence: 0.6 },
+          ],
         },
       });
-    expect(read('')).toThrow(
-      /A comment with suggestions needs text: your one reading of the block/,
+    expect(send({ about: 'my   JAW tighten' })).not.toThrow();
+    expect(send({ about: 'my jaw ached' })).toThrow(
+      /The quote "my jaw ached" for field about of tag noticing is not in block b2/,
     );
-    expect(read('  ')).toThrow(/needs text/);
-    expect(read('You noticed your jaw tighten — at the standup.')).toThrow(/"an em dash"/);
-    expect(
-      read(
-        'You noticed your jaw tighten at the standup, so I’d note it as about your body. Does it happen at other meetings?',
-      ),
-    ).not.toThrow();
+    expect(send({ missing: 'jaw' })).toThrow(/has a quote but no value/);
+  });
+
+  it('shows the agent its packet as the person will see it', () => {
+    const { summary } = run({
+      kind: 'open-discussion',
+      input: {
+        blocks: ['b1'],
+        text: 'Is the cello yours or hers?',
+        suggestions: [
+          {
+            block: 'b1',
+            tag: 'person',
+            values: { name: 'Mom', relation: 'mother' },
+            quotes: { name: 'mom' },
+            confidence: 0.9,
+          },
+        ],
+      },
+    });
+    expect(summary.split('\n').slice(1)).toEqual([
+      '',
+      'As the person will see it:',
+      'b1: Call [Mom]¹ about the cello',
+      '¹ Person, 90%: Name: Mom · Relation: mother (inferred)',
+      'Question: Is the cello yours or hers?',
+    ]);
   });
 
   it('refuses a comment on a discussion that does not exist', () => {

@@ -62,8 +62,16 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Related.** Other blocks and accepted suggestions that share words with a block. A word counts for more the fewer texts hold it. An agent reads them in the `related` prompt variable, or asks for them with `find_related` at any point, to find links.
 - **Discussion.** A thread about one or more blocks, read with one schema. It holds comments. Opened by `discussion.opened`.
 - **Anchor.** The id of a block a discussion is about, with the block's text from when the discussion was opened.
-- **Comment.** One message in a discussion, by an agent or by the person (`discussion.commented`). An agent's comment can carry suggestions. When it does, its text is the agent's one reading of the block: what it understood, the entities it would record, any link it found, and at most one question.
-- **Suggestion.** One tag, with values for its fields, proposed for one anchored block. It is one part of the reading in the comment that carries it.
+- **Comment.** One message in a discussion, by an agent or by the person (`discussion.commented`). An agent's comment can carry suggestions, and is then a packet.
+- **Packet.** An agent's comment that carries suggestions: one reading of a block, at most eight parts, and at most one short question as its text. It is what crosses from an agent to the person. The planner draws it (`src/discussion/packet.ts`). Danny's word.
+- **Suggestion.** One tag, with values for its fields, proposed for one anchored block. It is one part of the packet that carries it, and is also called a part.
+- **Quote.** The words of the block a suggestion's value came from. The planner refuses a quote whose words are not in the block.
+- **Inferred.** A value with no quote: the agent's guess, shown apart from what the person wrote.
+- **Confidence.** The agent's estimate, from 0 to 1, that the person will accept a suggestion.
+- **Name of a part.** The value of the first text field of its tag whose name ends in name, text or title, such as `name` or `Title`.
+- **Link.** A text value that is the name of another part, of an accepted suggestion, or of a goal. The drawing shows it on the value: an arrow and the part's number, or ✓ for something the person has.
+- **Drawing.** A packet as the planner shows it: the block with its quoted words marked by part number, and a chip for each part with its links. The same drawing is rendered as text for agents and as a card in the review panel.
+- **Calibration.** For each band of confidence, how many suggestions the person accepted, declined or put off. `read_retrievals` reports it.
 - **Decision.** The person's answer to one suggestion: accepted, declined or later (`discussion.decided`). Only the person decides. If the person decides on a suggestion more than once, the latest decision is used.
 - **Waiting.** A discussion is waiting on the person when an agent spoke last, or a suggestion has no decision, or a suggestion put off with later is due again.
 - **Faded.** A waiting discussion whose last comment or decision is more than fourteen days old. It is not shown.

@@ -6,13 +6,8 @@ import { everyBlock, parseDocument, plainText } from '../agent/blocks';
 import type { Provenance } from '../fabric/provenance';
 import { fail } from './check';
 import { discussedBlocks, findSchema, latestDecision, schemaInUse } from './fold';
-import {
-  describeSuggestion,
-  describeTags,
-  fillTemplate,
-  promptValues,
-  variablesIn,
-} from './prompts';
+import { drawPacket, renderPacket, type KnownName, type Part } from './packet';
+import { describeTags, fillTemplate, promptValues, variablesIn } from './prompts';
 import { FADE_DAYS, isFaded, isWaiting, lastActivity } from './review';
 import { STARTER_SCHEMA } from './starter';
 import type { Comment, Discussion, DiscussionState, Schema, Suggestion } from './types';
@@ -76,32 +71,53 @@ const emptyFields = (schema: Schema | undefined, suggestion: Suggestion): readon
     suggestion.values[name] === undefined ? [name] : [],
   );
 
+/** Adds a part's suggestion id, its decision and its empty fields to its line in a packet. */
+const partNote =
+  (discussion: Discussion, schema: Schema | undefined) =>
+  ({ suggestion }: Part): string => {
+    const decision = latestDecision(discussion, suggestion.id);
+    const outcome =
+      decision === undefined ? 'no decision yet' : `${decision.kind} on ${dayOf(decision.at)}`;
+    const empty = emptyFields(schema, suggestion);
+    const missing = empty.length === 0 ? '' : ` · no value yet: ${empty.join(', ')}`;
+    return ` · suggestion ${suggestion.id} for ${suggestion.block} · ${outcome}${missing}`;
+  };
+
+/** A comment on one line. A packet follows with its drawing (packet.ts), indented. */
 const formatComment =
-  (discussion: Discussion, schema: Schema | undefined) => (comment: Comment) => [
-    `- ${comment.by}, ${dayOf(comment.at)}: ${comment.text}`,
-    ...comment.suggestions.map((suggestion) => {
-      const decision = latestDecision(discussion, suggestion.id);
-      const outcome =
-        decision === undefined ? 'no decision yet' : `${decision.kind} on ${dayOf(decision.at)}`;
-      const empty = emptyFields(schema, suggestion);
-      const missing = empty.length === 0 ? '' : ` · no value yet: ${empty.join(', ')}`;
-      return `  Suggestion ${suggestion.id}: ${describeSuggestion(suggestion)} for ${suggestion.block} · ${outcome}${missing}`;
-    }),
-  ];
+  (discussion: Discussion, schema: Schema | undefined, known: readonly KnownName[]) =>
+  (comment: Comment): readonly string[] => {
+    const said = `- ${comment.by}, ${dayOf(comment.at)}`;
+    if (comment.suggestions.length === 0) return [`${said}: ${comment.text}`];
+    const question = comment.text.trim() === '' ? 'no question' : comment.text;
+    const drawing = drawPacket(discussion.anchors, schema, comment, known);
+    return [
+      `${said}, a packet: ${question}`,
+      ...renderPacket(drawing, partNote(discussion, schema)).map((line) => `  ${line}`),
+    ];
+  };
 
 const formatDiscussion = (
   state: DiscussionState,
+  known: readonly KnownName[],
   discussion: Discussion,
   now: string,
 ): readonly string[] => [
   `## Discussion ${discussion.id} · schema ${discussion.schema} · ${statusOf(discussion, now)}`,
   ...discussion.anchors.map((anchor) => `About ${anchor.block}: "${anchor.quote}"`),
-  ...discussion.comments.flatMap(formatComment(discussion, findSchema(state, discussion.schema))),
+  ...discussion.comments.flatMap(
+    formatComment(discussion, findSchema(state, discussion.schema), known),
+  ),
 ];
 
 /** Renders the discussions with something said in the last fourteen days, or all of them, newest
- *  first. */
-export const renderDiscussions = (state: DiscussionState, now: string, all: boolean): string => {
+ *  first. `known` holds the names a packet can link to that the person already has. */
+export const renderDiscussions = (
+  state: DiscussionState,
+  known: readonly KnownName[],
+  now: string,
+  all: boolean,
+): string => {
   const recentSince = new Date(Date.parse(now) - FADE_DAYS * 86_400_000).toISOString();
   const recent = Object.values(state.discussions)
     .filter((discussion) => all || lastActivity(discussion).at >= recentSince)
@@ -112,7 +128,7 @@ export const renderDiscussions = (state: DiscussionState, now: string, all: bool
       ? 'There are no discussions yet.'
       : 'No discussion has had anything said in it in the last fourteen days.';
   return recent
-    .flatMap((discussion) => ['', ...formatDiscussion(state, discussion, now)])
+    .flatMap((discussion) => ['', ...formatDiscussion(state, known, discussion, now)])
     .join('\n')
     .trim();
 };

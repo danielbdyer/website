@@ -25,8 +25,10 @@ import {
   renderSchema,
   type PromptRequest,
 } from './read';
+import { findSchema } from './fold';
+import { drawPacket, goalNames, knownNames, renderPacket } from './packet';
 import { renderRelatedView, type RelatedRequest } from './related';
-import type { DiscussionState, NewComment, Schema } from './types';
+import type { Anchor, DiscussionState, NewComment, Schema } from './types';
 
 export type DiscussionChange =
   | { readonly kind: 'open-discussion'; readonly input: DiscussionInput }
@@ -51,6 +53,26 @@ const describeSuggestionIds = (comment: NewComment): string =>
     ? ''
     : ` Suggestions: ${comment.suggestions.map((one) => `${one.id} (${one.tag} for ${one.block})`).join(', ')}.`;
 
+/** Draws a packet as the person will see it, so the agent can check what it sent (EPIC.md Phase 4,
+ *  "Packets"). A comment with no suggestions draws nothing. */
+const previewOf = (
+  document: unknown,
+  state: DiscussionState,
+  discussion: { readonly schema: string; readonly anchors: readonly Anchor[] },
+  comment: NewComment,
+): string => {
+  if (comment.suggestions.length === 0) return '';
+  const known = knownNames(state, goalNames(document));
+  const drawing = drawPacket(
+    discussion.anchors,
+    findSchema(state, discussion.schema),
+    comment,
+    known,
+  );
+  const question = drawing.question === '' ? [] : [`Question: ${drawing.question}`];
+  return ['', '', 'As the person will see it:', ...renderPacket(drawing), ...question].join('\n');
+};
+
 /** Checks a change against the projection and returns the event that records it. */
 export const applyDiscussionChange = (
   document: unknown,
@@ -66,14 +88,17 @@ export const applyDiscussionChange = (
       const blocks = opening.anchors.map((anchor) => anchor.block).join(', ');
       return {
         event: discussionOpenedEvent(who, at, opening),
-        summary: `Opened discussion ${opening.discussion} about ${blocks}, with schema ${opening.schema}.${describeSuggestionIds(opening.comment)}`,
+        summary: `Opened discussion ${opening.discussion} about ${blocks}, with schema ${opening.schema}.${describeSuggestionIds(opening.comment)}${previewOf(document, state, opening, opening.comment)}`,
       };
     }
     case 'add-comment': {
       const comment = discussionComment(state, change.discussion, change.input, newId);
+      const discussion = state.discussions[change.discussion];
+      const preview =
+        discussion === undefined ? '' : previewOf(document, state, discussion, comment);
       return {
         event: discussionCommentedEvent(who, at, change.discussion, comment),
-        summary: `Added comment ${comment.id} to discussion ${change.discussion}.${describeSuggestionIds(comment)}`,
+        summary: `Added comment ${comment.id} to discussion ${change.discussion}.${describeSuggestionIds(comment)}${preview}`,
       };
     }
     case 'define-schema': {
@@ -99,7 +124,7 @@ export const renderDiscussionView = (
       return renderSchema(state);
     }
     case 'discussions': {
-      return renderDiscussions(state, now, view.all);
+      return renderDiscussions(state, knownNames(state, goalNames(document)), now, view.all);
     }
     case 'new-blocks': {
       return renderNewBlocks(document, provenance(), state);

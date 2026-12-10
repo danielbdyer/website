@@ -55,7 +55,7 @@ const stateWithDecisions = (): DiscussionState => {
       {
         blocks: [id],
         text: 'It sounds like an ongoing thread. Is that right?',
-        suggestions: [{ block: id, tag: 'thread', values }],
+        suggestions: [{ block: id, tag: 'thread', values, confidence: 0.7 }],
       },
       newId,
     );

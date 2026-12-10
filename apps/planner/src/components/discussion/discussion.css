@@ -115,3 +115,76 @@
   resize: vertical;
   font-family: inherit;
 }
+
+/* Packets (EPIC.md Phase 4, "Packets"): the marked words, the chips and the links. */
+
+.packet-mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--house-sage, var(--accent)) 20%, transparent);
+  color: inherit;
+}
+
+.packet-mark-parts {
+  margin-left: 1px;
+  font-family: var(--body, inherit);
+  font-size: 9px;
+  font-style: normal;
+  color: var(--muted);
+}
+
+.part-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.part-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.part-tag {
+  font-weight: 600;
+}
+
+.part-field,
+.part-confidence {
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.part-value.inferred {
+  font-style: italic;
+  color: var(--muted);
+  text-decoration: underline dotted var(--faint);
+  text-underline-offset: 3px;
+}
+
+.part-link,
+.part-existing {
+  color: var(--house-sage, var(--accent));
+}
+
+.packet-accept-all kbd {
+  font-size: 10px;
+  color: var(--faint);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -26,6 +26,7 @@ const opening = discussionOpening(
         block: 'b1',
         tag: 'person',
         values: { name: 'Mom' },
+        confidence: 0.9,
       },
     ],
   },
@@ -95,13 +96,15 @@ describe('the views', () => {
   });
 
   it('shows a discussion with its decision', () => {
-    const text = renderDiscussions(discussions, december(11), false);
+    const text = renderDiscussions(discussions, [], december(11), false);
     expect(text).toContain(`## Discussion ${opening.discussion} · schema v0 · the person decided`);
     expect(text).toContain('About b1: "Call Mom about the cello"');
+    expect(text).toContain('- agent:claude, 2026-12-10, a packet: Who is the call for?');
+    expect(text).toContain('  b1: Call Mom about the cello');
     expect(text).toContain(
-      `Suggestion ${suggestion}: person (name: Mom) for b1 · accepted on 2026-12-10 · no value yet: relation`,
+      `  ¹ Person, 90%: Name: Mom (inferred) · suggestion ${suggestion} for b1 · accepted on 2026-12-10 · no value yet: relation`,
     );
-    expect(renderDiscussions(discussions, december(30), false)).toMatch(/last fourteen days/);
+    expect(renderDiscussions(discussions, [], december(30), false)).toMatch(/last fourteen days/);
   });
 
   it('shows that the person replied, even while a suggestion is still open', () => {
@@ -113,7 +116,7 @@ describe('the views', () => {
         discussionCommentedEvent(PERSON, december(10, 12), opening.discussion, reply),
       ]),
     ).discussions;
-    const text = renderDiscussions(replied, december(11), false);
+    const text = renderDiscussions(replied, [], december(11), false);
     expect(text).toContain(`## Discussion ${opening.discussion} · schema v0 · the person replied`);
     expect(text).toContain('no decision yet');
   });
