@@ -3,7 +3,8 @@
 // connected to the sync receives each edit as an `agent:` event, that a discussion an agent opens is
 // decided by the person from a device, and that read_retrievals reads what a device recorded it showed
 // and opened (Phase 5), while a retrieval by an agent is refused, and that a tree an agent proposes is
-// cut into packets and read back as a tree once the person accepts a point. Run by hand from the
+// cut into packets and read back as a tree once the person accepts a point, and that the sync door takes
+// a device's messages as one request and shares what it writes with the device. Run by hand from the
 // house's root, not part of planner:check:
 //
 //   pnpm exec tsx apps/planner/worker/mcp.e2e.mjs
@@ -19,6 +20,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   authored,
+  changedEvent,
   discussionCommentedEvent,
   discussionDecidedEvent,
   plannerOpenedEvent,
@@ -584,6 +586,60 @@ const exerciseRetrievals = async (base, token, device) => {
   check('a retrieval by an agent is refused (INV-PLN-015)', reason.includes('INV-PLN-015'), reason);
 };
 
+const postSync = (base, body, headers = {}) =>
+  fetch(`${base}/sync`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+
+const sharedIn = (replies) =>
+  assemble(
+    [],
+    replies.flatMap((reply) => (reply.type === 'shared' ? reply.pieces : [])),
+  ).whole;
+
+/** Reads and writes through the sync door, as the relay does (EPIC.md Phase 4). */
+const exerciseDoor = async (base, device) => {
+  const read = await (await postSync(base, [{ type: 'hello', device: 'relay', after: 0 }])).json();
+  const head = device.state.whole.at(-1)?.seq;
+  check(
+    'the sync door answers hello with the whole shared log',
+    read[0]?.type === 'welcome' && read[0].head === head && sharedIn(read).length === head,
+    `${String(sharedIn(read).length)} events, head ${String(read[0]?.head)}`,
+  );
+  const event = changedEvent(authored, '2026-12-10T09:00:00.000Z', [
+    { op: 'set', path: ['week', 'intention'], value: 'Written through the door' },
+  ]);
+  const messages = [
+    { type: 'hello', device: 'relay', after: head },
+    { type: 'append', pieces: toPieces('relay', 1, event) },
+  ];
+  const written = sharedIn(await (await postSync(base, messages)).json());
+  check(
+    'the sync door shares what it writes',
+    written.length === 1 && written[0].origin === 'relay' && written[0].seq === head + 1,
+  );
+  await waitFor('the written event on the device', () =>
+    device.state.whole.some((one) => one.origin === 'relay'),
+  );
+  check('a device with a socket open receives what the door wrote', true);
+  const again = sharedIn(await (await postSync(base, messages)).json());
+  check(
+    'the same event sent again keeps its place',
+    again.at(-1)?.seq === head + 1 &&
+      device.state.whole.filter((one) => one.origin === 'relay').length === 1,
+  );
+  const elsewhere = await postSync(base, messages, { Origin: 'https://elsewhere.example' });
+  const malformed = await postSync(base, 'not a list');
+  const put = await fetch(`${base}/sync`, { method: 'PUT' });
+  check(
+    'the sync door refuses another site, a body that is not a list, and other methods',
+    elsewhere.status === 403 && malformed.status === 400 && put.status === 405,
+    `${String(elsewhere.status)} ${String(malformed.status)} ${String(put.status)}`,
+  );
+};
+
 const main = async () => {
   const worker = await startWorker();
   try {
@@ -600,6 +656,7 @@ const main = async () => {
     await exerciseDiscussions(worker.url, token, device);
     await exerciseRetrievals(worker.url, token, device);
     await exerciseTrees(worker.url, token, device);
+    await exerciseDoor(worker.url, device);
     device.close();
   } catch (error) {
     check('run completed', false, error instanceof Error ? error.message : String(error));

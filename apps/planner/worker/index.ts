@@ -1,7 +1,7 @@
 // The planner's Worker (EPIC.md Phase 2). It serves the built planner, passes sync connections to the
 // person's PlannerRoom, exports their log for the fabric (DECISIONS.md D-009), and stores their images in
 // R2 under their tenant. Only a tenant verified by Cloudflare Access reaches the sync, the export or the
-// images (auth.ts).
+// images (auth.ts). A service token the person paired with themselves reaches the sync door alone.
 //
 // The whole Worker is wrapped in an OAuth provider for the MCP server (Milestone 5, DECISIONS.md D-010).
 // Access tokens are accepted only on /mcp (mcp.ts). The consent page at /authorize (authorize.ts) is
@@ -91,8 +91,10 @@ const sameOrigin = (request: Request): boolean => {
   return origin === null || origin === new URL(request.url).origin;
 };
 
+/** Connects a device's socket with GET, or answers a request to the sync door with POST. */
 const sync = (request: Request, env: Env, tenant: string) => {
-  if (request.method !== 'GET') return textResponse(405, 'Use GET to connect to the sync');
+  if (request.method !== 'GET' && request.method !== 'POST')
+    return textResponse(405, 'Use GET to connect to the sync, or POST to send it messages');
   if (!sameOrigin(request)) return textResponse(403, 'Cross-origin sync requests are not allowed');
   return env.ROOM.get(env.ROOM.idFromName(tenant)).fetch(request);
 };
@@ -108,7 +110,8 @@ const plannerHandler = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const route = routeOf(new URL(request.url).pathname);
     if (route.kind === 'assets') return env.ASSETS.fetch(request);
-    const tenant = await tenantOf(request, env);
+    const serviceTokens = route.kind === 'sync' && request.method === 'POST';
+    const tenant = await tenantOf(request, env, { serviceTokens });
     if (tenant === undefined) return textResponse(401, 'Sign in through Cloudflare Access.');
     switch (route.kind) {
       case 'sync': {

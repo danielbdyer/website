@@ -1,5 +1,6 @@
 // The Durable Object that holds one person's shared log and orders appends from all of their devices
-// (EPIC.md Phase 2). Its WebSockets use hibernation, so an idle PlannerRoom costs nothing. The replies
+// (EPIC.md Phase 2). Its WebSockets use hibernation, so an idle PlannerRoom costs nothing. A device that
+// can't hold a socket open sends its messages through the sync door instead (EPIC.md Phase 4). The replies
 // are computed in log.ts and the storage is in sqlite.ts. The MCP server (mcp.ts) also reads and edits
 // the planner through the PlannerRoom; each agent edit is appended to the log as one event and sent to
 // every connected device. Discussions (src/discussion) take the same path: an agent's discussion or
@@ -25,7 +26,16 @@ import { calibrationOf, renderCalibration } from '../src/discussion/calibration'
 import { measuresOf } from '../src/retrieval/measure';
 import { renderMeasures } from '../src/retrieval/read';
 import { toPieces } from '../src/sync/protocol';
-import { answer, append, readClientMessage, sharedEvents, type Reply, type Store } from './log';
+import {
+  answer,
+  answerEach,
+  append,
+  readClientMessage,
+  readClientMessages,
+  sharedEvents,
+  type Reply,
+  type Store,
+} from './log';
 import { sqliteStore } from './sqlite';
 
 const send = (socket: WebSocket, message: Reply['message']) => {
@@ -68,6 +78,29 @@ const handleMessage = (
   deliver(answer(store, message, greeted !== null), socket, greetedSockets(state));
 };
 
+/** Sends a message to every device of the person that has sent hello. */
+const sendToEveryone = (state: DurableObjectState, message: Reply['message']) => {
+  greetedSockets(state).forEach((socket) => {
+    send(socket, message);
+  });
+};
+
+/** Answers a request to the sync door. Its replies come back as a list. What it shares also goes to
+ *  every connected device. */
+const handleRequest = (store: Store, state: DurableObjectState, body: string): Response => {
+  const messages = readClientMessages(body);
+  if (messages === undefined)
+    return new Response('Send a JSON list of planner messages', { status: 400 });
+  const replies = answerEach(store, messages);
+  replies.forEach(({ to, message }) => {
+    if (to === 'everyone') sendToEveryone(state, message);
+  });
+  return Response.json(
+    replies.map(({ message }) => message),
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
+};
+
 /** The actor recorded on MCP edits, and the origin their events are appended under. */
 export const AGENT_ACTOR = 'agent:claude';
 const AGENT_ORIGIN = 'mcp';
@@ -85,11 +118,8 @@ const appendAgentEvent = (store: Store, state: DurableObjectState, event: NewEve
   const replies = append(store, toPieces(AGENT_ORIGIN, store.head() + 1, event));
   const refused = replies.find((reply) => reply.message.type === 'refused');
   if (refused?.message.type === 'refused') throw new Error(refused.message.reason);
-  const sockets = greetedSockets(state);
   replies.forEach(({ message }) => {
-    sockets.forEach((socket) => {
-      send(socket, message);
-    });
+    sendToEveryone(state, message);
   });
 };
 
@@ -122,11 +152,13 @@ export class PlannerRoom extends DurableObject<Env> {
     this.store = sqliteStore(state.storage.sql);
   }
 
-  override fetch(request: Request): Response {
-    return new URL(request.url).pathname === '/export'
-      ? Response.json(exportOf(sharedEvents(this.store), new Date().toISOString()), {
-          headers: { 'Cache-Control': 'no-store' },
-        })
+  override async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname === '/export')
+      return Response.json(exportOf(sharedEvents(this.store), new Date().toISOString()), {
+        headers: { 'Cache-Control': 'no-store' },
+      });
+    return request.method === 'POST'
+      ? handleRequest(this.store, this.ctx, await request.text())
       : connect(this.ctx, request);
   }
 
