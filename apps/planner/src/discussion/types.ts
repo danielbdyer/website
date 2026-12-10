@@ -6,7 +6,7 @@ import { z } from 'zod';
 export const FIELD_KINDS = ['text', 'number', 'date', 'choice'] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
-export const DECISION_KINDS = ['accepted', 'declined', 'later'] as const;
+export const DECISION_KINDS = ['accepted', 'declined', 'revised', 'later'] as const;
 export type DecisionKind = (typeof DECISION_KINDS)[number];
 
 const name = z.string().min(1).max(60);
@@ -91,12 +91,17 @@ export type Comment = NewComment & Activity;
 export interface Decision extends Activity {
   readonly suggestion: string;
   readonly kind: DecisionKind;
+  /** For a revision, the person's words for what they mean. */
+  readonly words?: string | undefined;
 }
 
 export interface Discussion {
   readonly id: string;
+  /** Its place in the order discussions were opened, counting from 1 (INV-PLN-020). */
+  readonly number: number;
   /** The id of the schema the discussion reads with. */
   readonly schema: string;
+  /** The blocks it was opened about, then any a later comment brought in. */
   readonly anchors: readonly Anchor[];
   /** In order. The first is the comment the discussion was opened with. */
   readonly comments: readonly Comment[];

@@ -94,7 +94,7 @@ const SEED_DOCUMENT = {
     start: '2026-12-07',
     days: {
       mon: [{ id: 'b-cello', type: 'todo', text: 'Call Mom about the cello', done: false }],
-      tue: [],
+      tue: [{ id: 'b-walk', type: 'text', text: 'Walked by the water with Mom' }],
       wed: [],
       thu: [],
       fri: [],
@@ -349,7 +349,7 @@ const exerciseDiscussions = async (base, token, device) => {
     reason: 'Test: open a discussion.',
     agent: 'e2e',
   });
-  const ids = /Opened discussion (\S+) .* Suggestions: (\S+) /.exec(opened);
+  const ids = /Opened discussion 1 \(id (\S+)\) .* Suggestions: (\S+) /.exec(opened);
   check('open_discussion returns the new ids', ids !== null, opened);
   check(
     'open_discussion shows the packet as the person will see it',
@@ -385,9 +385,31 @@ const exerciseDiscussions = async (base, token, device) => {
   check('the suggestion reads as accepted', / accepted on /.test(discussions), discussions);
   check(
     'read_discussions draws the packet with its question',
-    discussions.includes('a packet: Is the call about the summer concert?') &&
+    discussions.includes('packet 1.1: Is the call about the summer concert?') &&
       discussions.includes('[Mom]¹'),
     discussions,
+  );
+  const followed = await callTool(base, token, 17, 'add_comment', {
+    discussion: '1',
+    text: '',
+    suggestions: [
+      {
+        block: 'b-walk',
+        tag: 'person',
+        values: { name: 'Mom', relation: 'mother, who walks' },
+        quotes: { name: 'Mom' },
+        confidence: 0.7,
+      },
+    ],
+    reason: 'Test: a follow-up by number that brings in a block and updates what was accepted.',
+    agent: 'e2e',
+  });
+  check(
+    'add_comment takes a discussion number, brings in a block and draws an update',
+    followed.includes('to discussion 1.') &&
+      followed.includes('It brings b-walk into the discussion.') &&
+      followed.includes('updates what you have ✓'),
+    followed,
   );
   const related = await callTool(base, token, 22, 'find_related', { text: 'Mom needs rest' });
   check(
@@ -467,9 +489,9 @@ const exerciseRetrievals = async (base, token, device) => {
     measures,
   );
   check(
-    'read_retrievals reads the packet as taken whole, at 90% confidence',
-    measures.includes('1 packet: 1 taken whole') &&
-      measures.includes('90% to 100%: 1, 0, 0, 0; 100% accepted'),
+    'read_retrievals reads the first packet as taken whole, at 90% confidence, and the follow-up as waiting',
+    measures.includes('2 packets: 1 taken whole, 0 taken in part, 0 declined whole, 1 waiting') &&
+      measures.includes('90% to 100%: 1, 0, 0, 0, 0; 100% accepted'),
     measures,
   );
   device.send(

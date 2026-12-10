@@ -97,9 +97,11 @@ describe('the views', () => {
 
   it('shows a discussion with its decision', () => {
     const text = renderDiscussions(discussions, [], december(11), false);
-    expect(text).toContain(`## Discussion ${opening.discussion} · schema v0 · the person decided`);
+    expect(text).toContain(
+      `## Discussion 1 · id ${opening.discussion} · schema v0 · the person decided`,
+    );
     expect(text).toContain('About b1: "Call Mom about the cello"');
-    expect(text).toContain('- agent:claude, 2026-12-10, a packet: Who is the call for?');
+    expect(text).toContain('- agent:claude, 2026-12-10, packet 1.1: Who is the call for?');
     expect(text).toContain('  b1: Call Mom about the cello');
     expect(text).toContain(
       `  ¹ Person, 90%: Name: Mom (inferred) · suggestion ${suggestion} for b1 · accepted on 2026-12-10 · no value yet: relation`,
@@ -117,7 +119,9 @@ describe('the views', () => {
       ]),
     ).discussions;
     const text = renderDiscussions(replied, [], december(11), false);
-    expect(text).toContain(`## Discussion ${opening.discussion} · schema v0 · the person replied`);
+    expect(text).toContain(
+      `## Discussion 1 · id ${opening.discussion} · schema v0 · the person replied`,
+    );
     expect(text).toContain('no decision yet');
   });
 

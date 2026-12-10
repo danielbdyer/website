@@ -78,16 +78,27 @@ const plannerUnion = z.discriminatedUnion('kind', [
   /** A comment in a discussion. */
   eventEnvelope.extend({
     kind: z.literal('discussion.commented'),
-    payload: z.object({ discussion: z.string().min(1), comment: newCommentShape }),
+    payload: z.object({
+      discussion: z.string().min(1),
+      comment: newCommentShape,
+      /** Blocks the comment's suggestions cite that the discussion was not about yet. */
+      anchors: z.array(anchorShape).readonly().optional(),
+    }),
   }),
   /** The person's decision on one suggestion in a discussion. */
   eventEnvelope.extend({
     kind: z.literal('discussion.decided'),
-    payload: z.object({
-      discussion: z.string().min(1),
-      suggestion: z.string().min(1),
-      decision: z.enum(DECISION_KINDS),
-    }),
+    payload: z
+      .object({
+        discussion: z.string().min(1),
+        suggestion: z.string().min(1),
+        decision: z.enum(DECISION_KINDS),
+        /** For a revision, the person's words for what they mean. A revision needs them. */
+        words: z.string().min(1).optional(),
+      })
+      .refine(({ decision, words }) => decision !== 'revised' || words !== undefined, {
+        message: 'A revision carries the person’s words.',
+      }),
   }),
   /** What search or the review panel showed the person from memory (src/retrieval). */
   eventEnvelope.extend({ kind: z.literal('retrieval.surfaced'), payload: retrievalShape }),
@@ -208,10 +219,11 @@ export const discussionCommentedEvent = (
   at: string,
   discussion: string,
   comment: NewComment,
+  anchors: readonly Anchor[] = [],
 ): NewEvent => ({
   ...envelope(who, at),
   kind: 'discussion.commented',
-  payload: { discussion, comment },
+  payload: { discussion, comment, ...(anchors.length === 0 ? {} : { anchors }) },
 });
 
 export const discussionDecidedEvent = (
@@ -220,10 +232,11 @@ export const discussionDecidedEvent = (
   discussion: string,
   suggestion: string,
   decision: DecisionKind,
+  words?: string,
 ): NewEvent => ({
   ...envelope(who, at),
   kind: 'discussion.decided',
-  payload: { discussion, suggestion, decision },
+  payload: { discussion, suggestion, decision, ...(words === undefined ? {} : { words }) },
 });
 
 export const retrievalSurfacedEvent = (

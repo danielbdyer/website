@@ -6,7 +6,7 @@
 import { everyBlock, idsWithin, locateBlock, parseDocument, plainText } from '../agent/blocks';
 import type { PlannerDocument } from '../agent/blocks';
 import { fail } from './check';
-import { acceptedSuggestions } from './fold';
+import { acceptedEntities } from './entities';
 import { readableValues } from './readable';
 import type { DiscussionState } from './types';
 
@@ -68,7 +68,7 @@ const blockCandidates = (doc: PlannerDocument, without: ReadonlySet<string>) =>
   });
 
 const entityCandidates = (state: DiscussionState, without: ReadonlySet<string>) =>
-  acceptedSuggestions(state).flatMap(({ suggestion, quote }): readonly Candidate[] =>
+  acceptedEntities(state).flatMap(({ suggestion, quote }): readonly Candidate[] =>
     without.has(suggestion.block)
       ? []
       : [

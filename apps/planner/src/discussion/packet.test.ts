@@ -127,7 +127,7 @@ describe('drawing a packet', () => {
     expect(renderPacket(drawing).slice(1)).toEqual([
       '¹ Person, 80%: Name: Sam (inferred)',
       '² Session, 80%: Practice: Morning practice → ³ (inferred) · With: Sam, Mom → ¹ ✓ (inferred)',
-      '³ Practice, 80%, already accepted ✓: Name: Morning practice (inferred)',
+      '³ Practice, 80%, updates what you have ✓: Name: Morning practice (inferred)',
     ]);
   });
 

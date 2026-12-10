@@ -1,6 +1,6 @@
 // How packets crossed to the person, read from the discussions (EPIC.md Phase 4, "Packets"; earned
 // autonomy, step 2). For each band of an agent's confidence, how many parts the person accepted,
-// declined or put off; the same for parts with every value quoted and parts with an inferred value;
+// revised, declined or put off; the same for parts with every value quoted and parts with an inferred value;
 // and how many packets they took whole, in part, or not at all. Only packets count: an agent's comment
 // whose suggestions all carry a confidence. read_retrievals renders it. Pure.
 
@@ -12,6 +12,7 @@ export const CONFIDENCE_BANDS = [0.9, 0.7, 0.5, 0] as const;
 
 export interface Tally {
   readonly accepted: number;
+  readonly revised: number;
   readonly declined: number;
   readonly later: number;
   /** Parts with no decision yet. */
@@ -45,7 +46,7 @@ interface PartOutcome {
   readonly outcome: Outcome;
 }
 
-const EMPTY_TALLY: Tally = { accepted: 0, declined: 0, later: 0, waiting: 0 };
+const EMPTY_TALLY: Tally = { accepted: 0, revised: 0, declined: 0, later: 0, waiting: 0 };
 
 const tallyOf = (parts: readonly PartOutcome[]): Tally =>
   parts.reduce((tally, { outcome }) => ({ ...tally, [outcome]: tally[outcome] + 1 }), EMPTY_TALLY);
@@ -102,11 +103,12 @@ export const calibrationOf = (state: DiscussionState): Calibration => {
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`;
 
-/** A tally as "accepted, declined, later, waiting", with the share accepted of those decided. */
-const renderTally = ({ accepted, declined, later, waiting }: Tally): string => {
-  const decided = accepted + declined;
+/** A tally as "accepted, revised, declined, later, waiting", with the share accepted of those
+ *  decided. */
+const renderTally = ({ accepted, revised, declined, later, waiting }: Tally): string => {
+  const decided = accepted + revised + declined;
   const share = decided === 0 ? 'none decided yet' : `${percent(accepted / decided)} accepted`;
-  return `${accepted}, ${declined}, ${later}, ${waiting}; ${share}`;
+  return `${accepted}, ${revised}, ${declined}, ${later}, ${waiting}; ${share}`;
 };
 
 const bandName = ({ from, to }: Band): string =>
@@ -120,7 +122,7 @@ export const renderCalibration = (calibration: Calibration): string => {
   return [
     'Packets (an agent’s comments with suggestions, each with a confidence):',
     `- ${count} ${count === 1 ? 'packet' : 'packets'}: ${whole} taken whole, ${inPart} taken in part, ${declined} declined whole, ${waiting} waiting.`,
-    '- Parts by the agent’s confidence (accepted, declined, later, waiting; the share accepted of those accepted or declined):',
+    '- Parts by the agent’s confidence (accepted, revised, declined, later, waiting; the share accepted of those accepted, revised or declined):',
     ...calibration.bands.map((band) => `  ${bandName(band)}: ${renderTally(band.tally)}`),
     `- Parts with every value quoted: ${renderTally(calibration.quoted)}.`,
     `- Parts with an inferred value: ${renderTally(calibration.inferred)}.`,

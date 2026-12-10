@@ -7,11 +7,12 @@
 import { locateBlock, parseDocument, plainText } from '../agent/blocks';
 import { findProsePatterns } from '../agent/prose';
 import type { DiscussionOpening } from '../log/events';
-import { findSchema, schemaInUse } from './fold';
+import { findDiscussion, findSchema, schemaInUse } from './fold';
 import { findQuote, PACKET } from './packet';
 import { PROMPT_VARIABLES, unknownVariables } from './prompts';
 import type {
   Anchor,
+  Discussion,
   DiscussionState,
   Field,
   FieldValue,
@@ -124,23 +125,27 @@ const checkValue =
     if (expected !== undefined) fail(`Field ${name} of tag ${tag.name} must be ${expected}.`);
   };
 
-/** Refuses a quote for a field with no value, or one whose words are not in the block
- *  (INV-PLN-018). */
+/** Refuses a quote for a field with no value, or one whose words are neither in the block nor in
+ *  what the person wrote in the discussion (INV-PLN-018). */
 const checkQuote =
-  (suggestion: SuggestionInput, anchor: Anchor) =>
+  (suggestion: SuggestionInput, anchor: Anchor, personWords: readonly string[]) =>
   ([field, quote]: readonly [string, string]) => {
     if (suggestion.values[field] === undefined)
       fail(
         `Field ${field} of tag ${suggestion.tag} has a quote but no value. Give the value, or leave the quote out.`,
       );
-    if (findQuote(anchor.quote, quote) === undefined)
+    const isQuoted = [anchor.quote, ...personWords].some(
+      (text) => findQuote(text, quote) !== undefined,
+    );
+    if (!isQuoted)
       fail(
-        `The quote "${quote}" for field ${field} of tag ${suggestion.tag} is not in block ${anchor.block}. Copy the block's own words, or leave the quote out to mark the value as inferred.`,
+        `The quote "${quote}" for field ${field} of tag ${suggestion.tag} is not in block ${anchor.block} or in anything the person wrote in the discussion. Copy their own words, or leave the quote out to mark the value as inferred.`,
       );
   };
 
 const checkSuggestion =
-  (schema: Schema, anchors: readonly Anchor[]) => (suggestion: SuggestionInput) => {
+  (schema: Schema, anchors: readonly Anchor[], personWords: readonly string[]) =>
+  (suggestion: SuggestionInput) => {
     const anchor =
       anchors.find((one) => one.block === suggestion.block) ??
       fail(
@@ -156,7 +161,7 @@ const checkSuggestion =
         `Give the ${suggestion.tag} suggestion a confidence from 0 to 1: how likely the person is to accept it.`,
       );
     Object.entries(suggestion.values).forEach(checkValue(tag));
-    Object.entries(suggestion.quotes ?? {}).forEach(checkQuote(suggestion, anchor));
+    Object.entries(suggestion.quotes ?? {}).forEach(checkQuote(suggestion, anchor, personWords));
   };
 
 /** Refuses a packet's text unless it is one short question, or nothing (INV-PLN-013). */
@@ -181,10 +186,12 @@ const checkPlainText = (text: string, what: string): void => {
 };
 
 /** Checks that a comment's text is plain and that its suggestions fit the schema and the
- *  discussion's blocks. Gives the comment and each suggestion an id. */
+ *  discussion's blocks. `personWords` holds what the person wrote in the discussion, which a quote
+ *  may also come from. Gives the comment and each suggestion an id. */
 const commentOf = (
   schema: Schema,
   anchors: readonly Anchor[],
+  personWords: readonly string[],
   input: CommentInput,
   newId: () => string,
 ): NewComment => {
@@ -196,7 +203,7 @@ const commentOf = (
     );
   if (input.suggestions.length > 0) checkQuestion(input.text);
   checkPlainText(input.text, 'The comment');
-  input.suggestions.forEach(checkSuggestion(schema, anchors));
+  input.suggestions.forEach(checkSuggestion(schema, anchors, personWords));
   return {
     id: newId(),
     text: input.text,
@@ -211,6 +218,16 @@ const commentOf = (
   };
 };
 
+/** Returns an anchor for each block, with its text now. Refuses a block that is not in the
+ *  document. */
+const anchorsFor = (document: unknown, blocks: readonly string[]): readonly Anchor[] => {
+  const doc = parseDocument(document);
+  return [...new Set(blocks)].map((block) => ({
+    block,
+    quote: plainText(locateBlock(doc, block).block),
+  }));
+};
+
 /** Returns a new discussion about blocks in the document, with its first comment. */
 export const discussionOpening = (
   document: unknown,
@@ -222,26 +239,51 @@ export const discussionOpening = (
     input.schema === undefined
       ? schemaInUse(state)
       : (findSchema(state, input.schema) ?? fail(`No schema has id ${input.schema}.`));
-  const doc = parseDocument(document);
-  const anchors = [...new Set(input.blocks)].map((block) => ({
-    block,
-    quote: plainText(locateBlock(doc, block).block),
-  }));
+  const anchors = anchorsFor(document, input.blocks);
   if (anchors.length === 0) fail('A discussion needs at least one block.');
-  const comment = commentOf(schema, anchors, input, newId);
+  const comment = commentOf(schema, anchors, [], input, newId);
   return { discussion: newId(), schema: schema.id, anchors, comment };
 };
 
-/** Returns a new comment in an existing discussion. */
+/** Returns what the person wrote in a discussion: their replies and the words of their
+ *  revisions. */
+export const personWordsIn = (discussion: Discussion): readonly string[] => [
+  ...discussion.comments.flatMap(({ by, text }) => (by.startsWith('author:') ? [text] : [])),
+  ...discussion.decisions.flatMap(({ words }) => (words === undefined ? [] : [words])),
+];
+
+export interface CommentWriting {
+  readonly discussion: Discussion;
+  readonly comment: NewComment;
+  /** The blocks the comment's suggestions cite that the discussion was not about yet. */
+  readonly anchors: readonly Anchor[];
+}
+
+/** Returns a new comment in an existing discussion, named by its number or id. A suggestion may cite
+ *  a block in the document that the discussion is not about yet; the comment brings it in. */
 export const discussionComment = (
+  document: unknown,
   state: DiscussionState,
-  discussion: string,
+  reference: string,
   input: CommentInput,
   newId: () => string,
-): NewComment => {
-  const current =
-    state.discussions[discussion] ??
-    fail(`No discussion has id ${discussion}. Read the discussions for their ids.`);
-  const schema = findSchema(state, current.schema) ?? fail(`No schema has id ${current.schema}.`);
-  return commentOf(schema, current.anchors, input, newId);
+): CommentWriting => {
+  const discussion =
+    findDiscussion(state, reference) ??
+    fail(`No discussion has number or id ${reference}. Read the discussions for their numbers.`);
+  const schema =
+    findSchema(state, discussion.schema) ?? fail(`No schema has id ${discussion.schema}.`);
+  const known = new Set(discussion.anchors.map(({ block }) => block));
+  const anchors = anchorsFor(
+    document,
+    input.suggestions.flatMap(({ block }) => (known.has(block) ? [] : [block])),
+  );
+  const comment = commentOf(
+    schema,
+    [...discussion.anchors, ...anchors],
+    personWordsIn(discussion),
+    input,
+    newId,
+  );
+  return { discussion, comment, anchors };
 };

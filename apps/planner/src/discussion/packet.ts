@@ -38,7 +38,8 @@ export const findQuote = (text: string, quote: string): readonly [number, number
 
 const NAME_FIELD = /(?:name|text|title)$/i;
 
-const nameKey = (name: string): string => name.trim().replaceAll(/\s+/g, ' ').toLowerCase();
+/** Returns a name as it is compared: trimmed, single-spaced and in lower case. */
+export const nameKey = (name: string): string => name.trim().replaceAll(/\s+/g, ' ').toLowerCase();
 
 const nameFieldOf = (
   tag: Tag | undefined,
@@ -117,7 +118,7 @@ export interface Part {
   readonly name: string | undefined;
   /** In the order of the tag's fields. */
   readonly values: readonly PartValue[];
-  /** A suggestion the person accepted with the same tag and name: they have this already. */
+  /** A suggestion the person accepted with the same tag and name. This part updates it. */
   readonly existing: KnownName | undefined;
 }
 
@@ -288,7 +289,7 @@ const renderValue = ({ field, value, quote, links }: PartValue): string =>
 const renderPart = ({ number, suggestion, values, existing }: Part): string => {
   const confidence =
     suggestion.confidence === undefined ? '' : `, ${Math.round(suggestion.confidence * 100)}%`;
-  const has = existing === undefined ? '' : ', already accepted ✓';
+  const has = existing === undefined ? '' : ', updates what you have ✓';
   const shown = values.length === 0 ? 'no values' : values.map(renderValue).join(' · ');
   return `${superscript(number)} ${asWords(suggestion.tag)}${confidence}${has}: ${shown}`;
 };

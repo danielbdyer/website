@@ -33,7 +33,7 @@ describe('a discussion change', () => {
       because: 'A test.',
     });
     expect(summary).toMatch(
-      /^Opened discussion \S+ about b2, with schema v0\. Suggestions: \S+ \(noticing for b2\)\.\n/,
+      /^Opened discussion 1 \(id \S+\) about b2, with schema v0\. Suggestions: \S+ \(noticing for b2\)\.\n/,
     );
   });
 
@@ -132,6 +132,6 @@ describe('a discussion change', () => {
   it('refuses a comment on a discussion that does not exist', () => {
     expect(() =>
       run({ kind: 'add-comment', discussion: 'd9', input: { text: 'Hello', suggestions: [] } }),
-    ).toThrow(/No discussion has id d9/);
+    ).toThrow(/No discussion has number or id d9/);
   });
 });

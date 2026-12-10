@@ -3,18 +3,28 @@
 // shared log, and writes only what the person answered in the session (src/relay/relay.ts).
 //
 //   pnpm --filter @dbd/planner relay <server address> queue
-//   pnpm --filter @dbd/planner relay <server address> take <discussion> <packet> [parts to drop]
-//   pnpm --filter @dbd/planner relay <server address> later <discussion> <packet>
-//   pnpm --filter @dbd/planner relay <server address> reply <discussion> <text>
-//   pnpm --filter @dbd/planner relay <server address> write <day or today> <text>
+//   pnpm --filter @dbd/planner relay <server address> answer < sheet.txt
+//   pnpm --filter @dbd/planner relay <server address> answer 7.2 all but 1
+//   pnpm --filter @dbd/planner relay <server address> write <day or today> <text, or - for the input>
+//
+// An answer sheet has one answer a line: `7.2 all`, `7.2 all but 1 3`, `7.2 later`,
+// `7.2.5 revise <words>` or `7 say <words>`, where 7 is a discussion's number, 7.2 its second packet
+// and 7.2.5 that packet's fifth part. `relay queue` shows the numbers.
 //
 // Today it reaches a planner run on this machine with `wrangler dev`. The live planner sits behind
 // Cloudflare Access, and a script that signs in as the person's device is held (EPIC.md). A write to
 // today goes to the day in the time zone TZ names, so run it with the person's.
 
+import { text } from 'node:stream/consumers';
 import type { NewEvent } from '../src/log/events';
 import { project } from '../src/log/project';
-import { parseCommand, RELAY_DEVICE, relayEvents, renderQueue } from '../src/relay/relay';
+import {
+  describeEvents,
+  parseCommand,
+  RELAY_DEVICE,
+  relayWrites,
+  renderQueue,
+} from '../src/relay/relay';
 import {
   assemble,
   toPieces,
@@ -113,30 +123,33 @@ const write = async (device: Device, events: readonly NewEvent[]) => {
   if (refusal !== undefined) throw new Error(`The planner refused it: ${refusal}`);
 };
 
-/** Says what was written, in a line. */
-const describe = (events: readonly NewEvent[]): string => {
-  const kinds = events.flatMap((event) =>
-    event.kind === 'discussion.decided' ? [event.payload.decision] : [event.kind],
-  );
-  const counts = [...new Set(kinds)].map(
-    (kind) => `${String(kinds.filter((one) => one === kind).length)} ${kind}`,
-  );
-  return `Wrote ${counts.join(', ')}, as ${RELAY_DEVICE}.`;
-};
+/** Reads everything sent on the input, or nothing when the input is a terminal. */
+const readInput = async (): Promise<string> => (process.stdin.isTTY ? '' : text(process.stdin));
+
+const needsInput = (words: readonly string[]): boolean =>
+  (words[0] === 'answer' && words.length === 1) || (words[0] === 'write' && words[2] === '-');
 
 const main = async () => {
   const [base, ...words] = process.argv.slice(2);
   if (base === undefined) throw new Error('Give the planner server address, then a command.');
-  const command = parseCommand(words, DAY_OF_WEEK[new Date().getDay()] ?? 'notes');
+  const input = needsInput(words) ? await readInput() : '';
+  const command = parseCommand(words, DAY_OF_WEEK[new Date().getDay()] ?? 'notes', input);
   const device = await connect(base);
   try {
     await waitFor('the shared log', device.caughtUp);
     const projection = project(device.log().map(({ event }) => event));
     const now = new Date().toISOString();
-    const events = relayEvents(projection, command, now, () => crypto.randomUUID());
+    const written = relayWrites(projection, command, now, () => crypto.randomUUID());
     if (command.kind === 'queue') console.log(renderQueue(projection, now));
-    await write(device, events);
-    if (command.kind !== 'queue') console.log(describe(events));
+    await write(
+      device,
+      written.flatMap(({ events }) => events),
+    );
+    if (command.kind === 'queue') return;
+    written.forEach(({ said, events }) => {
+      console.log(`${said} → ${describeEvents(events)}`);
+    });
+    console.log(`Written as ${RELAY_DEVICE}.`);
   } finally {
     device.close();
   }

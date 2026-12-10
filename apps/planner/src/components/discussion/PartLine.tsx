@@ -24,7 +24,7 @@ export function PartLine({ part }: { part: Part }) {
       {confidence !== undefined && (
         <span className="part-confidence">{Math.round(confidence * 100)}%</span>
       )}
-      {existing !== undefined && <span className="part-existing">✓ you have this</span>}
+      {existing !== undefined && <span className="part-existing">✓ updates what you have</span>}
       {values.map((value) => (
         <span key={value.field} className={valueClass(value)} title={valueSource(value)}>
           <span className="part-field">{asWords(value.field)}</span> {readableValue(value.value)}

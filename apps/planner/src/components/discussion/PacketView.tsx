@@ -38,7 +38,7 @@ export function PacketView({
             key={part.suggestion.id}
             part={part}
             open={open.has(part.suggestion.id)}
-            decision={latestDecision(discussion, part.suggestion.id)?.kind}
+            decision={latestDecision(discussion, part.suggestion.id)}
           />
         ))}
       </ul>

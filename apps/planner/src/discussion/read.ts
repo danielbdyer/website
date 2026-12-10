@@ -1,11 +1,12 @@
 // Plain-text views of schemas and discussions for the MCP server (EPIC.md Phase 4): the schema in
-// use, the discussions, the blocks no discussion is about yet, and a filled prompt. Every block and
-// discussion is shown with its id, so a view can be followed by a comment. Pure.
+// use, the discussions, the blocks no discussion is about yet, and a filled prompt. Every block is
+// shown with its id, and every discussion and packet with its number, so a view can be followed by a
+// comment. Pure.
 
 import { everyBlock, parseDocument, plainText } from '../agent/blocks';
 import type { Provenance } from '../fabric/provenance';
 import { fail } from './check';
-import { discussedBlocks, findSchema, latestDecision, schemaInUse } from './fold';
+import { discussedBlocks, findSchema, latestDecision, packetsOf, schemaInUse } from './fold';
 import { drawPacket, renderPacket, type KnownName, type Part } from './packet';
 import { describeTags, fillTemplate, promptValues, variablesIn } from './prompts';
 import { FADE_DAYS, isFaded, isWaiting, lastActivity } from './review';
@@ -55,13 +56,21 @@ export const renderSchema = (state: DiscussionState): string => {
   ].join('\n');
 };
 
-/** A reply from the person comes first: an agent answers it even while a suggestion is open. */
+/** True when the person revised a part after the last comment by an agent. */
+const hasRevisionToAnswer = (discussion: Discussion): boolean => {
+  const agentLast = discussion.comments.findLast(({ by }) => !by.startsWith('author:'))?.at ?? '';
+  return discussion.decisions.some(({ kind, at }) => kind === 'revised' && at > agentLast);
+};
+
+/** A reply or a revision from the person comes first: an agent answers it even while a suggestion is
+ *  open. */
 const statusOf = (discussion: Discussion, now: string): string => {
   const last = discussion.comments.at(-1);
   const personSpokeLast =
     last?.by.startsWith('author:') === true && last === lastActivity(discussion);
   if (isFaded(discussion, now)) return 'faded';
   if (personSpokeLast) return 'the person replied';
+  if (hasRevisionToAnswer(discussion)) return 'the person revised a part';
   return isWaiting(discussion, now) ? 'waiting on the person' : 'the person decided';
 };
 
@@ -76,8 +85,11 @@ const partNote =
   (discussion: Discussion, schema: Schema | undefined) =>
   ({ suggestion }: Part): string => {
     const decision = latestDecision(discussion, suggestion.id);
+    const words = decision?.words === undefined ? '' : `: "${decision.words}"`;
     const outcome =
-      decision === undefined ? 'no decision yet' : `${decision.kind} on ${dayOf(decision.at)}`;
+      decision === undefined
+        ? 'no decision yet'
+        : `${decision.kind} on ${dayOf(decision.at)}${words}`;
     const empty = emptyFields(schema, suggestion);
     const missing = empty.length === 0 ? '' : ` · no value yet: ${empty.join(', ')}`;
     return ` · suggestion ${suggestion.id} for ${suggestion.block} · ${outcome}${missing}`;
@@ -91,8 +103,9 @@ const formatComment =
     if (comment.suggestions.length === 0) return [`${said}: ${comment.text}`];
     const question = comment.text.trim() === '' ? 'no question' : comment.text;
     const drawing = drawPacket(discussion.anchors, schema, comment, known);
+    const number = `${String(discussion.number)}.${String(packetsOf(discussion).indexOf(comment) + 1)}`;
     return [
-      `${said}, a packet: ${question}`,
+      `${said}, packet ${number}: ${question}`,
       ...renderPacket(drawing, partNote(discussion, schema)).map((line) => `  ${line}`),
     ];
   };
@@ -103,7 +116,7 @@ const formatDiscussion = (
   discussion: Discussion,
   now: string,
 ): readonly string[] => [
-  `## Discussion ${discussion.id} · schema ${discussion.schema} · ${statusOf(discussion, now)}`,
+  `## Discussion ${String(discussion.number)} · id ${discussion.id} · schema ${discussion.schema} · ${statusOf(discussion, now)}`,
   ...discussion.anchors.map((anchor) => `About ${anchor.block}: "${anchor.quote}"`),
   ...discussion.comments.flatMap(
     formatComment(discussion, findSchema(state, discussion.schema), known),

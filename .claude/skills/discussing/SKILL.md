@@ -14,7 +14,7 @@ The planner's MCP server is at `https://planner.danielbdyer.com/mcp`, behind OAu
 ## The loop
 
 1. `read_schema`: the tags, their fields and the prompts of the schema in use.
-2. `read_discussions`: what is open. A discussion marked "the person replied" is one where Danny spoke last; answer it with `add_comment` before opening anything new.
+2. `read_discussions`: what is open. A discussion marked "the person replied" or "the person revised a part" is one where Danny spoke last; answer it with `add_comment` before opening anything new. Each discussion has a number, such as 7, and each packet in it a number, such as 7.2; use the number wherever a tool asks for a discussion.
 3. `list_new_blocks`: blocks Danny wrote that no discussion is about yet, newest first.
 4. For a block worth discussing, `fill_prompt` with `suggest` and with `ask`, then follow the filled prompts here, in this session. The `suggest` prompt lists what elsewhere shares words with the block. While you write, call `find_related` as often as you need, with the block, a suggestion's values or any other words, to see the blocks, goals and accepted suggestions it could link to.
 5. `open_discussion`: the block ids, the packet (the suggestions, with their quotes and confidence, and at most one short question as the text), and a `reason`. Give `agent` a name when more than one agent takes part, such as `claude-code` or `coach`.
@@ -27,7 +27,7 @@ Open at most three discussions in one pass. The review panel shows him at most t
 
 ## What only Danny does
 
-- Deciding on a suggestion: accepted, declined or later. The event schema refuses a decision by an agent (INV-PLN-009).
+- Deciding on a suggestion: accepted, declined, revised or later. The event schema refuses a decision by an agent (INV-PLN-009).
 - Choosing a schema that changes the one in use. An agent can propose one with `define_schema`, naming the schema it changes as `parent` and saying in `note` what changed and why. It is used once he chooses it in the panel.
 
 ## How to write
@@ -84,6 +84,9 @@ Danny reads every comment in his planner. The MCP server's instructions say the 
   ¹ Session, 85%: Practice: Morning practice ✓ · Minutes: 10
   ```
 
+- **Answer a revision with a new packet.** A revised part carries Danny's words for what he means. Read them, and send the parts they hold as a new packet in the same discussion, quoting his words: a quote can come from the block or from anything he wrote in the discussion. Don't send the old part again with small changes.
+- **Update what he has instead of adding it twice.** A part with the same tag and name as one he accepted is an update: the card says "updates what you have", and accepting it replaces the values it gives and keeps the rest. Give only the values that change.
+- **Cite the paragraph a part comes from.** A follow-up can cite a block of his that the discussion isn't about yet; the block joins the discussion. Don't cite a nearby paragraph instead.
 - A suggestion only where the tag fits; none is a fine answer. His recent decisions are in the `suggest` prompt: learn from what he declined.
 - A comment never speaks for him and never describes him to himself.
 

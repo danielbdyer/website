@@ -56,23 +56,35 @@ describe('calibration', () => {
     const calibration = calibrationOf(state);
     expect(calibration.packets).toEqual({ whole: 1, inPart: 1, declined: 1, waiting: 1 });
     expect(calibration.bands.map(({ from, to, tally }) => [from, to, tally])).toEqual([
-      [0.9, 1, { accepted: 2, declined: 0, later: 0, waiting: 0 }],
-      [0.7, 0.9, { accepted: 1, declined: 0, later: 1, waiting: 0 }],
-      [0.5, 0.7, { accepted: 0, declined: 1, later: 0, waiting: 1 }],
-      [0, 0.5, { accepted: 0, declined: 1, later: 0, waiting: 0 }],
+      [0.9, 1, { accepted: 2, revised: 0, declined: 0, later: 0, waiting: 0 }],
+      [0.7, 0.9, { accepted: 1, revised: 0, declined: 0, later: 1, waiting: 0 }],
+      [0.5, 0.7, { accepted: 0, revised: 0, declined: 1, later: 0, waiting: 1 }],
+      [0, 0.5, { accepted: 0, revised: 0, declined: 1, later: 0, waiting: 0 }],
     ]);
-    expect(calibration.quoted).toEqual({ accepted: 3, declined: 0, later: 0, waiting: 1 });
-    expect(calibration.inferred).toEqual({ accepted: 0, declined: 2, later: 1, waiting: 0 });
+    expect(calibration.quoted).toEqual({
+      accepted: 3,
+      revised: 0,
+      declined: 0,
+      later: 0,
+      waiting: 1,
+    });
+    expect(calibration.inferred).toEqual({
+      accepted: 0,
+      revised: 0,
+      declined: 2,
+      later: 1,
+      waiting: 0,
+    });
     expect(renderCalibration(calibration).split('\n')).toEqual([
       'Packets (an agent’s comments with suggestions, each with a confidence):',
       '- 4 packets: 1 taken whole, 1 taken in part, 1 declined whole, 1 waiting.',
-      '- Parts by the agent’s confidence (accepted, declined, later, waiting; the share accepted of those accepted or declined):',
-      '  90% to 100%: 2, 0, 0, 0; 100% accepted',
-      '  70% to under 90%: 1, 0, 1, 0; 100% accepted',
-      '  50% to under 70%: 0, 1, 0, 1; 0% accepted',
-      '  0% to under 50%: 0, 1, 0, 0; 0% accepted',
-      '- Parts with every value quoted: 3, 0, 0, 1; 100% accepted.',
-      '- Parts with an inferred value: 0, 2, 1, 0; 0% accepted.',
+      '- Parts by the agent’s confidence (accepted, revised, declined, later, waiting; the share accepted of those accepted, revised or declined):',
+      '  90% to 100%: 2, 0, 0, 0, 0; 100% accepted',
+      '  70% to under 90%: 1, 0, 0, 1, 0; 100% accepted',
+      '  50% to under 70%: 0, 0, 1, 0, 1; 0% accepted',
+      '  0% to under 50%: 0, 0, 1, 0, 0; 0% accepted',
+      '- Parts with every value quoted: 3, 0, 0, 0, 1; 100% accepted.',
+      '- Parts with an inferred value: 0, 0, 2, 1, 0; 0% accepted.',
     ]);
   });
 

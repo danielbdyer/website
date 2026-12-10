@@ -96,19 +96,33 @@ export const applyDiscussionChange = (
     case 'open-discussion': {
       const opening = discussionOpening(document, state, change.input, newId);
       const blocks = opening.anchors.map((anchor) => anchor.block).join(', ');
+      const number = Object.keys(state.discussions).length + 1;
       return {
         event: discussionOpenedEvent(who, at, opening),
-        summary: `Opened discussion ${opening.discussion} about ${blocks}, with schema ${opening.schema}.${describeSuggestionIds(opening.comment)}${previewOf(document, state, opening, opening.comment)}`,
+        summary: `Opened discussion ${String(number)} (id ${opening.discussion}) about ${blocks}, with schema ${opening.schema}.${describeSuggestionIds(opening.comment)}${previewOf(document, state, opening, opening.comment)}`,
       };
     }
     case 'add-comment': {
-      const comment = discussionComment(state, change.discussion, change.input, newId);
-      const discussion = state.discussions[change.discussion];
-      const preview =
-        discussion === undefined ? '' : previewOf(document, state, discussion, comment);
+      const { discussion, comment, anchors } = discussionComment(
+        document,
+        state,
+        change.discussion,
+        change.input,
+        newId,
+      );
+      const brought =
+        anchors.length === 0
+          ? ''
+          : ` It brings ${anchors.map(({ block }) => block).join(', ')} into the discussion.`;
+      const preview = previewOf(
+        document,
+        state,
+        { schema: discussion.schema, anchors: [...discussion.anchors, ...anchors] },
+        comment,
+      );
       return {
-        event: discussionCommentedEvent(who, at, change.discussion, comment),
-        summary: `Added comment ${comment.id} to discussion ${change.discussion}.${describeSuggestionIds(comment)}${preview}`,
+        event: discussionCommentedEvent(who, at, discussion.id, comment, anchors),
+        summary: `Added comment ${comment.id} to discussion ${String(discussion.number)}.${brought}${describeSuggestionIds(comment)}${preview}`,
       };
     }
     case 'define-schema': {

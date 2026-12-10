@@ -67,5 +67,6 @@ export const speakerName = (actor: string): string => {
 export const DECISION_LABELS: Readonly<Record<DecisionKind, string>> = {
   accepted: 'Accepted',
   declined: 'Declined',
+  revised: 'Revised',
   later: 'Later',
 };

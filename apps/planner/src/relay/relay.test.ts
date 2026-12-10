@@ -14,7 +14,15 @@ import {
   type NewEvent,
 } from '../log/events';
 import { project, type Projection } from '../log/project';
-import { parseCommand, relayEvents, renderQueue } from './relay';
+import {
+  describeEvents,
+  paragraphsOf,
+  parseCommand,
+  parseSheet,
+  relayWrites,
+  renderQueue,
+  type RelayCommand,
+} from './relay';
 
 const opening = discussionOpening(
   planner(),
@@ -31,7 +39,6 @@ const opening = discussionOpening(
   newId,
 );
 const parts = opening.comment.suggestions.map(({ id }) => id);
-const ids = { discussion: opening.discussion, comment: opening.comment.id };
 
 const base: readonly NewEvent[] = [
   seededEvent(authored, december(9), planner()),
@@ -41,43 +48,87 @@ const projectionAfter = (events: readonly NewEvent[]): Projection =>
   project(logOf([...base, ...events]));
 const now = december(10, 12);
 
-describe('the relay reads a command', () => {
-  it('takes a packet with the numbers of the parts to drop', () => {
-    expect(parseCommand(['take', 'd1', 'c1', '2', '3'], 'thu')).toEqual({
-      kind: 'take',
-      discussion: 'd1',
-      comment: 'c1',
-      drop: [2, 3],
-    });
+const eventsOf = (projection: Projection, command: RelayCommand): readonly NewEvent[] =>
+  relayWrites(projection, command, now, newId).flatMap(({ events }) => events);
+
+/** The events an answer sheet writes over the opened discussion. */
+const answer = (sheet: string, before: readonly NewEvent[] = []): readonly NewEvent[] =>
+  eventsOf(projectionAfter(before), { kind: 'answer', sheet: parseSheet(sheet) });
+
+const decisionsAfter = (events: readonly NewEvent[]) => {
+  const discussion = projectionAfter(events).discussions.discussions[opening.discussion];
+  return parts.map((part) => discussion && latestDecision(discussion, part));
+};
+
+describe('the relay reads an answer sheet', () => {
+  it('reads each kind of line, by number', () => {
+    expect(
+      parseSheet(
+        [
+          '7.2 all',
+          '7.3 all but 1 3',
+          '# a note',
+          '',
+          '7.4 later',
+          '7.2.5 revise Not about recovering',
+          '7 say It was Nov 26',
+        ].join('\n'),
+      ),
+    ).toEqual([
+      { text: '7.2 all', kind: 'take', discussion: 7, packet: 2, drop: [] },
+      { text: '7.3 all but 1 3', kind: 'take', discussion: 7, packet: 3, drop: [1, 3] },
+      { text: '7.4 later', kind: 'later', discussion: 7, packet: 4 },
+      {
+        text: '7.2.5 revise Not about recovering',
+        kind: 'revise',
+        discussion: 7,
+        packet: 2,
+        part: 5,
+        words: 'Not about recovering',
+      },
+      { text: '7 say It was Nov 26', kind: 'say', discussion: 7, words: 'It was Nov 26' },
+    ]);
   });
 
-  it('writes to today, or to a day named', () => {
+  it('refuses a line it cannot read, and says what a line can be', () => {
+    ['7.2 accept', '7 all', '7.2.5 revise', '7.2 all but', '7.2 all but 9', 'seven all'].forEach(
+      (line) => {
+        expect(() => parseSheet(line)).toThrow(/Each line of a sheet/u);
+      },
+    );
+  });
+
+  it('reads a sheet from the words, or from the input', () => {
+    expect(parseCommand(['answer', '1.1', 'all'], 'thu')).toMatchObject({
+      sheet: [{ kind: 'take', discussion: 1, packet: 1 }],
+    });
+    expect(parseCommand(['answer'], 'thu', '1.1 later\n1 say ok')).toMatchObject({
+      sheet: [{ kind: 'later' }, { kind: 'say' }],
+    });
+    expect(() => parseCommand(['answer'], 'thu', '')).toThrow(/empty/u);
+    expect(() => parseCommand(['accept'], 'thu')).toThrow(/Commands/u);
+  });
+
+  it('writes to today or a day named, a paragraph a block', () => {
     expect(parseCommand(['write', 'today', 'Walked', 'by', 'the', 'water'], 'thu')).toEqual({
       kind: 'write',
       day: 'thu',
-      text: 'Walked by the water',
+      paragraphs: ['Walked by the water'],
     });
-    expect(parseCommand(['write', 'mon', 'Slept'], 'thu')).toMatchObject({ day: 'mon' });
-  });
-
-  it('refuses a part number out of range, a missing id and an unknown command', () => {
-    expect(() => parseCommand(['take', 'd1', 'c1', '9'], 'thu')).toThrow(/from 1 to 8/u);
-    expect(() => parseCommand(['later', 'd1'], 'thu')).toThrow(/packet's id/u);
-    expect(() => parseCommand(['accept'], 'thu')).toThrow(/Commands/u);
+    expect(parseCommand(['write', 'mon', '-'], 'thu', 'One\nline.\n\n\nTwo.')).toEqual({
+      kind: 'write',
+      day: 'mon',
+      paragraphs: ['One line.', 'Two.'],
+    });
+    expect(paragraphsOf('  \n\n ')).toEqual([]);
   });
 });
 
-describe('what the relay writes', () => {
+describe('what an answer sheet writes', () => {
   it('takes a packet as the person: the parts dropped are declined, the rest accepted', () => {
-    const events = relayEvents(
-      projectionAfter([]),
-      { kind: 'take', ...ids, drop: [2] },
-      now,
-      newId,
-    );
+    const events = answer('1.1 all but 2');
     expect(events.every((event) => event.actor === AUTHOR)).toBe(true);
-    const discussion = projectionAfter(events).discussions.discussions[opening.discussion];
-    expect(parts.map((part) => discussion && latestDecision(discussion, part)?.kind)).toEqual([
+    expect(decisionsAfter(events).map((decision) => decision?.kind)).toEqual([
       'accepted',
       'declined',
       'accepted',
@@ -87,75 +138,92 @@ describe('what the relay writes', () => {
   it('accepts every open part but the ones dropped, whatever is dropped', () => {
     fc.assert(
       fc.property(fc.array(fc.integer({ min: 1, max: 3 }), { maxLength: 5 }), (drop) => {
-        const events = relayEvents(projectionAfter([]), { kind: 'take', ...ids, drop }, now, newId);
-        const declined = events.filter(
-          (event) => event.kind === 'discussion.decided' && event.payload.decision === 'declined',
-        );
-        expect(events).toHaveLength(3);
-        expect(declined).toHaveLength(new Set(drop).size);
+        const line = drop.length === 0 ? '1.1 all' : `1.1 all but ${drop.join(' ')}`;
+        const kinds = decisionsAfter(answer(line)).map((decision) => decision?.kind);
+        expect(kinds.filter((kind) => kind === 'declined')).toHaveLength(new Set(drop).size);
+        expect(kinds.filter((kind) => kind === 'accepted')).toHaveLength(3 - new Set(drop).size);
       }),
     );
   });
 
-  it('puts a packet off, and then has nothing open to take', () => {
-    const later = relayEvents(projectionAfter([]), { kind: 'later', ...ids }, now, newId);
-    expect(later).toHaveLength(3);
-    expect(() =>
-      relayEvents(projectionAfter(later), { kind: 'take', ...ids, drop: [] }, now, newId),
-    ).toThrow(/has a decision/u);
+  it('writes a revision with the person’s words first, so taking the packet keeps it', () => {
+    const events = answer('1.1 all\n1.1.2 revise It is my recital, not hers');
+    expect(decisionsAfter(events).map((decision) => decision?.kind)).toEqual([
+      'accepted',
+      'revised',
+      'accepted',
+    ]);
+    expect(decisionsAfter(events)[1]?.words).toBe('It is my recital, not hers');
   });
 
   it('writes a reply as the person', () => {
-    const events = relayEvents(
-      projectionAfter([]),
-      { kind: 'reply', discussion: opening.discussion, text: 'It is the winter one.' },
-      now,
-      newId,
-    );
+    const events = answer('1 say It is the winter one.');
     const discussion = projectionAfter(events).discussions.discussions[opening.discussion];
     expect(discussion?.comments.at(-1)).toMatchObject({ by: AUTHOR, text: 'It is the winter one.' });
   });
 
-  it('writes a dictated block to the day', () => {
-    const events = relayEvents(
+  it('puts a packet off, and then has nothing open to take', () => {
+    const later = answer('1.1 later');
+    expect(later).toHaveLength(3);
+    expect(answer('1.1 all', later)).toEqual([]);
+  });
+
+  it('refuses a discussion, packet or part that is not there', () => {
+    expect(() => answer('2.1 all')).toThrow(/No discussion has number 2/u);
+    expect(() => answer('1.2 all')).toThrow(/has 1 packets, not 2/u);
+    expect(() => answer('1.1.4 revise No')).toThrow(/has 3 parts, not 4/u);
+  });
+
+  it('says what each line wrote', () => {
+    const written = relayWrites(
       projectionAfter([]),
-      { kind: 'write', day: 'thu', text: 'Walked by the water' },
+      { kind: 'answer', sheet: parseSheet('1.1.1 revise Mine\n1.1 all but 2\n1 say Thanks') },
       now,
       newId,
     );
-    const blocks = everyBlock(parseDocument(projectionAfter(events).document));
-    expect(blocks.map(({ block }) => plainText(block))).toContain('Walked by the water');
+    expect(written.map(({ said, events }) => `${said}: ${describeEvents(events)}`)).toEqual([
+      '1.1.1 revise Mine: 1 revised',
+      '1.1 all but 2: 1 declined, 1 accepted',
+      '1 say Thanks: 1 reply',
+    ]);
   });
 
-  it('refuses a discussion or packet that is not there', () => {
-    const projection = projectionAfter([]);
-    expect(() =>
-      relayEvents(projection, { kind: 'later', discussion: 'nope', comment: 'c' }, now, newId),
-    ).toThrow(/No discussion/u);
-    expect(() =>
-      relayEvents(projection, { kind: 'later', ...ids, comment: 'nope' }, now, newId),
-    ).toThrow(/no packet/u);
+  it('writes dictated paragraphs to the day in one event', () => {
+    const events = eventsOf(projectionAfter([]), {
+      kind: 'write',
+      day: 'thu',
+      paragraphs: ['Walked by the water', 'Slept well'],
+    });
+    expect(events).toHaveLength(1);
+    const blocks = everyBlock(parseDocument(projectionAfter(events).document));
+    expect(blocks.map(({ block }) => plainText(block))).toEqual(
+      expect.arrayContaining(['Walked by the water', 'Slept well']),
+    );
   });
 });
 
 describe('the queue the relay shows', () => {
-  it('draws each packet with its id and the state of each part, and records what it showed', () => {
+  it('draws each packet with its number and the state of each part, and records what it showed', () => {
     const projection = projectionAfter([]);
     const text = renderQueue(projection, now);
-    expect(text).toContain(`## Discussion ${opening.discussion}`);
-    expect(text).toContain(`packet ${opening.comment.id}: Is this the concert?`);
+    expect(text).toContain('## Discussion 1');
+    expect(text).toContain('packet 1.1: Is this the concert?');
     expect(text.match(/· open/gu)).toHaveLength(3);
-    const [shown] = relayEvents(projection, { kind: 'queue' }, now, newId);
+    const [shown] = eventsOf(projection, { kind: 'queue' });
     expect(shown).toMatchObject({
       kind: 'retrieval.surfaced',
       payload: { shownIn: 'review', candidates: [opening.discussion] },
     });
   });
 
+  it('shows a revision with the person’s words', () => {
+    const revised = answer('1.1.2 revise My recital');
+    expect(renderQueue(projectionAfter(revised), now)).toContain('· revised: "My recital"');
+  });
+
   it('says so when nothing is waiting', () => {
-    const later = relayEvents(projectionAfter([]), { kind: 'later', ...ids }, now, newId);
-    const answered = projectionAfter(later);
+    const answered = projectionAfter(answer('1.1 later'));
     expect(renderQueue(answered, now)).toBe('Nothing is waiting on the person.');
-    expect(relayEvents(answered, { kind: 'queue' }, now, newId)).toEqual([]);
+    expect(eventsOf(answered, { kind: 'queue' })).toEqual([]);
   });
 });

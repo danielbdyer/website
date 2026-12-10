@@ -21,7 +21,11 @@ const agent = z
   .describe('A name for the agent writing, such as claude-code or coach. Default: claude.');
 
 const suggestionInput = z.object({
-  block: z.string().describe('Id of one of the discussion’s blocks.'),
+  block: z
+    .string()
+    .describe(
+      'Id of the block the suggestion is for. In add_comment it can be a block the discussion is not about yet: the comment brings it in.',
+    ),
   tag: z.string().describe('A tag in the discussion’s schema.'),
   values: z
     .record(z.string(), fieldValue)
@@ -33,7 +37,7 @@ const suggestionInput = z.object({
     .record(z.string(), z.string())
     .optional()
     .describe(
-      'For each value that came from the block, the block’s words it came from, by field name. Leave a guessed value unquoted: it is shown as inferred.',
+      'For each value that came from the person, their words it came from, by field name: the block’s words, or in add_comment, words from their replies and revisions in the discussion. Leave a guessed value unquoted: it is shown as inferred.',
     ),
   confidence: z
     .number()
@@ -130,7 +134,7 @@ const registerReadTools = (server: McpServer, room: Room) => {
     {
       title: 'Read discussions',
       description:
-        'Discussions with something said in the last fourteen days, newest first: their blocks and comments, each packet drawn as the person sees it, with each suggestion’s id, decision and fields that have no value yet.',
+        'Discussions with something said in the last fourteen days, newest first, each with its number: their blocks and comments, each packet drawn as the person sees it with its number, such as 7.2, and each suggestion’s id, decision and fields that have no value yet. A revised suggestion shows the person’s words; answer it with a new packet.',
       inputSchema: { all: z.boolean().optional().describe('Every discussion, however old.') },
       annotations: READ_ONLY,
     },
@@ -173,9 +177,9 @@ const registerWriteTools = (server: McpServer, room: Room) => {
     {
       title: 'Add comment',
       description:
-        'Add a comment to a discussion, such as a reply to the person. It can carry suggestions.',
+        'Add a comment to a discussion, such as a reply to the person or a new packet for a part they revised. It can carry suggestions. A suggestion with the same tag and name as one the person accepted updates it: give only the values that change.',
       inputSchema: {
-        discussion: z.string().describe('Discussion id.'),
+        discussion: z.string().describe('The discussion’s number, such as 7, or its id.'),
         text: z
           .string()
           .describe(

@@ -8,6 +8,8 @@ import { addsOnly } from './growth';
 import { STARTER_SCHEMA } from './starter';
 import type {
   Activity,
+  Anchor,
+  Comment,
   Decision,
   DefinedSchema,
   Discussion,
@@ -54,6 +56,20 @@ export const proposedSchema = (state: DiscussionState): DefinedSchema | undefine
 export const suggestionsOf = (discussion: Discussion): readonly Suggestion[] =>
   discussion.comments.flatMap((comment) => comment.suggestions);
 
+/** Returns a discussion's packets, its comments that carry suggestions, in order. Packet 1 is the
+ *  first. */
+export const packetsOf = (discussion: Discussion): readonly Comment[] =>
+  discussion.comments.filter((comment) => comment.suggestions.length > 0);
+
+/** Returns the discussion a reference names: its number, such as 7, or its id. */
+export const findDiscussion = (
+  state: DiscussionState,
+  reference: string,
+): Discussion | undefined =>
+  /^\d+$/u.test(reference)
+    ? Object.values(state.discussions).find(({ number }) => number === Number(reference))
+    : state.discussions[reference];
+
 /** Returns the decision that counts on a suggestion: the latest one. */
 export const latestDecision = (discussion: Discussion, suggestion: string): Decision | undefined =>
   discussion.decisions.findLast((decision) => decision.suggestion === suggestion);
@@ -63,6 +79,8 @@ export interface DecidedSuggestion {
   readonly suggestion: Suggestion;
   /** The text of the block the suggestion is for. */
   readonly quote: string;
+  /** The id of the schema its discussion reads with. */
+  readonly schema: string;
 }
 
 const decidedSuggestions = (discussion: Discussion): readonly DecidedSuggestion[] =>
@@ -70,7 +88,9 @@ const decidedSuggestions = (discussion: Discussion): readonly DecidedSuggestion[
     const decision = latestDecision(discussion, suggestion.id);
     const quote =
       discussion.anchors.find((anchor) => anchor.block === suggestion.block)?.quote ?? '';
-    return decision === undefined ? [] : [{ decision, suggestion, quote }];
+    return decision === undefined
+      ? []
+      : [{ decision, suggestion, quote, schema: discussion.schema }];
   });
 
 /** Returns the decision that counts on every decided suggestion under a schema, oldest first. */
@@ -111,6 +131,15 @@ const updateDiscussion = (
     : { ...state, discussions: { ...state.discussions, [id]: update(current) } };
 };
 
+/** Adds the blocks a comment brought in that the discussion was not about yet. */
+const addAnchors = (discussion: Discussion, anchors: readonly Anchor[]): Discussion => {
+  const known = new Set(discussion.anchors.map(({ block }) => block));
+  const added = anchors.filter(({ block }) => !known.has(block));
+  return added.length === 0
+    ? discussion
+    : { ...discussion, anchors: [...discussion.anchors, ...added] };
+};
+
 const addDecision = (discussion: Discussion, decision: Decision): Discussion =>
   suggestionsOf(discussion).some((suggestion) => suggestion.id === decision.suggestion)
     ? { ...discussion, decisions: [...discussion.decisions, decision] }
@@ -137,8 +166,10 @@ export const foldDiscussion = (state: DiscussionState, event: DiscussionEvent): 
     case 'discussion.opened': {
       const { discussion: id, schema, anchors, comment } = event.payload;
       if (state.discussions[id] !== undefined) return state;
+      // A discussion's number is fixed when it opens (INV-PLN-020).
       const discussion = {
         id,
+        number: Object.keys(state.discussions).length + 1,
         schema,
         anchors,
         comments: [{ ...comment, ...activityOf(event) }],
@@ -149,14 +180,14 @@ export const foldDiscussion = (state: DiscussionState, event: DiscussionEvent): 
     case 'discussion.commented': {
       const comment = { ...event.payload.comment, ...activityOf(event) };
       return updateDiscussion(state, event.payload.discussion, (discussion) => ({
-        ...discussion,
+        ...addAnchors(discussion, event.payload.anchors ?? []),
         comments: [...discussion.comments, comment],
       }));
     }
     case 'discussion.decided': {
-      const { suggestion, decision: kind } = event.payload;
+      const { suggestion, decision: kind, words } = event.payload;
       return updateDiscussion(state, event.payload.discussion, (discussion) =>
-        addDecision(discussion, { suggestion, kind, ...activityOf(event) }),
+        addDecision(discussion, { suggestion, kind, words, ...activityOf(event) }),
       );
     }
   }

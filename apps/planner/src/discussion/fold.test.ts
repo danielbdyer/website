@@ -1,5 +1,6 @@
 // Tests for the discussion events and their fold (fold.ts, check.ts, src/log/events.ts).
 
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   discussionCommentedEvent,
@@ -12,7 +13,13 @@ import {
 import { project } from '../log/project';
 import { checkSchema, discussionComment, discussionOpening } from './check';
 import { AGENT, december, logOf, newId, PERSON, planner } from './fixtures';
-import { EMPTY_DISCUSSIONS, latestDecision, proposedSchema, schemaInUse } from './fold';
+import {
+  EMPTY_DISCUSSIONS,
+  findDiscussion,
+  latestDecision,
+  proposedSchema,
+  schemaInUse,
+} from './fold';
 import { STARTER_SCHEMA } from './starter';
 
 const opening = () =>
@@ -152,8 +159,84 @@ describe('the checks', () => {
     const open = opening();
     const state = project(logOf([discussionOpenedEvent(AGENT, december(10), open)])).discussions;
     expect(() =>
-      discussionComment(state, open.discussion, { text: ' ', suggestions: [] }, newId),
+      discussionComment(planner(), state, open.discussion, { text: ' ', suggestions: [] }, newId),
     ).toThrow(/needs text or a suggestion/);
+  });
+
+  it('brings a block the discussion was not about into it, and refuses one not in the planner', () => {
+    const open = opening();
+    const state = project(logOf([discussionOpenedEvent(AGENT, december(10), open)])).discussions;
+    const comment = (block: string) =>
+      discussionComment(
+        planner(),
+        state,
+        '1',
+        { text: '', suggestions: [{ block, tag: 'noticing', values: {}, confidence: 0.6 }] },
+        newId,
+      );
+    const writing = comment('b2');
+    expect(writing.anchors).toEqual([
+      { block: 'b2', quote: 'Noticed my jaw tighten in the standup' },
+    ]);
+    const after = project(
+      logOf([
+        discussionOpenedEvent(AGENT, december(10), open),
+        discussionCommentedEvent(
+          AGENT,
+          december(11),
+          open.discussion,
+          writing.comment,
+          writing.anchors,
+        ),
+      ]),
+    ).discussions;
+    expect(after.discussions[open.discussion]?.anchors.map(({ block }) => block)).toEqual([
+      'b1',
+      'b2',
+    ]);
+    expect(() => comment('nope')).toThrow(/No block has id nope/);
+  });
+
+  it('takes a quote from the person’s reply or revision, and refuses one found in neither', () => {
+    const open = opening();
+    const suggestion = open.comment.suggestions[0]?.id ?? '';
+    const reply = { id: 'c2', text: 'It was on Nov 26.', suggestions: [] };
+    const state = project(
+      logOf([
+        discussionOpenedEvent(AGENT, december(10), open),
+        discussionCommentedEvent(PERSON, december(10, 10), open.discussion, reply),
+        discussionDecidedEvent(
+          PERSON,
+          december(10, 11),
+          open.discussion,
+          suggestion,
+          'revised',
+          'my mother',
+        ),
+      ]),
+    ).discussions;
+    const quoting = (relation: string) => () =>
+      discussionComment(
+        planner(),
+        state,
+        open.discussion,
+        {
+          text: '',
+          suggestions: [
+            {
+              block: 'b1',
+              tag: 'person',
+              values: { name: 'Mom', relation },
+              quotes: { relation },
+              confidence: 0.9,
+            },
+          ],
+        },
+        newId,
+      );
+    expect(quoting('Nov 26')).not.toThrow();
+    expect(quoting('My Mother')).not.toThrow();
+    expect(quoting('my aunt')).toThrow(/or in anything the person wrote/);
   });
 
   it('refuses a schema whose id exists or whose prompt uses an unknown variable', () => {
@@ -162,5 +245,71 @@ describe('the checks', () => {
     expect(() =>
       checkSchema(EMPTY_DISCUSSIONS, { ...STARTER_SCHEMA, id: 'v1', prompts: [prompt] }),
     ).toThrow(/uses \{mood\}/);
+  });
+});
+
+describe('numbers (INV-PLN-020)', () => {
+  it('numbers discussions in the order they opened, and a number never changes', () => {
+    fc.assert(
+      fc.property(fc.array(fc.integer({ min: 0, max: 5 }), { maxLength: 12 }), (picks) => {
+        const ids = ['d0', 'd1', 'd2', 'd3', 'd4', 'd5'];
+        const events = picks.map((pick, index) =>
+          discussionOpenedEvent(AGENT, december(10, index % 24), {
+            ...opening(),
+            discussion: ids[pick] ?? 'd0',
+          }),
+        );
+        const firstSeen = [...new Set(picks)].map((pick) => ids[pick]);
+        const { discussions } = project(logOf(events));
+        firstSeen.forEach((id, index) => {
+          expect(discussions.discussions[id ?? '']?.number).toBe(index + 1);
+          expect(findDiscussion(discussions, String(index + 1))?.id).toBe(id);
+        });
+        const prefix = project(logOf(events.slice(0, Math.ceil(events.length / 2)))).discussions;
+        Object.values(prefix.discussions).forEach(({ id, number }) => {
+          expect(discussions.discussions[id]?.number).toBe(number);
+        });
+      }),
+    );
+  });
+
+  it('finds a discussion by number or id, and nothing for either that is not there', () => {
+    const open = opening();
+    const { discussions } = project(logOf([discussionOpenedEvent(AGENT, december(10), open)]));
+    expect(findDiscussion(discussions, '1')?.id).toBe(open.discussion);
+    expect(findDiscussion(discussions, open.discussion)?.number).toBe(1);
+    expect(findDiscussion(discussions, '2')).toBeUndefined();
+    expect(findDiscussion(discussions, 'nope')).toBeUndefined();
+  });
+});
+
+describe('a revision', () => {
+  it('carries the person’s words, which the event schema requires', () => {
+    const open = opening();
+    const suggestion = open.comment.suggestions[0]?.id ?? '';
+    const revised = discussionDecidedEvent(
+      PERSON,
+      december(11),
+      open.discussion,
+      suggestion,
+      'revised',
+      'My mother, and my aunt too',
+    );
+    const { discussions } = project(
+      logOf([discussionOpenedEvent(AGENT, december(10), open), revised]),
+    );
+    const discussion = discussions.discussions[open.discussion];
+    expect(discussion && latestDecision(discussion, suggestion)).toMatchObject({
+      kind: 'revised',
+      words: 'My mother, and my aunt too',
+    });
+    const bare = discussionDecidedEvent(
+      PERSON,
+      december(11),
+      open.discussion,
+      suggestion,
+      'revised',
+    );
+    expect(() => parsePlannerEvent({ ...bare, step: 1 })).toThrow(/carries the person/);
   });
 });
