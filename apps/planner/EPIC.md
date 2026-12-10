@@ -199,6 +199,32 @@ The first five have existed since Phase 4. Retrieval and use are new, and they a
 - **5.5 Interleaving.** To compare two rankings with Danny for real, merge their lists into one and credit the ranking whose result he opened. One person can't be split into two groups for a test, and interleaving needs no split. *Trigger:* a shadow run that finds a ranking worth trying.
 - **5.6 Intake beyond typing.** A voice note, a photo or something forwarded arrives as a block that says where it came from, so marks, claims and decisions work on it as on typed ones. *Trigger:* Danny capturing by voice or from a share sheet.
 
+### After Phase 5 · Nodes, and every way in *(direction, agreed 2026-12-10)*
+
+Danny's direction on 2026-12-10, in his words: "the gold standard of WebMCP + agentic substrate + Cloudflare/local/PWA-sync + Schema.org + JSON-LD + optimized loading strategies + Discord butter-smooth native-app feeling input, always + Bear nervous system editor experience + Contentful content type variety and custom creator + quality editing experience," where "the new document is the primary medium," a "quick capture for a node linked on the daily page," and "when you're inside of the Contentful content instance then the Workflowy editor shows up," with "every single intake surface (web, PWA, Electron, mobile)" treated as a first-class citizen. Then "the tables/bulk editor/bulk fill views" he made in an earlier version, and "the Tana stuff." Sarah's UI is no longer the primary target. He agreed to the plan below the same day.
+
+What it comes to:
+
+- **One change in the data: a block becomes a node.** A node can be opened as its own page, carry tags with fields, and be linked from anywhere. A capture lands on today's page as a node. The "new document" is a line on the daily page that is also a page.
+- **A type is a tag with fields.** A Contentful content type, a Tana supertag and a tag in a Phase 4 schema are one thing. Schemas are already data in the log, so a type creator is an editor for them. Each tag can carry a Schema.org name (`person` as `schema:Person`), and a typed node can be written out as JSON-LD.
+- **A table is every node with one tag**, a column per field. Bulk fill by an agent is Phase 4's suggestions laid out as a grid, with Danny deciding cells.
+- **Three ways in, one core.** The planner's screens, the MCP server and WebMCP. WebMCP is already in the planner from Sarah's code (`src/webmcp/`, `src/components/WebMcpTools.tsx`, actor `agent:webmcp`); the work is to make its tools and the MCP server's one set over `src/agent` and `src/discussion`.
+- **Each device is a peer with its own log** (Phase 2). What differs between devices is how capture gets in: a tab, a global hotkey, a share sheet.
+- **The floor under all of it** is INV-PLN-002 (16 ms) and INV-PLN-005 (nothing asks for structure while Danny writes). That is what "Discord smooth" and "Bear calm" mean here.
+
+Kept: the log, the sync, the MCP server, schemas and discussions. None of them depend on Sarah's screens. The node editor is built as a new surface, and pieces move to it as they're ready, ⌘K search first.
+
+The order, smallest first. Each becomes a phase with its own *done when* as it starts, and each passes the keystroke bench before it lands.
+
+1. Phase 5.1: record what's shown and what's opened.
+2. The node page: open any block as its own outliner page, with a link back to the day it came from.
+3. Quick capture into today's page from anywhere. Then the devices, one at a time: the PWA back, with an update path this time (it was retired for serving old builds; see `retirePWA` in `src/main.tsx`); the share sheet on phones (Android through the PWA, iPhone through a native wrapper or a Shortcut); a global hotkey in Electron.
+4. Tags with fields on nodes, an editor for types, Schema.org names, JSON-LD out.
+5. Table views per tag, bulk edit, and bulk fill through suggestions. The views Danny made in an earlier version are read before this step.
+6. WebMCP and the MCP server as one set of tools over the same core.
+
+Earlier versions of this application, in repositories Danny linked on 2026-12-10, are read after this plan was written, so what they add can be seen against it. What they add goes into the steps above or the held list, as Danny chooses.
+
 ### Alongside, from now — Making it Danny's
 
 At agent speed, in small diffs, each toward something Danny needs:
