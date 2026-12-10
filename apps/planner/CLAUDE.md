@@ -11,6 +11,7 @@ Read these first:
 
 ## How to work here
 
+- **Agents represent Danny's meaning.** The planner's agents and its MCP server tend his meaning graph on his behalf: they propose, and he decides. `DECISIONS.md` D-014 keeps his words on this and the six commitments every change here keeps.
 - **Keep the flow.** Writing something down never asks for structure, never makes the person look away from what they're writing, and never loses a keystroke. When a change trades any of that for capability, it's the wrong change.
 - **Measure the write path.** Any change that touches how typing reaches storage runs `pnpm --filter @dbd/planner bench` and reports p50, p95 and p99 against the 16 ms budget, with the machine named.
 - **Keep the harvest honest.** A harvested file you change gets a one-line notice at its top: `Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.` Then `pnpm planner:check` passes: the receipts, Sarah's lint, the types and the tests. Her later work comes in through `scripts/harvest.mjs pull`, and a file she adds through `take`, never by copy and paste.

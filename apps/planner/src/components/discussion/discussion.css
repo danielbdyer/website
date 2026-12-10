@@ -1,0 +1,230 @@
+/*
+  The review panel (EPIC.md Phase 4). Written here, so every color is a token the looks already set,
+  and the House look gives it the house's serifs and paper through those tokens.
+*/
+
+.discussion-panel {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+
+.discussion-panel h2 {
+  margin-bottom: 16px;
+  font-family: var(--display, inherit);
+}
+
+.discussion-card {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.discussion-card.answered {
+  opacity: 0.6;
+}
+
+.discussion-quote {
+  margin: 0 0 10px;
+  padding-left: 10px;
+  border-left: 2px solid var(--house-sage, var(--accent));
+  font-family: var(--body-serif, inherit);
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.discussion-comments,
+.suggestion-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.discussion-comment {
+  margin-bottom: 10px;
+}
+
+.discussion-speaker {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+  color: var(--faint);
+}
+
+.discussion-text,
+.discussion-answered,
+.discussion-tags,
+.discussion-done {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.discussion-answered,
+.discussion-tags,
+.discussion-done {
+  color: var(--muted);
+}
+
+.discussion-heading {
+  margin: 0 0 6px;
+  font-family: var(--display, inherit);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.suggestion-row {
+  display: grid;
+  justify-items: start;
+  margin: 0;
+  padding: 2px 8px;
+}
+
+.suggestion-text {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.suggestion-decision {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.discussion-reply {
+  display: block;
+  margin-top: 6px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+/* Packets (EPIC.md Phase 4, "Packets"): the marked words, the chips and the links. */
+
+.packet-mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--house-sage, var(--accent)) 20%, transparent);
+  color: inherit;
+}
+
+.packet-mark-parts {
+  margin-left: 1px;
+  font-family: var(--body, inherit);
+  font-size: 9px;
+  font-style: normal;
+  color: var(--muted);
+}
+
+.part-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.part-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.part-tag {
+  font-weight: 600;
+}
+
+.part-field,
+.part-confidence {
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.part-value.inferred {
+  font-style: italic;
+  color: var(--muted);
+  text-decoration: underline dotted var(--faint);
+  text-underline-offset: 3px;
+}
+
+.part-parent {
+  font-size: 11px;
+  color: var(--faint);
+}
+
+/* A point under another part of the packet is indented under it. */
+.suggestion-row[data-depth='1'] {
+  padding-left: 20px;
+}
+
+.suggestion-row[data-depth='2'] {
+  padding-left: 40px;
+}
+
+.suggestion-row[data-depth='3'],
+.suggestion-row[data-depth='4'] {
+  padding-left: 60px;
+}
+
+.part-link,
+.part-existing {
+  color: var(--house-sage, var(--accent));
+}
+
+/* An open part is a label around its checkbox, so a click anywhere on the part ticks or unticks it.
+   A decided part lines up with the open ones. */
+.part-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 36px;
+  padding-top: 4px;
+  cursor: pointer;
+}
+
+.part-choice.decided {
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 24px;
+  cursor: default;
+}
+
+.part-tick {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--house-sage, var(--accent));
+}
+
+.packet-answer {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.packet-answer kbd {
+  font-size: 10px;
+  color: var(--faint);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

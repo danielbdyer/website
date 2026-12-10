@@ -12,6 +12,7 @@ import { DAY_KEYS } from '../src/agent/blocks';
 import { BLOCK_TYPES, PAGE_KINDS, type Edit } from '../src/agent/edits';
 import { renderInstructions } from '../src/agent/model';
 import type { View } from '../src/agent/read';
+import { registerDiscussionTools } from './discussions';
 import type { Env } from './env';
 import type { PlannerRoom } from './room';
 
@@ -109,6 +110,16 @@ const registerReadTools = (server: McpServer, room: Room) => {
       annotations: READ_ONLY,
     },
     ({ query }) => read({ kind: 'search', query }),
+  );
+  server.registerTool(
+    'read_retrievals',
+    {
+      title: 'Read retrievals',
+      description:
+        'How the person used what the planner showed them. For search: how often they opened a result, at what rank, R(t) by week, and recent searches they opened nothing from. For the review panel: how many of the discussions shown they answered. For packets: by the agent’s confidence, and by quoted or inferred values, how many suggestions they accepted, declined or put off. Only the person’s devices record decisions and retrievals.',
+      annotations: READ_ONLY,
+    },
+    () => runRoomCall(() => room.readRetrievals()),
   );
 };
 
@@ -227,6 +238,7 @@ const createServer = (room: Room): McpServer => {
   registerReadTools(server, room);
   registerBlockTools(server, room);
   registerPageTools(server, room);
+  registerDiscussionTools(server, room);
   return server;
 };
 

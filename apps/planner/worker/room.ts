@@ -2,16 +2,28 @@
 // (EPIC.md Phase 2). Its WebSockets use hibernation, so an idle PlannerRoom costs nothing. The replies
 // are computed in log.ts and the storage is in sqlite.ts. The MCP server (mcp.ts) also reads and edits
 // the planner through the PlannerRoom; each agent edit is appended to the log as one event and sent to
-// every connected device.
+// every connected device. Discussions (src/discussion) take the same path: an agent's discussion or
+// comment is checked against the projection, appended as one event, and sent to every device. What
+// the person's devices showed and opened (src/retrieval) is read from the log by read_retrievals.
 
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
 import { applyEdit, type Edit } from '../src/agent/edits';
 import { renderView, type View } from '../src/agent/read';
+import {
+  applyDiscussionChange,
+  renderDiscussionView,
+  type DiscussionChange,
+  type DiscussionView,
+} from '../src/discussion/changes';
 import { exportOf } from '../src/fabric/export';
-import { changedEvent } from '../src/log/events';
+import { provenanceOf } from '../src/fabric/provenance';
+import { changedEvent, type Attribution, type NewEvent } from '../src/log/events';
 import { diff } from '../src/log/ops';
 import { EMPTY, project, type Projection } from '../src/log/project';
+import { calibrationOf, renderCalibration } from '../src/discussion/calibration';
+import { measuresOf } from '../src/retrieval/measure';
+import { renderMeasures } from '../src/retrieval/read';
 import { toPieces } from '../src/sync/protocol';
 import { answer, append, readClientMessage, sharedEvents, type Reply, type Store } from './log';
 import { sqliteStore } from './sqlite';
@@ -60,15 +72,16 @@ const handleMessage = (
 export const AGENT_ACTOR = 'agent:claude';
 const AGENT_ORIGIN = 'mcp';
 
-/** Appends an agent edit to the log as one event and sends it to every connected device. Throws if the
- *  event is refused. */
-const appendAgentEdit = (
-  store: Store,
-  state: DurableObjectState,
-  ops: Parameters<typeof changedEvent>[2],
-  because: string,
-) => {
-  const event = changedEvent({ actor: AGENT_ACTOR, because }, new Date().toISOString(), ops);
+/** The attribution of an agent's event: `agent:claude`, or `agent:<name>` for an agent that names
+ *  itself, so several agents in one discussion can be told apart. */
+const agentAttribution = (because: string, name?: string): Attribution => ({
+  actor: name === undefined ? AGENT_ACTOR : `agent:${name}`,
+  because,
+});
+
+/** Appends an agent's event to the log and sends it to every connected device. Throws if the event is
+ *  refused. */
+const appendAgentEvent = (store: Store, state: DurableObjectState, event: NewEvent) => {
   const replies = append(store, toPieces(AGENT_ORIGIN, store.head() + 1, event));
   const refused = replies.find((reply) => reply.message.type === 'refused');
   if (refused?.message.type === 'refused') throw new Error(refused.message.reason);
@@ -127,13 +140,61 @@ export class PlannerRoom extends DurableObject<Env> {
     const before = this.currentDocument();
     const result = applyEdit(before, edit, () => crypto.randomUUID());
     const ops = diff(before, result.document);
-    if (ops.length > 0) appendAgentEdit(this.store, this.ctx, ops, reason);
+    const now = new Date().toISOString();
+    if (ops.length > 0)
+      appendAgentEvent(this.store, this.ctx, changedEvent(agentAttribution(reason), now, ops));
     return result.summary;
   }
 
-  private currentDocument(): Readonly<Record<string, unknown>> {
+  /** Renders a view of the schemas and discussions for the MCP server (src/discussion/changes.ts). */
+  readDiscussions(view: DiscussionView): string {
+    const document = this.currentDocument();
+    const provenance = () => provenanceOf(sharedEvents(this.store));
+    const now = new Date().toISOString();
+    return renderDiscussionView(document, this.projection.discussions, provenance, view, now);
+  }
+
+  /** Renders how what the person's devices showed was used, read from the whole log
+   *  (src/retrieval/measure.ts). */
+  readRetrievals(): string {
+    const events = sharedEvents(this.store);
+    const calibration = calibrationOf(this.currentProjection().discussions);
+    return [
+      renderMeasures(measuresOf(events, provenanceOf(events))),
+      '',
+      renderCalibration(calibration),
+    ].join('\n');
+  }
+
+  /** Checks an agent's discussion change, appends its events to the log, and returns its summary. */
+  discuss(change: DiscussionChange, reason: string, agent?: string): string {
+    const document = this.currentDocument();
+    const now = new Date().toISOString();
+    const newId = () => crypto.randomUUID();
+    const who = agentAttribution(reason, agent);
+    const result = applyDiscussionChange(
+      document,
+      this.projection.discussions,
+      change,
+      who,
+      now,
+      newId,
+    );
+    result.events.forEach((event) => {
+      appendAgentEvent(this.store, this.ctx, event);
+    });
+    return result.summary;
+  }
+
+  /** Advances the cached projection to the end of the shared log and returns it. */
+  private currentProjection(): Projection {
     this.projection = project(sharedEvents(this.store, this.projection.step), this.projection);
-    const { document } = this.projection;
+    return this.projection;
+  }
+
+  /** Advances the cached projection to the end of the shared log and returns its document. */
+  private currentDocument(): Readonly<Record<string, unknown>> {
+    const { document } = this.currentProjection();
     if (document === undefined)
       throw new Error('The planner has not been opened on any device yet.');
     return document;

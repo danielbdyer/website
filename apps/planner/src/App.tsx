@@ -8,6 +8,7 @@ import { ListView } from './components/ListView'
 import { ArchiveView } from './components/ArchiveView'
 import { WeekCelebration } from './components/WeekCelebration'
 import { ReviewView } from './components/ReviewView'
+import { DiscussionPanel } from './components/discussion/DiscussionPanel'
 import { CommandPalette } from './components/CommandPalette'
 import { FormatToolbar } from './components/FormatToolbar'
 import { SelectionBar } from './components/SelectionBar'
@@ -84,6 +85,7 @@ export default function App() {
       <SelectionBar />
       <Marquee />
       <ReviewView />
+      <DiscussionPanel />
       <Toast />
       <WeekCelebration />
       <CommandPalette />

@@ -82,7 +82,8 @@ When a decision genuinely isn't yet made — "sit with it" is a legitimate answe
 1. **Update `SPECIFICATION_MAP.md`** — both the prose entry in the layer section and the row in the Current State table.
 2. **Verify nothing else broke.** `pnpm exec tsc -b`, `pnpm test --run`, `pnpm exec eslint src/`. A spec can't break the code, but the spec may name a code pattern — if so, verify the pattern is accurate.
 3. **Check the draft bracket convention.** If your spec describes a surface that currently renders `[bracketed]` placeholder copy, make sure the spec accommodates that state rather than describing only the eventual copy.
-4. **Commit with a message that names the spec's purpose and layer.**
+4. **Run `pnpm prose`** and read each line it lists against AGENTS.md directive 19. An em dash in a spec can stay if it is rare and deliberate; the other phrasings usually want a plainer sentence.
+5. **Commit with a message that names the spec's purpose and layer.**
 
 ## Writing about code the spec describes
 

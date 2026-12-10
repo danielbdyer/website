@@ -3,6 +3,7 @@ import { Component, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
+import { startRecording } from './app/recording'
 import { onRemoteChange, storage } from './storage'
 import { migrate, rolloverIfNeeded } from './week'
 import { defaultData, useStore } from './store'
@@ -71,6 +72,8 @@ async function boot() {
   onRemoteChange((remote) => {
     useStore.getState().houseKeep(rolloverIfNeeded(migrate(remote)))
   })
+  // From here, what search and the review panel show and what the person opens is recorded (EPIC.md Phase 5).
+  startRecording()
 
   // The app used to be a PWA. A device that still carries its service worker would keep serving the build
   // it precached, so any registration left behind is removed and its caches emptied. public/sw.js does the

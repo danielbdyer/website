@@ -4,7 +4,14 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { AppData } from '../types';
 import { logAdapter, type PlannerStorage } from './adapter';
-import { parsePlannerEvent } from './events';
+import {
+  changedEvent,
+  discussionDecidedEvent,
+  draftedEvent,
+  retrievalSurfacedEvent,
+  discussionOpenedEvent,
+  parsePlannerEvent,
+} from './events';
 import { openLog } from './idb';
 import { project } from './project';
 
@@ -113,6 +120,28 @@ describe('the log adapter', () => {
     expect(() => parsePlannerEvent({ ...last, because: undefined })).toThrow(/INV-FAB-011/);
   });
 
+  it('records what was shown without changing the planner, and refuses other events', async () => {
+    const factory = fresh();
+    const storage = logAdapter(openTestLog(factory));
+    await storage.load();
+    await storage.save(planner(''));
+    await storage.record((who, at) =>
+      retrievalSurfacedEvent(who, at, {
+        id: 'r1',
+        shownIn: 'search',
+        query: 'cello',
+        candidates: [],
+      }),
+    );
+    await expect(
+      storage.record((who, at) => draftedEvent(who, at, 'week:mon', 'x')),
+    ).rejects.toThrow(/not a retrieval or an opening/);
+    const events = await storage.exportLog();
+    expect(events.at(-1)).toMatchObject({ kind: 'retrieval.surfaced', actor: 'author:danny' });
+    const reopened = logAdapter(openTestLog(factory));
+    expect(await reopened.load()).toEqual(planner(''));
+  });
+
   it('calls onPersisted with each step once it is committed', async () => {
     const steps: number[] = [];
     const storage = logAdapter(openTestLog(fresh()), {
@@ -145,6 +174,41 @@ describe('the log adapter', () => {
         },
       ),
       { numRuns: 25 },
+    );
+  });
+
+  it('keeps discussions separate from the document, through a checkpoint and a reload', async () => {
+    const factory = fresh();
+    const heard: number[] = [];
+    const storage = logAdapter(openTestLog(factory), {
+      checkpointEvery: 1,
+      onDiscussions: (state) => heard.push(Object.keys(state.discussions).length),
+    });
+    await storage.load();
+    await storage.save(planner('Call Mom'));
+    const comment = {
+      id: 'c1',
+      text: 'Who?',
+      suggestions: [{ id: 's1', block: 'a', tag: 'person', values: {} }],
+    };
+    const opening = {
+      discussion: 'd1',
+      schema: 'v0',
+      anchors: [{ block: 'a', quote: 'Call Mom' }],
+      comment,
+    };
+    await storage.as({ actor: 'agent:claude', because: 'A test.' }, () =>
+      storage.discuss((who, at) => discussionOpenedEvent(who, at, opening)),
+    );
+    await storage.discuss((who, at) => discussionDecidedEvent(who, at, 'd1', 's1', 'accepted'));
+    expect(heard).toEqual([1, 1]);
+    const reopened = logAdapter(openTestLog(factory));
+    expect(await reopened.load()).toEqual(planner('Call Mom'));
+    expect(reopened.discussions().discussions.d1?.decisions).toMatchObject([
+      { suggestion: 's1', kind: 'accepted', by: 'author:danny' },
+    ]);
+    await expect(storage.discuss((who, at) => changedEvent(who, at, []))).rejects.toThrow(
+      /not a discussion event/,
     );
   });
 });

@@ -52,7 +52,14 @@ export const toShareable = (event: NewEvent): NewEvent | undefined => {
       const ops = event.payload.ops.flatMap(shareableOp);
       return ops.length === 0 ? undefined : { ...event, payload: { ops } };
     }
-    case 'planner.drafted': {
+    case 'planner.drafted':
+    case 'schema.defined':
+    case 'schema.chosen':
+    case 'discussion.opened':
+    case 'discussion.commented':
+    case 'discussion.decided':
+    case 'retrieval.surfaced':
+    case 'planner.opened': {
       return event;
     }
   }

@@ -170,3 +170,133 @@ Auth is an OAuth 2.1 server in the Worker (`@cloudflare/workers-oauth-provider`)
 - *Instructions that describe the user's context.* Rejected by Danny (2026-12-09). The instructions describe the data model; an agent reads the planner for content.
 
 **Reopens when.** The planner gains typed blocks with fields (Tana-style supertags) that an agent should discover; the instructions are then rendered from the live schema. Or Danny wants to undo an agent edit from Claude, which needs an undo tool.
+
+## D-011 · Discussions as separate events in the planner's log
+
+**Decision.** Agents read what Danny writes through a schema and open discussions about it; Danny decides. The planner's log gains five event kinds, separate from the planner document, which they never change:
+
+- `schema.defined`: a schema, with its id, the schema it came from, a note, its tags (each with fields) and its prompts. Anyone can define one; one an agent defines is used only once Danny chooses it.
+- `schema.chosen`: the schema in use. Only Danny.
+- `discussion.opened`: a discussion, with its id, the schema it reads with, its anchors (the blocks it is about, by id, with the text quoted) and its first comment.
+- `discussion.commented`: a comment, with its text and any suggestions. A suggestion proposes one tag from the discussion's schema, with values for its fields, for one anchored block.
+- `discussion.decided`: Danny's decision on one suggestion: accepted, declined or later. Only Danny. A later decision on the same suggestion replaces the earlier one in the projection, and both stay in the log.
+
+The schema is data. The code that checks, folds and shows discussions (`apps/planner/src/discussion/`) never names a tag; it checks a suggestion against the schema its discussion was opened with. A starter schema, `v0`, is defined in code and used until Danny chooses another. Prompts are templates whose variables the planner fills from what is around a block; the variables are a fixed list in code, and a schema whose prompts use another is refused. The agent does the reasoning, through the MCP server's new tools (`read_schema`, `fill_prompt`, `list_new_blocks`, `read_discussions`, `open_discussion`, `add_comment`, `define_schema`). The Worker checks, stores and serves. Danny decides and replies in the planner's review panel, which shows at most three discussions at a time and never one that has waited fourteen days without an answer.
+
+**Because.** Danny's direction on 2026-12-10: agents "decompose meaning" in what he writes and ask him follow-up questions, with him "the keeper of the notes as a final arbitration point"; the entity model "should shift under me," and its variants can be compared. And his choice of how to get there: "the progression of close-enough scaffolding can be how we iterate forward and refine," with machinery that exists "in a completely orthogonal way from the lens and schema." So what he wrote, what an agent thinks it means, and what he decided are three separate things in the log. A decision can't be read back out of a change to a block, and comparing two schemas needs to read decisions. EPIC.md held event kinds beyond the generic change until something needed them, and this does. Discussions point at block ids, not at tags, so two schemas that read the same block point at the same id and can be compared. Decisions by Danny alone are enforced at the event schema (INV-PLN-009), as the fabric enforces a `because` (D-002). "Discussion" is Danny's word, chosen over "annotation".
+
+**Alternatives.**
+
+- *Discussions inside the planner document, changed by `planner.changed` ops.* Rejected: a decision would be an op on a path, and its meaning would have to be read back out of the path. Every change from the panel would also go through Sarah's store, which is not yet at the house's bar.
+- *Agents apply tags to blocks directly, as D-010's edits do.* Rejected: an interpretation Danny did not ask for waits for his decision. Errands he asks for stay direct; D-010 is unchanged.
+- *Tags as code, a TypeScript type per tag.* Rejected: a schema change would be a deploy, and two schemas could not be held side by side.
+- *A model call inside the Worker that reads each new block.* Rejected for now: the session is the only reasoner (AGENTS.md directive 5), and the Worker would need an API key. Held in EPIC.md.
+- *Hand-run discussions in a Claude project for two weeks before building.* Proposed by the session and rejected by Danny: the readings and decisions would stay in chat, and a later schema would have nothing to be compared against.
+- *"Annotation" as the name.* Rejected by Danny for "discussion".
+
+**Reopens when.** Comparing two schemas over the same blocks needs more than anchors and decisions; or Danny wants a reader that runs without a session.
+
+## D-012 · Recording what the planner shows from memory and what the person opens
+
+**Decision.** The planner's log gains two event kinds, separate from the planner document and from discussions, which they never change:
+
+- `retrieval.surfaced`: what the planner showed the person from memory, with an id, where it was shown (`search` or `review`), the query for search, and the candidates in the order shown. Search records once each time the palette is used, when it closes after something was typed or when a result is chosen; its candidates are the blocks, pages, archived weeks and tasks it listed, never its commands. The review panel records when it opens, naming the discussions it shows.
+- `planner.opened`: the person opened a page, an archived week, or a result from search. An opening from search names its retrieval.
+
+Only the person writes either one; an event of these kinds by any other actor is refused at the event schema, as decisions are (INV-PLN-015, D-011). A use is never written. It is read from later events. An opening that names a retrieval and one of its candidates is a use, and so is the person's decision or reply in a discussion the panel showed, made before the panel next opens. The measures are a pure fold over the log (`apps/planner/src/retrieval/measure.ts`), and agents read them through the MCP tool `read_retrievals`.
+
+**Because.** Danny asked on 2026-12-10 for the primitives of this medium at scale, defined well enough that experiments can run on top of them, and approved recording these first. Five of the seven primitives were already in the log (block, anchor, comment and suggestion, decision, schema). The other two, what was shown and what was used, can't be recovered later: what search listed on a given day is gone once the screen changes. Every experiment the planner might run later (replaying a schema over past blocks, comparing two rankings) is scored against what Danny was shown and what he did next, so the record has to start before the experiments do. This is D-001 for the planner: the instrument before the feature. The event kind and its fields follow the fabric's (`retrieval.surfaced`, INV-FAB-010) and its rule that use is read from later acts and never declared.
+
+A candidate has no rank field, as the fabric's does. Its rank is its place in the list, so a rank can't disagree with the order.
+
+**Alternatives.**
+
+- *Record every view, scroll and keystroke.* Rejected: most of it says nothing about what memory gave back. It would also fill the log faster than writing does. Openings are recorded; scrolling and typing are not.
+- *A separate analytics store outside the log.* Rejected: it would need its own sync and its own export. The fabric could not read it as it reads the rest of the log.
+- *A `used` event the planner writes when it decides something was used.* Rejected: a use is the person's later act, already in the log or written as an opening. An event that says "used" would be the planner's guess written down as fact. D-001 made the same choice for the fabric.
+- *Derive what was shown later, by running search again over an old planner.* Rejected: search's ranking will change. The review panel's choice depends on the time and on what was waiting. A rerun shows what search would show now.
+- *Design the experiments first.* Rejected: they need the data this records, and nothing records it yet.
+- *Record each query while it is typed.* Rejected: it puts an append on the typing path of the palette for little gain. The query search closes on is recorded; the ones before it are held (EPIC.md).
+- *"Offer" as the name.* Proposed in the session and dropped: the fabric already calls this a retrieval (AGENTS.md directive 12).
+
+**Reopens when.** A measure needs a use that opening, deciding and replying don't show; or the log grows faster from retrievals than from writing.
+
+## D-013 · Danny's answers on what the earlier versions add
+
+**Decision.** On 2026-12-10 Danny answered the questions that reading `living-graph`, `dyerverse` and `cathedrals` raised (`apps/planner/EPIC.md`, "What the earlier versions add"):
+
+- **The 35 types of his 2025 entity model come in, all of them** ("We can bring in the 35 types"). They go to his planner as one schema through `define_schema`, and live in its log, not in git.
+- **A tag is not a node, for now** ("since that seems like something that could be added later").
+- **Task lists and calendars stay.** `living-graph`'s Article VII, which leaves them out, is not followed.
+- **`cathedrals` Decision 23 is dropped** ("in favor of the other two"). Its rule was that attention is never stored. The fabric (INV-FAB-010) and the planner (D-012) record what was shown and what was opened.
+- **The time Danny spends with something he opened may count as his use of it**, for his own analysis ("Either is fine for me"). Nothing records it yet; it is held in the epic. The house's refusal of reading time and session length as metrics on people still holds for the site and its visitors.
+- **Table and bulk views wait** ("It's not necessarily important to worry about the table views right now").
+
+**Because.** Danny asked for the earlier versions at full volume, expecting his direction where they converge, and the choices where they disagreed with the planner or the house were his to make. The refusal of reading time was written about measuring people. Here the person measured is the one asking, for his own reading of his own use.
+
+**Alternatives.**
+
+- *Pick a few of the 35 types first.* He chose all of them. A schema is data, so a later one can drop any type.
+- *Commit the types to the code as a second starter schema.* Not done: `dyerverse` is private, this repository is public, and `DYERVERSE.md` leaves the visibility of the lineage's documents to Danny's word.
+- *Keep Decision 23.* Rejected: use can't be measured without recording what was shown.
+
+**Reopens when.** Danny wants the types in the code; a tag needs a page of its own; or a measure needs the time spent.
+
+## D-014 · Agents tend Danny's meaning graph on his behalf
+
+**Decision.** On 2026-12-10, reading the first suggestions in the planner's review panel, Danny said what the planner's agents and its MCP server are for. His words, in the order he wrote them:
+
+1. "I think the proposals need to be in more or less human readable and natural sentences, but we can tell the agent to come up with that on the fly perhaps. Right now it's harder to parse JSON proposals as an end user."
+2. "Ah, I meant something more like 'It sounds like in a meta sense you are wanting to begin a morning practice, so that you can design it. Is that about right?' Or similar. That which is inherently representative of the semantic shape of what's being suggested, but made human readable by an LLM doing its best to represent the complete state in an unstilted yet robust way."
+3. "Yes, but in a sense, it can't just parrot back the input, but instead move it forward in some degree, inclusive of asking for the missing field(s) of the proposed entity/entities that would best result in its being amenable to continued synthesis and transformation and transmutation into further insights. This can also query the surrounding context for ideas on how to interlink it as well as lexical similarity nearby."
+4. "This is the advanced part I think only we can pull off"
+5. "It's not always going to be just one entity but may be several entities that best move the meaning or the thrust forward. And those entities may only be of partial completeness. So it is imperative to have ease and dexterity in gaining queriable context mid-response/mid-workflow to best benefit the agent's understanding of the end user's share and the treatment that could be extended to it vis-a-vis various other goals and contexts aligned therein in the system."
+6. "The whole idea is to create an interface for the graph to help the agent to be as advanced with maintaining it on behalf of the user as possible, inclusive of hygiene and deduplication and continuous improvement over time as a cyclic property of its tilling of the soil. The stimulation, invigoration, digesting, composting, exhuming of new meaning can be a continuous yet very grounded and embodied process, and the agent and the MCP of the app represent a federated senatorial surface for representational commitment to the user's meaning overall."
+7. On seeing six suggestions with a sentence each: "I like somewhere between the second and third group of examples in that screenshot, but none of them completely hit for me 100%. I'd prefer a single robust agent interpretation than six competing ones."
+8. "You're okay to propose multiple competing sentence suggestions if you like if it's complex but I'd say I'd prefer quality over quantity." And: "I'd be interested in looking into @tobilu/qmd for the local and cloud processing of the embeddings for the search as well." And: "It could be an enhancement for Claude Code cloud or desktop sessions though, right? That way it could be progressive optimization."
+9. "Good, but you'd have to realize that it needs to be almost automatic. I'd say the agent should get better and better over time at predicting a likely outcome and then be able to move forward independently on high leverage and high confidence changes, only escalating when it is at a certain threshold of confidence or or sensitivity or what have you and they want to feel sure it would be right if they added it. Basically any new connections or inferences or information. If it's well-founded I would want to approve less and less of it over time based on the hit rate and the correlation with the confidence score."
+10. "Also I notice that we're proposing a state here - I would say it would be great if the agent could determine interlinked entities that reference one another or each other and represent that semi-visually so it's easily understood and accepted"
+11. On seeing one reading written as prose: "Hmm, this is still super clause heavy - what do you feel is the ideal strategy for rapid intake of this shape of data?" And, on the shorthand the agent proposed: "This short hand is pretty fascinating. What do you need to tell other agents to remember this and do it like masters every time without memorizing syntax?"
+12. "Yes, absolutely. Let's continue to optimize for dexterity of transitions across a boundary - the laminar flow of predicting or otherwise heuristically determining what an end user would consider a consent required flow is the primary friction point to be solved for. In other words how can we make the shape of the hop in the step after this one be noticed, turned into a unit, and optimized for? This sort of packet-based process may be beneficial to chunking or otherwise parallelizing/serializing larger amounts of contribution without having processing issues."
+13. On the suggestions that ended the packets work: "Fuck yeah, this is great. All of these look good on your suggestions, let's keep implementing. I'm willing to interact with it whenever, but let's set up a loop where I can do so from here and you can forward its responses in a headless way that I can send back commands via a question-with-choices rich element"
+14. On the first round of that loop, which asked him about sample entries an agent had made: "Sorry this is unhelpful for me. Why are you asking? I should be the one pushing in with test data and having it be parsed"
+15. On the first long text he sent to be read, which held a decision no tag fit: "If you need more entities or more fields the constant process should be an agent can propose them and add them. Great - let's add the Decision type then."
+16. On answering that text's first packets from a session, where three answers took a packet and said more: "You're welcome to modify the process flow and API surface to make it easier for me to do this sort of "yes-and" feedback across many parallel distinctions. Also if there's a way you don't have to ferry around UUIDs that may be preferential for this particular format, which should be supported as a first class citizen."
+17. On reading that text one paragraph per discussion: "Something that I'm aware of is that while a distinct node or paragraph may serve well as a chunking device, it may also be useful to create hierarchy or inbuilt wiki link references so that agents don't necessarily need to measure paragraphs by discussion. They are welcome to combine related paragraphs into a composite set of points that ideally are hierarchically organized so that the descendent points are made relevant by the root and its leaf nodes. This is a precursor to rewriting or continuously evolving the nodes inside the tree as having tags perhaps, upgrading them from text. Remember, the Tana model is the gold star/North Star here."
+18. On how a tree reaches him: "We may not be able to send over whole trees over question and answer rich cards. I'd recommend coming up with a maximum number of points that can semantically be used for my approval and doing smaller batches that way that are more quickly parseable/approvable and which don't gate each other. You could submit in bulk and then have a deterministic engine break down the reviewable packets."
+19. Answering the first tree, on where a point sits: "I would imagine that the initialized place of any given node would be where it would stay, but in theory we could e.g. move out [a branch] to its own root node depending upon ongoing importance. This is an important clarification and epistemic point for the system to handle." The branch he named is left out here, because it belongs to his private writing.
+20. On that move, once the tree was whole: "Tana would typically leave a reference in place so it jumplinks visually but move the actual node location itself - can we work on that?"
+
+He asked for these to be kept, with the agent's reflections, as "of critical importance to our codebase's future."
+
+**The agent's reading, for Danny to correct.**
+
+- The planner is not a store he fills and searches. It holds his meaning, and agents tend it for him over time, in cycles: turning over what is there, letting some of it break down, bringing older writing back up next to new. Hygiene and deduplication are part of that tending. They are how raw entries become meaning, not cleanup done apart from it.
+- The agents represent him. They speak for his meaning inside the system, and speak back to him about what they understood. There are many of them (a Claude Code session, a coach, later a reader on a schedule), coming in through more than one way (the screens, MCP, later WebMCP), all writing to one log. They deliberate and propose; he holds the vote. Only he decides on a suggestion or chooses a schema (INV-PLN-009), and discussions never change what he wrote (INV-PLN-011).
+- A representative has to show its understanding so it can be checked. It speaks with one voice. An agent's comment is its one reading of what he wrote: what it understood, in his terms, with everything it would record. The suggestions are the parts of that reading.
+- A good proposal moves the meaning forward. It asks for what would let an entity connect and grow. It looks at the rest of the graph while it thinks. One block can give several entities, each partial at first.
+- Grounded and embodied means the cycle runs at the pace of his life and his answers. It never produces more than he can read. The review panel's limit of three discussions (INV-PLN-012) is that pace in code.
+- The friction is at the boundary, where something an agent made asks for his consent. The step across it should be one unit, a packet, that he can take in at a glance and decide in one move: his own words marked, the parts as chips, the links drawn, the guesses set apart. Because it is a unit, each crossing can be counted. The counts say which crossings need him and which, in time, need not.
+
+**What this commits the code to.** Every later step of the planner keeps these:
+
+1. *Agents earn autonomy.* At first every change an agent makes to the meaning graph (a tag, a field, a link, a merge, a retirement) comes to Danny as a suggestion he accepts, declines or puts off. Each suggestion carries the agent's confidence. The planner measures how often he accepts at each confidence. As that hit rate shows an agent's confidence can be trusted, the agent applies well-founded, high-confidence changes itself, recorded as its own with a reason. He can undo any of them. Below his threshold, and for anything sensitive whatever the confidence, it still asks. The threshold and what counts as sensitive are his. His writing stays as he wrote it.
+2. *Every proposal is one packet that shows its understanding and moves the meaning forward:* the parts it would record, each value tied to the words of his it came from or marked as inferred, the links between the parts and to what already exists, the agent's confidence in each part, and at most one short question (EPIC.md Phase 4, "Packets"). The planner draws the packet, the same way for the agent and for him, so the shape of the reading can be taken in at a glance. Agents return structure and do not write the reading as prose.
+3. *The graph is easy for an agent to read mid-thought.* Reading tools are read-only and cheap to call many times in one pass: `find_related`, `fill_prompt`, `read_discussions`, `search`, and the reading tools the node page will add.
+4. *Many agents, one record.* Each agent writes under its own name with a reason, into the one log. What any agent did can be read back.
+5. *Tending is a cycle.* Hygiene, merging duplicates, returning to declined or faded suggestions, and bringing old blocks back next to new ones all arrive as the same kind of proposal, at a pace his answers set.
+6. *Tending is judged by what comes back to Danny:* whether he answers, whether he opens what was shown, whether older writing comes back into use (R(t), D-012). The number of entities in the graph is not the measure.
+
+**Because.** Danny named the purpose of the whole extension. The steps after Phase 5 (nodes, types, tables, one set of tools) serve it, and these commitments keep each of them pointed at it.
+
+**Alternatives.**
+
+- *Agents change the graph directly, with an undo.* Faster, but the graph would then hold the agents' reading instead of his, and he would audit their work instead of deciding.
+- *A process that tends in the background without asking, from the start.* It would act before anything showed its judgment could be trusted. Autonomy comes from the measured hit rate, and grows with it.
+- *Similarity by meaning, through embeddings, from the start.* Shared words come first (`src/discussion/related.ts`), to see what they miss. Danny named qmd to look into, run in the agent's session as an enhancement over `find_related`; it is held in EPIC.md Phase 4.
+
+**Built so far (2026-12-10).** Packets: parts with quotes and a confidence, links found by name, the drawing returned to the agent and shown in the panel, parts that start ticked with one key to answer, and calibration by confidence in `read_retrievals`. A relay that carries the review into a session and his answers back, as a device of his. Schemas that only add tags, fields or prompts are in use as soon as an agent defines them; the first adds a Decision tag. Discussions have numbers, and one answer sheet answers many packets: a part can be revised with his words, a part with the name of one he has updates it, and a follow-up can bring in another paragraph. Trees: points that sit under other points, plain points with no tag, `[[Name]]` links in text, and points that gather words from several paragraphs. An agent proposes a whole tree in one call. The planner cuts it into packets of at most five points that don't wait on one another. A point stays where it was placed until he moves it. An update can move a branch to the top, and a move leaves a reference in the old place. The `{related}` prompt variable and the `find_related` tool; each suggestion's empty fields in `read_discussions`. Held in EPIC.md are a reader that runs on a schedule (the cycle itself), merge suggestions (step 4), and a way to bring back declined or faded suggestions when new writing relates to them.
+
+**Reopens when.** The measures show the tending returns nothing to him, or an agent's applied changes are undone more often than its confidence said they would be.
+
+**What changes with earned autonomy.** INV-PLN-009 says only the person decides. When agents apply changes themselves, an applied change becomes an event of its own kind, by the agent, which Danny can undo; it is never a decision in his name. INV-PLN-009 then reads: only the person decides on a suggestion or chooses a schema, and an agent applies a change only within the threshold he set. That amendment goes in with the code that applies changes, not before.

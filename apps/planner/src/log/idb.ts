@@ -6,7 +6,7 @@
 
 import type { SharedEvent } from '../sync/protocol';
 import type { PlannerEvent, NewEvent } from './events';
-import type { Projection } from './project';
+import { completeProjection, type Projection } from './project';
 
 /** Which checkpoint: this device's own log, or the shared log. */
 export type CheckpointKey = 'latest' | 'shared';
@@ -112,7 +112,8 @@ const storeOf = (db: IDBDatabase): LogStore => ({
   },
   readCheckpoint: async (key = 'latest') => {
     const found: unknown = await read(db, CHECKPOINTS, (store) => store.get(key));
-    return (found ?? undefined) as Projection | undefined;
+    // A checkpoint written before discussions existed has no `discussions`.
+    return found === undefined || found === null ? undefined : completeProjection(found);
   },
   writeCheckpoint: (projection, key = 'latest') =>
     writeStore(db, CHECKPOINTS, (store) => store.put(projection, key)),

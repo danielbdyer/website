@@ -18,6 +18,7 @@ export type IconName =
   | 'search'
   | 'chevron'
   | 'book'
+  | 'discuss'
   | 'sparkles';
 
 /** What each icon draws, inside the shared 16px frame. */
@@ -113,6 +114,12 @@ export const GLYPHS: Record<IconName, ReactNode> = {
     </>
   ),
   chevron: <path d="M6 3.5 10.5 8 6 12.5" />,
+  discuss: (
+    <>
+      <path d="M2.5 3.5h7a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H6l-2.5 2v-2h-1a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z" />
+      <path d="M12.5 6.5h1a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1h-.5v1.8l-2.2-1.8H8.5" />
+    </>
+  ),
   book: (
     <>
       <path d="M2.5 3.2A1.2 1.2 0 0 1 3.7 2H8v11.5H3.7a1.2 1.2 0 0 1-1.2-1.2z" />

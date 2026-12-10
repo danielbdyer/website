@@ -66,6 +66,11 @@ words:
   - garden
   - study
   - spanda
+  # Danny's own spellings, kept as he wrote them in quotations (DECISIONS.md D-014)
+  - approvable
+  - jumplinks
+  - queriable
+  - unstilted
   # The fabric's vocabulary (FABRIC.md)
   - permissioned
   - replayable
@@ -156,6 +161,9 @@ words:
   - supabase
   - webmcp
   - workback
+  - untick
+  - unticked
+  - unticks
   # The planner's MCP server (DECISIONS.md D-010): libraries and terms it names
   - cfworker
   - Cimd
@@ -164,6 +172,8 @@ words:
   - supertags
   - Supertags
   - Workflowy
+  - outliner
+  - DSPY
   # The planner's Worker (apps/planner/worker): SQL, headers and hosts it names
   - AUTOINCREMENT
   - cloudflareaccess

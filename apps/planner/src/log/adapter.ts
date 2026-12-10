@@ -3,8 +3,14 @@
 // as one event, so a keystroke costs the size of the keystroke. Loading starts from the last checkpoint
 // and applies the events after it. A planner saved by the old storage is imported as the log's first
 // event. Once the planner is shared (src/sync), loading and changes from the server go through the
-// sync, and each event written is passed to the sync as it is appended.
+// sync, and each event written is passed to the sync as it is appended. Discussions are folded separately
+// from the document (src/discussion); the person's decisions and replies are appended through `discuss`.
+// What the planner showed and what the person opened are appended through `record`, and change neither
+// (src/retrieval).
 
+import { EMPTY_DISCUSSIONS, foldDiscussion, isDiscussionEvent } from '../discussion/fold';
+import { isShownOrOpened } from '../retrieval/events';
+import type { DiscussionState } from '../discussion/types';
 import type { DeviceView, SyncPort } from '../sync/client';
 import type { AppData } from '../types';
 import {
@@ -35,6 +41,14 @@ export interface LogAdapter extends PlannerStorage {
   readonly as: <T>(who: Attribution, act: () => T) => T;
   /** Returns every event in the log, in order. */
   readonly exportLog: () => Promise<readonly PlannerEvent[]>;
+  /** Returns the schemas and discussions as this device last knew them. */
+  readonly discussions: () => DiscussionState;
+  /** Appends a discussion event that `write` makes, such as the person's decision, and applies it at
+   *  once. An event of another kind is refused. */
+  readonly discuss: (write: (who: Attribution, at: string) => NewEvent) => Promise<void>;
+  /** Appends what the planner showed or what the person opened, which `write` makes. It changes
+   *  neither the planner nor its discussions. An event of another kind is refused. */
+  readonly record: (write: (who: Attribution, at: string) => NewEvent) => Promise<void>;
 }
 
 export interface LogOptions {
@@ -51,12 +65,15 @@ export interface LogOptions {
   readonly sync?: SyncPort;
   /** Called with the planner whenever a change is received from the server. */
   readonly onRemote?: (data: AppData) => void;
+  /** Called with the schemas and discussions whenever they change. */
+  readonly onDiscussions?: (state: DiscussionState) => void;
 }
 
 interface State {
   log: LogStore | undefined;
   last: AppData | undefined;
   drafts: Readonly<Record<string, string>>;
+  discussions: DiscussionState;
   committed: number;
   pending: number;
   sinceCheckpoint: number;
@@ -79,6 +96,7 @@ interface Context {
   readonly onPersisted: ((step: number) => void) | undefined;
   readonly sync: SyncPort | undefined;
   readonly onRemote: ((data: AppData) => void) | undefined;
+  readonly onDiscussions: ((state: DiscussionState) => void) | undefined;
 }
 
 const RUNTIME: Attribution = { actor: 'runtime' };
@@ -92,6 +110,7 @@ const checkpoint = async (context: Context, log: LogStore): Promise<void> => {
   await log.writeCheckpoint({
     document: { ...state.last },
     drafts: state.drafts,
+    discussions: state.discussions,
     step: state.committed,
   });
 };
@@ -135,11 +154,20 @@ const tryOpenLog = async (opening: Promise<LogStore>): Promise<LogStore | undefi
   }
 };
 
+/** Keeps the schemas and discussions and tells the listener, if they changed. */
+const setDiscussions = (context: Context, discussions: DiscussionState): void => {
+  const { state } = context;
+  if (state.discussions === discussions) return;
+  state.discussions = discussions;
+  context.onDiscussions?.(discussions);
+};
+
 const loadProjection = (context: Context, projection: Projection): AppData | null => {
   const { state } = context;
   state.last = toAppData(projection.document);
   state.drafts = projection.drafts;
   state.committed = projection.step;
+  setDiscussions(context, projection.discussions);
   return state.last ?? null;
 };
 
@@ -151,6 +179,7 @@ const toAppData = (document: Projection['document']): AppData | undefined =>
 /** Applies a planner received from the server, so the next save is diffed against it. */
 const applyRemote = (context: Context, shown: DeviceView): void => {
   const { state } = context;
+  setDiscussions(context, shown.discussions);
   const data = toAppData(shown.document);
   if (data === undefined) return;
   state.last = data;
@@ -173,6 +202,7 @@ const fromSync = async (
   state.last = toAppData(shown.document);
   state.drafts = shown.drafts;
   state.committed = projection.step;
+  setDiscussions(context, shown.discussions);
   return state.last ?? null;
 };
 
@@ -221,6 +251,25 @@ const saveDraft = async (context: Context, place: string, text: string): Promise
   await append(context, draftedEvent(state.who, context.now(), place, text));
 };
 
+const discuss = async (
+  context: Context,
+  write: (who: Attribution, at: string) => NewEvent,
+): Promise<void> => {
+  const event = write(context.state.who, context.now());
+  if (!isDiscussionEvent(event)) throw new Error(`${event.kind} is not a discussion event.`);
+  setDiscussions(context, foldDiscussion(context.state.discussions, event));
+  await append(context, event);
+};
+
+const record = async (
+  context: Context,
+  write: (who: Attribution, at: string) => NewEvent,
+): Promise<void> => {
+  const event = write(context.state.who, context.now());
+  if (!isShownOrOpened(event)) throw new Error(`${event.kind} is not a retrieval or an opening.`);
+  await append(context, event);
+};
+
 const withAttribution = <T>(context: Context, who: Attribution, act: () => T): T => {
   const { state } = context;
   const before = state.who;
@@ -245,6 +294,7 @@ export const logAdapter = (opening: Promise<LogStore>, options: LogOptions = {})
       log: undefined,
       last: undefined,
       drafts: {},
+      discussions: EMPTY_DISCUSSIONS,
       committed: 0,
       pending: 0,
       sinceCheckpoint: 0,
@@ -259,6 +309,7 @@ export const logAdapter = (opening: Promise<LogStore>, options: LogOptions = {})
     onPersisted: options.onPersisted,
     sync: options.sync,
     onRemote: options.onRemote,
+    onDiscussions: options.onDiscussions,
   };
   return {
     load: () => load(context),
@@ -267,5 +318,8 @@ export const logAdapter = (opening: Promise<LogStore>, options: LogOptions = {})
     saveDraft: (place, text) => saveDraft(context, place, text),
     as: (who, act) => withAttribution(context, who, act),
     exportLog: () => exportLog(context),
+    discussions: () => context.state.discussions,
+    discuss: (write) => discuss(context, write),
+    record: (write) => record(context, write),
   };
 };

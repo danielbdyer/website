@@ -3,3 +3,4 @@
 # its stylesheets are rewritten on purpose and held to the house's rules.
 apps/planner/**/*.css
 !apps/planner/src/house.css
+!apps/planner/src/components/discussion/*.css
