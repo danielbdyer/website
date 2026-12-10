@@ -1,7 +1,8 @@
 // End-to-end test of the MCP server against `wrangler dev` (EPIC.md Milestone 5 and Phase 4): OAuth
 // discovery, client registration, consent, token exchange, then MCP tool calls, checking that a device
-// connected to the sync receives each edit as an `agent:` event, and that a discussion an agent opens
-// is decided by the person from a device. Run by hand from the house's root, not part of planner:check:
+// connected to the sync receives each edit as an `agent:` event, that a discussion an agent opens is
+// decided by the person from a device, and that read_retrievals reads what a device recorded it showed
+// and opened (Phase 5), while a retrieval by an agent is refused. Run by hand from the house's root, not part of planner:check:
 //
 //   pnpm exec tsx apps/planner/worker/mcp.e2e.mjs
 //
@@ -14,7 +15,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { authored, discussionDecidedEvent, seededEvent } from '../src/log/events.ts';
+import {
+  authored,
+  discussionCommentedEvent,
+  discussionDecidedEvent,
+  plannerOpenedEvent,
+  retrievalSurfacedEvent,
+  seededEvent,
+} from '../src/log/events.ts';
 import { assemble, toPieces } from '../src/sync/protocol.ts';
 
 const PLANNER = path.join(import.meta.dirname, '..');
@@ -101,13 +109,14 @@ const SEED_DOCUMENT = {
   settings: {},
 };
 
-/** Connects a sync client that seeds the planner and records every shared event. */
+/** Connects a sync client that seeds the planner and records every shared event and every refusal. */
 const connectDevice = (base) =>
   new Promise((resolve, reject) => {
     const socket = new WebSocket(`${base.replace(/^http/, 'ws')}/sync`);
-    const state = { waiting: [], whole: [] };
+    const state = { waiting: [], whole: [], refused: [] };
     socket.addEventListener('message', (event) => {
       const message = JSON.parse(String(event.data));
+      if (message.type === 'refused') state.refused = [...state.refused, message];
       if (message.type !== 'shared') return;
       const { whole, waiting } = assemble(state.waiting, message.pieces);
       state.waiting = waiting;
@@ -235,7 +244,7 @@ const exerciseTools = async (base, token, device) => {
   check('instructions do not mention the user', !/danny/i.test(init.result?.instructions ?? ''));
   const list = await mcpRequest(base, token, 2, 'tools/list');
   const names = (list.result?.tools ?? []).map((tool) => tool.name);
-  check('tools/list returns 19 tools', names.length === 19, names.join(', '));
+  check('tools/list returns 20 tools', names.length === 20, names.join(', '));
   const goal = await callTool(base, token, 3, 'add_goal', {
     page: 'Health',
     name: 'Rest',
@@ -347,6 +356,91 @@ const exerciseDiscussions = async (base, token, device) => {
   check('the suggestion reads as accepted', / accepted on /.test(discussions), discussions);
 };
 
+const DAY_AFTER_SEED = (minutes) => new Date(Date.UTC(2026, 11, 9, 9, minutes)).toISOString();
+
+/** Records, as the person's device, a search and the block opened from it, then the review panel
+ *  showing the agent's discussion and the person's reply in it. */
+const recordShowingAndUse = (device, discussion) => {
+  const cello = { kind: 'block', id: 'b-cello' };
+  device.send(
+    3,
+    retrievalSurfacedEvent(authored, DAY_AFTER_SEED(0), {
+      id: 'e2e-search',
+      shownIn: 'search',
+      query: 'cello',
+      candidates: [cello],
+    }),
+  );
+  device.send(
+    4,
+    plannerOpenedEvent(authored, DAY_AFTER_SEED(0), { target: cello, retrieval: 'e2e-search' }),
+  );
+  device.send(
+    5,
+    retrievalSurfacedEvent(authored, DAY_AFTER_SEED(5), {
+      id: 'e2e-review',
+      shownIn: 'review',
+      candidates: [discussion],
+    }),
+  );
+  device.send(
+    6,
+    discussionCommentedEvent(authored, DAY_AFTER_SEED(10), discussion, {
+      id: 'e2e-reply',
+      text: 'Yes, the summer one.',
+      suggestions: [],
+    }),
+  );
+};
+
+const exerciseRetrievals = async (base, token, device) => {
+  const empty = await callTool(base, token, 20, 'read_retrievals');
+  check(
+    'read_retrievals says when nothing is recorded',
+    empty.startsWith('Search: nothing recorded yet.'),
+    empty,
+  );
+  const discussion = device.state.whole.find(({ event }) => event.kind === 'discussion.opened')
+    ?.event.payload.discussion;
+  const count = device.state.whole.length;
+  recordShowingAndUse(device, discussion ?? '');
+  await waitFor('the four records on the device', () => device.state.whole.length >= count + 4);
+  const measures = await callTool(base, token, 21, 'read_retrievals');
+  check(
+    'read_retrievals reads the search as used, at rank 1',
+    measures.includes('1 search; the person opened a result from 1 (100%)') &&
+      measures.includes('Mean reciprocal rank: 1.00'),
+    measures,
+  );
+  check(
+    'R(t) counts the block, first written a day before the search',
+    measures.includes('R(t): 1 search opened'),
+    measures,
+  );
+  check(
+    'read_retrievals reads the discussion as answered, five minutes after the panel opened',
+    measures.includes('showing 1 discussion. The person answered 1 (100%)') &&
+      measures.includes('to an answer: 5 minutes'),
+    measures,
+  );
+  device.send(
+    7,
+    retrievalSurfacedEvent(
+      { actor: 'agent:claude', because: 'Test: an agent retrieval.' },
+      DAY_AFTER_SEED(20),
+      {
+        id: 'e2e-agent',
+        shownIn: 'search',
+        query: 'cello',
+        candidates: [],
+      },
+    ),
+  );
+  await waitFor('the refusal on the device', () => device.state.refused.length > 0);
+  const reason = device.state.refused.at(-1)?.reason ?? '';
+  check('a retrieval by an agent is refused (INV-PLN-015)', reason.includes('INV-PLN-015'), reason);
+};
+
 const main = async () => {
   const worker = await startWorker();
   try {
@@ -361,6 +455,7 @@ const main = async () => {
     const token = await getAccessToken(worker.url);
     await exerciseTools(worker.url, token, device);
     await exerciseDiscussions(worker.url, token, device);
+    await exerciseRetrievals(worker.url, token, device);
     device.close();
   } catch (error) {
     check('run completed', false, error instanceof Error ? error.message : String(error));

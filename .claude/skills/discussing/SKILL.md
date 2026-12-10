@@ -21,6 +21,8 @@ The planner's MCP server is at `https://planner.danielbdyer.com/mcp`, behind OAu
 
 Open at most three discussions in one pass. The review panel shows him at most three at a time, so more would only wait. Pass over blocks that are only errands (buy milk), unless there is more in them than the task.
 
+`read_retrievals` shows how Danny used what the planner showed him: how often he opened a search result, R(t) by week, and how many of the discussions the panel showed he answered. Read it before a pass. If he answers few of them, open fewer.
+
 ## What only Danny does
 
 - Deciding on a suggestion: accepted, declined or later. The event schema refuses a decision by an agent (INV-PLN-009).

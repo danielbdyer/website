@@ -1,7 +1,7 @@
 // The shapes of a retrieval (what the planner shows the person from memory) and an opening (a page,
-// week, task or block the person opens). EPIC.md Phase 5, step 5.1; DECISIONS.md D-012. A retrieval holds its candidates in the order shown; a candidate's rank is
-// its place in that order, counting from 1. A use is never written here: it is read from later events
-// (measure.ts).
+// week, task or block the person opens). EPIC.md Phase 5, step 5.1; DECISIONS.md D-012. A retrieval
+// holds its candidates in the order shown; a candidate's rank is its place in that order, counting
+// from 1. A use is never written here: it is read from later events (measure.ts).
 
 import { z } from 'zod';
 import { REVIEW_LIMIT } from '../discussion/review';

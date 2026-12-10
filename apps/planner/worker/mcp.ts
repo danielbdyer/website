@@ -111,6 +111,16 @@ const registerReadTools = (server: McpServer, room: Room) => {
     },
     ({ query }) => read({ kind: 'search', query }),
   );
+  server.registerTool(
+    'read_retrievals',
+    {
+      title: 'Read retrievals',
+      description:
+        'How the person used what the planner showed them. For search: how often they opened a result, at what rank, R(t) by week, and recent searches they opened nothing from. For the review panel: how many of the discussions shown they answered. Only the person’s devices record these.',
+      annotations: READ_ONLY,
+    },
+    () => runRoomCall(() => room.readRetrievals()),
+  );
 };
 
 const registerBlockTools = (server: McpServer, room: Room) => {

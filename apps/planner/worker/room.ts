@@ -3,7 +3,8 @@
 // are computed in log.ts and the storage is in sqlite.ts. The MCP server (mcp.ts) also reads and edits
 // the planner through the PlannerRoom; each agent edit is appended to the log as one event and sent to
 // every connected device. Discussions (src/discussion) take the same path: an agent's discussion or
-// comment is checked against the projection, appended as one event, and sent to every device.
+// comment is checked against the projection, appended as one event, and sent to every device. What
+// the person's devices showed and opened (src/retrieval) is read from the log by read_retrievals.
 
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
@@ -20,6 +21,8 @@ import { provenanceOf } from '../src/fabric/provenance';
 import { changedEvent, type Attribution, type NewEvent } from '../src/log/events';
 import { diff } from '../src/log/ops';
 import { EMPTY, project, type Projection } from '../src/log/project';
+import { measuresOf } from '../src/retrieval/measure';
+import { renderMeasures } from '../src/retrieval/read';
 import { toPieces } from '../src/sync/protocol';
 import { answer, append, readClientMessage, sharedEvents, type Reply, type Store } from './log';
 import { sqliteStore } from './sqlite';
@@ -148,6 +151,13 @@ export class PlannerRoom extends DurableObject<Env> {
     const provenance = () => provenanceOf(sharedEvents(this.store));
     const now = new Date().toISOString();
     return renderDiscussionView(document, this.projection.discussions, provenance, view, now);
+  }
+
+  /** Renders how what the person's devices showed was used, read from the whole log
+   *  (src/retrieval/measure.ts). */
+  readRetrievals(): string {
+    const events = sharedEvents(this.store);
+    return renderMeasures(measuresOf(events, provenanceOf(events)));
   }
 
   /** Checks an agent's discussion change, appends it to the log, and returns its summary. */

@@ -112,7 +112,9 @@ describe('search', () => {
       kind: 'planner.opened',
       payload: { target: { kind: 'page', id: 'p2' } },
     });
-    expect(opened?.payload).toHaveProperty('retrieval', (shown?.payload as { id: string }).id);
+    const retrievalId = shown?.kind === 'retrieval.surfaced' ? shown.payload.id : undefined;
+    expect(retrievalId).toBeDefined();
+    expect(opened?.payload).toHaveProperty('retrieval', retrievalId);
     expect(rest).toEqual([]);
   });
 
