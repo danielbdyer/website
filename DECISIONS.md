@@ -170,3 +170,28 @@ Auth is an OAuth 2.1 server in the Worker (`@cloudflare/workers-oauth-provider`)
 - *Instructions that describe the user's context.* Rejected by Danny (2026-12-09). The instructions describe the data model; an agent reads the planner for content.
 
 **Reopens when.** The planner gains typed blocks with fields (Tana-style supertags) that an agent should discover; the instructions are then rendered from the live schema. Or Danny wants to undo an agent edit from Claude, which needs an undo tool.
+
+## D-011 · Discussions, beside the planner document
+
+**Decision.** Agents read what Danny writes through a schema and open discussions about it; Danny decides. The planner's log gains five event kinds, kept beside the planner document and never changing it:
+
+- `schema.defined`: a schema, with its id, the schema it came from, a note, its tags (each with fields) and its prompts. Anyone can define one; one an agent defines is used only once Danny chooses it.
+- `schema.chosen`: the schema in use. Only Danny.
+- `discussion.opened`: a discussion, with its id, the schema it reads with, its anchors (the blocks it is about, by id, with the text quoted) and its first comment.
+- `discussion.commented`: a comment, with its text and any suggestions. A suggestion proposes one tag from the discussion's schema, with values for its fields, for one anchored block.
+- `discussion.decided`: Danny's decision on one suggestion: accepted, declined or later. Only Danny. A later decision on the same suggestion replaces the earlier one in the projection, and both stay in the log.
+
+The schema is data. The code that checks, folds and shows discussions (`apps/planner/src/discussion/`) never names a tag; it checks a suggestion against the schema its discussion was opened with. A starter schema, `v0`, is defined in code and used until Danny chooses another. Prompts are templates whose variables the planner fills from what is around a block; the variables are a fixed list in code, and a schema whose prompts use another is refused. The agent does the reasoning, through the MCP server's new tools (`read_schema`, `fill_prompt`, `list_new_blocks`, `read_discussions`, `open_discussion`, `add_comment`, `define_schema`). The Worker checks, stores and serves. Danny decides and replies in the planner's review panel, which shows at most three discussions at a time and never one that has waited fourteen days without an answer.
+
+**Because.** Danny's direction on 2026-12-10: agents "decompose meaning" in what he writes and ask him follow-up questions, with him "the keeper of the notes as a final arbitration point"; the entity model "should shift under me," and its variants can be compared. And his choice of how to get there: "the progression of close-enough scaffolding can be how we iterate forward and refine," with machinery that exists "in a completely orthogonal way from the lens and schema." So what he wrote, what an agent thinks it means, and what he decided are three separate things in the log. Discussions are append-only facts whose meaning a block diff does not carry, which is the trigger EPIC.md held for event kinds beyond the generic change: comparing two schemas needs to read decisions. Anchoring to block ids, not to tags, means two schemas reading the same block point at the same thing, which is what makes them comparable. Decisions by Danny alone are enforced at the event schema (INV-PLN-009), as the fabric enforces a `because` (D-002). "Discussion" is Danny's word: it stays open, where an annotation is a label.
+
+**Alternatives.**
+
+- *Discussions inside the planner document, changed by `planner.changed` ops.* Rejected: a decision would be an op on a path, and its meaning would have to be read back out of the path. Every change from the panel would also go through Sarah's store, which is not yet at the house's bar.
+- *Agents apply tags to blocks directly, as D-010's edits do.* Rejected: an interpretation Danny did not ask for waits for his decision. Errands he asks for stay direct; D-010 is unchanged.
+- *Tags as code, a TypeScript type per tag.* Rejected: a schema change would be a deploy, and two schemas could not be held side by side.
+- *A model call inside the Worker that reads each new block.* Rejected for now: the session is the only reasoner (AGENTS.md directive 5), and the Worker would need an API key. Held in EPIC.md.
+- *Hand-run discussions in a Claude project for two weeks before building.* Proposed by the session and rejected by Danny: the readings and decisions would stay in chat, and a later schema would have nothing to be compared against.
+- *"Annotation" as the name.* Rejected by Danny for "discussion".
+
+**Reopens when.** Comparing two schemas over the same blocks needs more than anchors and decisions; or Danny wants a reader that runs without a session.

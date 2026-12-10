@@ -21,7 +21,7 @@ These are the names the planner's code, its documents and its agent-facing text 
 ## How it is stored
 
 - **Log.** The device's list of events, in IndexedDB. The planner is computed from it.
-- **Event.** One record in the log: `planner.seeded` (the first document), `planner.changed` (a list of ops) or `planner.drafted` (a draft's text). Each event has an actor, a time and, for an agent, a `because`.
+- **Event.** One record in the log: `planner.seeded` (the first document), `planner.changed` (a list of ops), `planner.drafted` (a draft's text), or one of the discussion events below. Each event has an actor, a time and, for an agent, a `because`.
 - **Op.** One change to the document: `set`, `unset`, `insert`, `move` or `remove`. A path addresses list items by id, not by position.
 - **Step.** An event's position in one device's log.
 - **Projection.** The planner computed from the log up to a step.
@@ -49,3 +49,21 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Tool.** One operation the MCP server offers, such as `read_week` or `add_blocks`.
 - **Edit.** One change an agent asks for. Each edit becomes one `planner.changed` event with actor `agent:claude` and the agent's reason as `because`.
 - **View.** A plain-text rendering of part of the planner for an agent: the overview, a page, a week, or search results.
+
+## How agents discuss it
+
+- **Schema.** A set of tags and prompts that agents read the planner with. It is stored in the log as a `schema.defined` event, has an id, and names the schema it came from. Tana calls a tag a supertag.
+- **Starter schema.** The schema with id `v0`, defined in code (`src/discussion/starter.ts`) and used until the person chooses another.
+- **Schema in use.** The schema the person chose last (`schema.chosen`), or the starter schema.
+- **Tag.** A kind of thing a block can be, such as person or question. A tag has a name, a description and fields.
+- **Field.** A named value a tag carries, of kind text, number, date or choice. A choice field lists its options.
+- **Prompt.** A template in a schema, with variables in braces such as `{block}`, that the planner fills from what is around a block. An agent fills one with `fill_prompt`.
+- **Prompt variable.** One of the names a prompt can use: `block`, `place`, `children`, `intention`, `week`, `tags` and `decisions`. The list is fixed in code.
+- **Discussion.** A thread about one or more blocks, read with one schema. It holds comments. Opened by `discussion.opened`.
+- **Anchor.** A block a discussion is about: its id, and its text when the discussion was opened.
+- **Comment.** One message in a discussion, by an agent or by the person (`discussion.commented`). An agent's comment can carry suggestions.
+- **Suggestion.** One tag, with values for its fields, proposed for one anchored block.
+- **Decision.** The person's answer to one suggestion: accepted, declined or later (`discussion.decided`). Only the person decides. The latest decision on a suggestion is the one that counts.
+- **Waiting.** A discussion is waiting on the person when an agent spoke last, or a suggestion has no decision, or a suggestion put off with later is due again.
+- **Faded.** A waiting discussion whose last comment or decision is more than fourteen days old. It is not shown.
+- **Review panel.** The panel, opened from the sidebar, that shows at most three waiting discussions.

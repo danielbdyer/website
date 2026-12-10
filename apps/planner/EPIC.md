@@ -23,6 +23,7 @@ So the epic runs to its end, and every milestone that works is shown working, wi
 3. **Two devices, one week.** *(shown 2026-12-08: two browsers against the planner's Worker under `wrangler dev`. The second opened on the first one's week. Taken offline, it kept "Call Mom about the cello" while the first added "Walk by the water", and Settings said "offline, 26 changes kept here to send". Back online, both held all three, in step. Then ", then tea" typed on one appeared on the other as it was typed.)* Two browsers converge through a Durable Object, and edits made offline land on reconnect.
 4. **The fabric reads the week.** *(shown 2026-12-09: in a browser against the Worker under `wrangler dev`, three lines typed on Monday, and "Stretch before the standup" added on Tuesday by an agent through the planner's WebMCP tool, with its reason. `to-fabric` pulled the log from the server and, again, from a file holding the same export: the two folders were identical byte for byte, and so was a third run. The week's file read as written, its frontmatter naming when it was first and last written and by whom, the agent's line marked "added by agent:webmcp". In a throwaway fabric, never Danny's own, the planner was proposed and blessed, and a `slice` over the fabric's MCP server held the week and the pages with something in them.)* A session's slice shows what Danny wrote.
 5. **Made his.** The debt grammar softened, voice first-class, and the planner's functions at the house's bar. The first piece Danny chose is an MCP server, so Claude can read and edit the planner for him (see "Alongside: the MCP server").
+6. **Discussions.** An agent reads a new block over MCP and opens a discussion about it, with a suggestion and a question; the discussion appears in the planner's review panel, and Danny's accept, decline or reply lands in the log as his (Phase 4).
 
 ---
 
@@ -59,6 +60,10 @@ The same machine and the same run, with each keystroke appended to the log in In
 ### With the sync (2026-12-08, Phase 2)
 
 A different container, also 4 vCPU, headless Chromium, the same run. Every keystroke now also goes to the sync before anything waits. On this machine, with the sync on and no server to reach (the way a device works offline), editing an item persists at p99 18.2, 18.2 and 18.0 ms, fresh, at a year and at five years, and p50 sits near 10 ms. With the sync switched off, the same build measures 18.0, 18.1 and 17.7 ms. And the commit before Phase 2 (eb72094), measured on this machine in the same hour, gives 18.1, 18.5 and 18.1 ms. So the sync adds nothing the bench can see. But this machine misses the budget by about 2 ms whatever is running, and a fresh planner costs it as much as five years. That points at the machine, with the planner's own cost still flat. Over the budget is over the budget, though, so it's held below until it's measured on a machine Danny uses.
+
+### With discussions beside the planner (2026-12-10, Phase 4)
+
+Another container, 4 vCPU (Intel Xeon at 2.30 GHz), headless Chromium, the same run. Discussions are folded beside the document, kept in the checkpoint and passed to the planner on load and on every change from the sync. A keystroke writes the same event as before. Editing an item persists at p99 19.1, 19.1 and 19.4 ms, fresh, at a year and at five years, and 19.0, 19.1 and 18.6 ms on a second run. On "+ Add" it is 19.0, 18.8 and 19.6 ms, then 19.6, 19.0 and 19.4 ms. p50 sits near 10 ms. The commit before (c6882dd), measured on this machine in the same hour, gives 18.7, 18.0 and 18.7 ms editing and 19.1, 18.8 and 18.9 ms on "+ Add". The two builds differ by less than either varies between its own runs. This machine misses the budget by about 3 ms whatever is running, like the one before it, so the held item below still stands.
 
 ---
 
@@ -128,6 +133,32 @@ To connect: in Claude, Settings → Connectors → Add custom connector, URL `ht
 
 *Next, held:* the instructions rendered from a live schema once the planner has typed blocks (Tana-style supertags), so an agent can discover them. Danny's direction is a Workflowy–Tana–badumching hybrid that agents can operate remotely.
 
+### Phase 4 — Discussions *(started 2026-12-10)*
+
+Danny's direction, in his words: drop anything in, or have agents forward it, and have agents "decompose meaning" and ask follow-up questions, with Danny "the keeper of the notes as a final arbitration point." The entity model "should shift under me," and variants of it can be compared. And how to get there: "the progression of close-enough scaffolding can be how we iterate forward and refine," with machinery that exists "in a completely orthogonal way from the lens and schema." The first slice builds that machinery and starts it with a rough schema. See `DECISIONS.md` D-011.
+
+Three things are kept apart in the log:
+
+- **What Danny writes.** Blocks, as before. Nothing in this phase changes them (INV-PLN-011).
+- **What an agent thinks it means.** A discussion about one or more blocks, holding comments. An agent's comment can carry suggestions: one tag from the schema, with values for its fields, for one block.
+- **What Danny decides.** Accepted, declined or later, on each suggestion. Or he replies with a comment.
+
+**The schema is data.** A schema is a set of tags, each with fields, and a set of prompts. It's an event in the log, with an id and the schema it came from, so it can change and branch without a migration. The code that checks, folds and shows discussions never names a tag, and a property test generates schemas to check that it holds for any of them (INV-PLN-010). The starter schema, `v0`, is in `src/discussion/starter.ts`: person, thread, question and noticing. It's rough on purpose, and its names are Danny's to change. An agent can define another with `define_schema`; it's used once Danny chooses it.
+
+**Prompts are templates.** Their variables are filled from what's around a block: the block, where it sits, its child blocks, the week's intention, the current week, the schema's tags, and Danny's recent decisions. The list of variables is fixed in code, and a schema whose prompts use another is refused. An agent fills a prompt with `fill_prompt` and does the thinking itself (AGENTS.md directive 5).
+
+**Discussions point at block ids, not at tags.** Two schemas that read the same block point at the same thing, which is what will make them comparable.
+
+**The review panel.** Opened from the sidebar, it shows at most three discussions waiting on Danny, oldest first, and then says there's nothing more for now. It never shows a count of what's waiting. A discussion that has waited fourteen days without an answer fades: it isn't shown again unless something new is said in it. A suggestion put off with "later" comes back after three days (INV-PLN-012).
+
+**Who does the reading.** The core in `src/discussion/` is pure: given the document, the discussions and a request, it returns one checked event, or the view an agent reads. Where the thinking happens and where the log lives are adapters around it. Danny's direction, 2026-12-10: "inference in Claude Code, and pushing out the results," for what will be "predominately a closed loop system," with "adapters to make this pluggable based upon available infra." The first adapter is a Claude Code session, or any Claude client, over the MCP server, following the `discussing` skill (`.claude/skills/discussing/`). An agent can sign what it writes with its own name (`agent:<name>`), so several can take part in one discussion and stay apart. The log lives in the Durable Object and on each device, as before.
+
+**Tools added to the MCP server:** `read_schema`, `fill_prompt`, `list_new_blocks`, `read_discussions`, `open_discussion`, `add_comment` and `define_schema`. Deciding and choosing a schema happen only in the planner, by Danny (INV-PLN-009).
+
+*Done when:* an agent finds a new block over MCP and opens a discussion about it, with a suggestion and a question; the discussion appears in the review panel on Danny's device; his accept, decline or reply lands in the log as his; and the machinery's invariants hold for any generated schema.
+
+*Next:* comparing two schemas over the same blocks. An agent reads, with schema B, blocks that were already discussed under schema A, and its suggestions are compared with Danny's decisions and with what he used later.
+
 ### Alongside, from now — Making it Danny's
 
 At agent speed, in small diffs, each toward something Danny needs:
@@ -146,7 +177,7 @@ Every harvested file a change touches carries the notice that it was modified (s
 ## Held, each with what would end the wait
 
 - **The name.** `planner` is a placeholder. *Trigger:* Danny's word.
-- **Event kinds beyond the generic change.** *Trigger:* the first reader, an agent or the fabric, that needs meaning a block diff doesn't carry.
+- **Event kinds beyond the generic change.** *Trigger:* the first reader, an agent or the fabric, that needs meaning a block diff doesn't carry. *Fired 2026-12-10 for discussions (Phase 4, D-011); the document's own changes stay generic.*
 - **A conflict policy finer than block by block.** Two devices editing the same item at once: the later edit, in the log's order, wins that item. *Trigger:* the first conflict that's actually felt.
 - **Undo across devices.** Undo steps back through whole snapshots of this device's planner, so undoing just after another device's change can take that change back too. *Trigger:* undo making a remote change disappear, once, for real.
 - **Two tabs offline.** Each tab sends what it wrote, but a tab that closes offline leaves its unsent changes to the next tab that opens; one that had already moved its floor past them can miss them until they're found in the local log. *Trigger:* a lost change traced to two tabs.
@@ -157,7 +188,17 @@ Every harvested file a change touches carries the notice that it was modified (s
 - **The bench in CI.** *Trigger:* Phase 1 touching the write path.
 - **The pull, on its own.** `to-fabric` runs when Danny runs it; a session sees the week as it was at the last pull. *Trigger:* a session reading a week that's out of date, or Danny wanting it at session start (D-009 reopens).
 - **An export in parts.** `GET /export` answers the whole log in one response, and Settings reads the whole log into one file. Five years of typing renders in under a second, so neither strains yet. *Trigger:* an export past tens of megabytes, or one the Worker can't hold in memory.
-- **Supertags, and instructions from the live schema.** The MCP server's instructions come from `src/agent/model.ts`, a static description of the model. *Trigger:* the first typed block with fields.
+- **Supertags, and instructions from the live schema.** The MCP server's instructions come from `src/agent/model.ts`, a static description of the model. *Trigger:* the first typed block with fields. *Since Phase 4, tags and fields live in a schema that agents read with `read_schema`; the instructions say where to find it.*
+- **Comparing schemas.** Running schema B over blocks discussed under schema A, scored against Danny's decisions and later use. *Trigger:* a second schema with discussions under it.
+- **Editing a suggestion's values.** Today a suggestion is accepted, declined or put off as it stands; Danny can reply with what he'd change. *Trigger:* Danny wanting to change a value in place.
+- **A field that points at another block.** Fields are text, number, date or choice. *Trigger:* a schema that needs one tag to point at another, such as a question that belongs to a thread.
+- **Accepted tags in the fabric's folder.** The folder `to-fabric` writes shows the blocks, not their tags. *Trigger:* a session that needs a block's tags.
+- **The review's limit and fade.** Three at a time, fading at fourteen days, "later" returning at three. *Trigger:* Danny feeling either one in use.
+- **A reader that runs without a session.** A model call in the Worker that opens discussions as blocks are written. *Trigger:* Danny wanting discussions without asking an agent for them (D-011 reopens).
+- **More adapters for the reading.** A scheduled `claude -p` on Danny's own machine that runs the `discussing` skill; a model call in the Worker; a local model. Each would call the same core and write the same events. *Trigger:* Danny wanting discussions to appear without opening a session.
+- **A log with no Worker.** The same core over the fabric's local JSONL log, for a planner that runs on one machine. *Trigger:* Danny wanting the loop closed without Cloudflare.
+- **An agent's name checked by the server.** An agent names itself (`agent:<name>`) in what it writes; nothing checks the name against the OAuth client. *Trigger:* an agent Danny didn't connect writing in his planner, or two clients that need to be told apart for sure.
+- **Choosing a schema in the planner.** The review panel shows a proposed schema with a button to use it; there's no editor for schemas in the planner. *Trigger:* Danny wanting to change a schema himself.
 - **Undo from Claude.** An agent edit is one event, but no tool takes it back yet. *Trigger:* Danny wanting to undo an agent edit from a Claude client.
 - **The budget on this machine.** The container that measured Phase 2 misses 16 ms by about 2 ms on every build, the one before the sync included (see "With the sync"). *Trigger:* a measurement on Danny's own machine, or a container that measures as the earlier one did.
 
@@ -175,3 +216,7 @@ Every harvested file a change touches carries the notice that it was modified (s
 | INV-PLN-006 | An agent's change says who and why, and can be taken back whole | the event schema; `undo_last` |
 | INV-PLN-007 | Every harvested file changed since the harvest carries the notice | `pnpm planner:check`, and CI's `planner` job |
 | INV-PLN-008 | Every harvested file changed here meets the house's bar in full | the ratchet in the house's `eslint.config.js`, in `pnpm lint` |
+| INV-PLN-009 | Only the person decides: a decision or a schema choice by any other actor is refused at the event schema | `src/log/events.ts`; `src/discussion/fold.test.ts` |
+| INV-PLN-010 | The discussion machinery holds for any schema: it names no tag, and a suggestion is checked against the schema its discussion was opened with | the property test in `src/discussion/machinery.test.ts` |
+| INV-PLN-011 | Discussions never change the planner document | the property test in `src/discussion/machinery.test.ts` |
+| INV-PLN-012 | The review shows at most three discussions, never one that has faded, and no count of what's waiting | `src/discussion/review.test.ts` |

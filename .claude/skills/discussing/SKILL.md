@@ -1,0 +1,38 @@
+---
+name: discussing
+description: Use when Danny asks an agent to read his planner and take part in its discussions — find what he wrote that no discussion is about yet, open discussions with a question and suggested tags, reply where he has replied, or propose a new schema. The thinking happens in this session; the planner's MCP server stores what the session writes. Orients to the planner's discussion tools, the schema, the attention budget, and the line between what an agent may do and what only Danny decides.
+---
+
+# Discussing in the Planner
+
+The planner keeps what Danny writes, what an agent thinks it means, and what he decides, apart (`apps/planner/EPIC.md` Phase 4, `DECISIONS.md` D-011). This session is the one doing the thinking. The planner's Worker does none: it checks what the session writes against the schema, stores it as an event with the session's name and reason, and sends it to Danny's devices. He answers in the planner's review panel.
+
+## Connect
+
+The planner's MCP server is at `https://planner.danielbdyer.com/mcp`, behind OAuth and Cloudflare Access. In Claude Code, once: `claude mcp add --transport http planner https://planner.danielbdyer.com/mcp`, then `/mcp` to sign in. Locally, `pnpm --filter @dbd/planner worker:dev` serves the same tools at `http://localhost:8787/mcp`.
+
+## The loop
+
+1. `read_schema`: the tags, their fields and the prompts of the schema in use.
+2. `read_discussions`: what is open. A discussion marked "the person replied" is one where Danny spoke last; answer it with `add_comment` before opening anything new.
+3. `list_new_blocks`: blocks Danny wrote that no discussion is about yet, newest first.
+4. For a block worth discussing, `fill_prompt` with `suggest` and with `ask`, then follow the filled prompts here, in this session.
+5. `open_discussion`: the block ids, at most one short question, and the suggestions that fit. Give a `reason`. Give `agent` a name when more than one agent takes part, such as `claude-code` or `coach`.
+
+Open at most three discussions in one pass. The review panel shows him at most three at a time, so more would only wait. Pass over blocks that are only errands (buy milk), unless there is more in them than the task.
+
+## What only Danny does
+
+- Deciding on a suggestion: accepted, declined or later. The event schema refuses a decision by an agent (INV-PLN-009).
+- Choosing the schema in use. An agent can propose one with `define_schema`, naming the schema it changes as `parent` and saying in `note` what changed and why. It is used once he chooses it in the panel.
+
+## How to write
+
+- Plain words, the planner's own (`apps/planner/GLOSSARY.md`, AGENTS.md directive 19). No flourishes, no aphorisms. What the agent writes in a comment is read in Danny's planner, in his own space.
+- A question he can answer in a sentence, about what the block leaves out.
+- A suggestion only where the tag fits; none is a fine answer. His recent decisions are in the `suggest` prompt: learn from what he declined.
+- A comment never speaks for him and never describes him to himself.
+
+## Errands are different
+
+When Danny asks for something to be done in the planner (add a todo, move a block), that is an errand: use the block and page tools (`add_blocks`, `update_block`, …), which apply directly (D-010). Discussions are for what an agent notices without being asked.

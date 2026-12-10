@@ -360,7 +360,7 @@ The specs above are a **reference layer** — dense, authoritative, organized fo
 
 Alongside the specs, the repo carries a **task-orientation layer** at [`.claude/skills/`](./.claude/skills/). Each skill is an *orientation toward an outcome Danny has requested* — a persistent bundle of the right specs, practices, and sensibilities to bring to that kind of work. Skills are not task-step walkthroughs; they are the context an agent needs to do right work of a certain kind, loaded as core memory when Danny names the outcome.
 
-The five outcomes today:
+The six outcomes today:
 
 | Skill | The outcome Danny is requesting | Primary specs it orients to |
 |---|---|---|
@@ -369,6 +369,7 @@ The five outcomes today:
 | [`writing-specs`](./.claude/skills/writing-specs/SKILL.md) | Adding or updating a specification file. | `CLAUDE`, `MEDIUM`, `TRANSPARENCY`, `SPECIFICATION_MAP`, `VOICE_AND_COPY` |
 | [`architecting`](./.claude/skills/architecting/SKILL.md) | Making a structural decision — domain change, stack pivot, spec reconciliation, or a held tension that needs acknowledgment. | `CLAUDE` (spanda), `DOMAIN_MODEL`, `SPECIFICATION_MAP`, `BACKLOG`, `PERFORMANCE_BUDGET`, `REACT_NORTH_STAR` |
 | [`auditing`](./.claude/skills/auditing/SKILL.md) | Running accessibility / performance / SEO canaries, or distinguishing a regression from a known tradeoff. | `ACCESSIBILITY`, `PERFORMANCE_BUDGET`, `SEO_AND_META`, `BACKLOG` |
+| [`discussing`](./.claude/skills/discussing/SKILL.md) | Reading the planner and taking part in its discussions, with the thinking done in the session. | `apps/planner/EPIC.md` Phase 4, `DECISIONS.md` D-011, `apps/planner/GLOSSARY.md`, `AGENTS.md` |
 
 **The discipline.** Skills bundle; they never duplicate. When a skill and a spec disagree, the spec wins. When a skill grows long, extract the duplicated content back to a spec and reference it from the skill. The skill layer speaks to *orientation* (how to approach this kind of work); the spec layer speaks to *reference* (what the decision actually is). Keeping that distinction honest keeps both useful.
 
