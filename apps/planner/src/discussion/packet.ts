@@ -149,13 +149,17 @@ interface NamedPart {
   readonly name: string | undefined;
 }
 
+/** Splits a value into names: at semicolons when it has any, so a name can hold a comma, and
+ *  otherwise at commas. */
+const namesIn = (text: string): readonly string[] => text.split(text.includes(';') ? ';' : ',');
+
 const linksOf = (
   text: string,
   self: NamedPart,
   parts: readonly NamedPart[],
   known: readonly KnownName[],
 ): readonly LinkTarget[] =>
-  text.split(/[,;]/).flatMap((piece): readonly LinkTarget[] => {
+  namesIn(text).flatMap((piece): readonly LinkTarget[] => {
     const key = nameKey(piece);
     if (key === '') return [];
     const part = parts.find(

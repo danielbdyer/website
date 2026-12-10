@@ -71,7 +71,7 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Inferred.** A value with no quote: the agent's guess, shown apart from what the person wrote.
 - **Confidence.** The agent's estimate, from 0 to 1, that the person will accept a suggestion.
 - **Name of a part.** The value of the first text field of its tag whose name ends in name, text or title, such as `name` or `Title`.
-- **Link.** A text value that is the name of another part, of an accepted suggestion, or of a goal. The drawing shows it on the value: an arrow and the part's number, or ✓ for something the person has.
+- **Link.** A text value that is the name of another part, of an accepted suggestion, or of a goal. A value holds several names separated by commas, or by semicolons when a name holds a comma. The drawing shows it on the value: an arrow and the part's number, or ✓ for something the person has.
 - **Drawing.** A packet as the planner shows it: the block with its quoted words marked by part number, and a chip for each part with its links. The same drawing is rendered as text for agents and as a card in the review panel.
 - **Calibration.** For each band of confidence, how many suggestions the person accepted, declined or put off. `read_retrievals` reports it.
 - **Answer.** The person's reply to a whole packet: take it, with any parts dropped, or put it off. Taking accepts the parts still ticked and declines the dropped ones. Putting it off puts every open part off (`src/discussion/answer.ts`).

@@ -131,6 +131,26 @@ describe('drawing a packet', () => {
     ]);
   });
 
+  it('reads semicolons as the only separator when a value has one, so a name can hold a comma', () => {
+    const fear: KnownName = {
+      name: 'The worst case might happen, so I stay on guard',
+      tag: 'belief',
+      suggestion: 's8',
+    };
+    const mom: KnownName = { name: 'Mom', tag: 'person', suggestion: 's9' };
+    const suggestions = [
+      part('x1', 'session', {
+        practice: 'Morning practice',
+        with: 'Mom; the worst case might happen, so I stay on guard',
+      }),
+    ];
+    const drawing = drawPacket([SESSION_BLOCK], SCHEMA, { text: '', suggestions }, [fear, mom]);
+    expect(drawing.parts[0]?.values.find(({ field }) => field === 'with')?.links).toEqual([
+      { kind: 'known', known: mom },
+      { kind: 'known', known: fear },
+    ]);
+  });
+
   it('marks words two parts quote with both numbers', () => {
     const anchor = { block: 'b2', quote: 'Call Mom about the cello' };
     const suggestions = [
