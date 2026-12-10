@@ -61,6 +61,7 @@ export const PLANNER_MODEL: readonly EntityType[] = [
       'A thread about one or more blocks, read with one schema. It holds comments, and a comment can carry suggestions: one tag with field values, for one block.',
     rules: [
       'list_new_blocks shows blocks no discussion is about yet. fill_prompt fills one of the schema’s prompts for a block.',
+      'Each suggestion carries one plain sentence that the person reads before its values: what accepting it records, in everyday words, from its values and nothing more.',
       'Only the person decides on a suggestion (accepted, declined or later), in the planner. read_discussions shows their decisions and replies.',
     ],
   },

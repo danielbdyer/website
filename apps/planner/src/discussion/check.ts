@@ -24,6 +24,8 @@ export interface SuggestionInput {
   readonly block: string;
   readonly tag: string;
   readonly values: Readonly<Record<string, FieldValue>>;
+  /** What accepting it records, in one plain sentence. Required; the planner refuses one without. */
+  readonly sentence?: string | undefined;
 }
 
 export interface CommentInput {
@@ -131,14 +133,22 @@ const checkSuggestion =
         `Schema ${schema.id} has no tag ${suggestion.tag}. Its tags: ${schema.tags.map((one) => one.name).join(', ')}.`,
       );
     Object.entries(suggestion.values).forEach(checkValue(tag));
+    const what = `The sentence of the ${tag.name} suggestion for ${suggestion.block}`;
+    const sentence = suggestion.sentence?.trim() ?? '';
+    if (sentence === '')
+      fail(
+        `The ${tag.name} suggestion for ${suggestion.block} needs a sentence: one plain sentence the person reads, saying what accepting it records.`,
+      );
+    checkPlainText(sentence, what);
   };
 
-/** Refuses comment text that uses a phrasing the person asked agents not to use. */
-const checkPlainText = (text: string): void => {
+/** Refuses text that uses a phrasing the person asked agents not to use. `what` names the text in
+ *  the error, such as "The comment". */
+const checkPlainText = (text: string, what: string): void => {
   const found = findProsePatterns(text).find((match) => match.refuse);
   if (found !== undefined)
     fail(
-      `The comment uses a phrasing the person asked agents not to use, like "${found.example}": "${found.text}". Write it plainly and send it again.`,
+      `${what} uses a phrasing the person asked agents not to use, like "${found.example}": "${found.text}". Write it plainly and send it again.`,
     );
 };
 
@@ -152,12 +162,18 @@ const commentOf = (
 ): NewComment => {
   if (input.text.trim() === '' && input.suggestions.length === 0)
     fail('A comment needs text or a suggestion.');
-  checkPlainText(input.text);
+  checkPlainText(input.text, 'The comment');
   input.suggestions.forEach(checkSuggestion(schema, anchors));
   return {
     id: newId(),
     text: input.text,
-    suggestions: input.suggestions.map((suggestion) => ({ id: newId(), ...suggestion })),
+    suggestions: input.suggestions.map(({ block, tag, values, sentence }) => ({
+      id: newId(),
+      block,
+      tag,
+      values,
+      ...(sentence === undefined ? {} : { sentence: sentence.trim() }),
+    })),
   };
 };
 

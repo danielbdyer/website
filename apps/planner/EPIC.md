@@ -155,6 +155,8 @@ Three things are kept apart in the log:
 
 **Plain comments.** The planner refuses an agent's comment that uses an em dash or one of a few other phrasings the house avoids. The error asks the agent to write it plainly and send it again (`src/agent/prose.ts`, AGENTS.md directive 19, INV-PLN-013). Danny's own replies are never checked.
 
+**Suggestions read as sentences** *(2026-12-10)*. Danny, on seeing the first suggestions in the panel: "the proposals need to be in more or less human readable and natural sentences, but we can tell the agent to come up with that on the fly," since "right now it's harder to parse JSON proposals as an end user." So each suggestion an agent writes carries one plain sentence saying what accepting it records, made from its values and nothing beyond them. The panel shows the sentence first. Under it, in a quiet line, are the tag and the values that will be saved, with field names written as words and dates as days, so what Danny reads and what he accepts stay side by side. The planner refuses a suggestion with no sentence, and checks the sentence as it checks a comment (INV-PLN-013). Suggestions written before this have no sentence; the panel shows their values in the same readable form.
+
 **Tools added to the MCP server:** `read_schema`, `fill_prompt`, `list_new_blocks`, `read_discussions`, `open_discussion`, `add_comment` and `define_schema`. Deciding and choosing a schema happen only in the planner, by Danny (INV-PLN-009).
 
 *Done when:* an agent finds a new block over MCP and opens a discussion about it, with a suggestion and a question; the discussion appears in the review panel on Danny's device; his accept, decline or reply lands in the log as his; and the machinery's invariants hold for any generated schema.
@@ -359,7 +361,7 @@ Every harvested file a change touches carries the notice that it was modified (s
 | INV-PLN-010 | The discussion machinery holds for any schema: it names no tag, and a suggestion is checked against the schema its discussion was opened with | the property test in `src/discussion/machinery.test.ts` |
 | INV-PLN-011 | Discussions never change the planner document | the property test in `src/discussion/machinery.test.ts` |
 | INV-PLN-012 | The review shows at most three discussions, never one that has faded, and no count of what's waiting | `src/discussion/review.test.ts` |
-| INV-PLN-013 | An agent's comment that uses a refused phrasing is not written | `src/discussion/changes.test.ts` |
+| INV-PLN-013 | An agent's comment, or a suggestion's sentence, that uses a refused phrasing is not written, and neither is a suggestion with no sentence | `src/discussion/changes.test.ts` |
 | INV-PLN-014 | Retrievals and openings never change the planner or its discussions | the property test in `src/retrieval/events.test.ts` |
 | INV-PLN-015 | Only the person writes retrievals and openings: one by any other actor is refused at the event schema | `src/log/events.ts`; `src/retrieval/events.test.ts` |
 | INV-PLN-016 | A retrieval names what was shown, in the order shown: search's listed results without its commands, or the review panel's discussions | `src/retrieval/shown.test.ts` |

@@ -17,7 +17,14 @@ describe('a discussion change', () => {
       input: {
         blocks: ['b2'],
         text: 'Where else does that happen?',
-        suggestions: [{ block: 'b2', tag: 'noticing', values: { about: 'body' } }],
+        suggestions: [
+          {
+            block: 'b2',
+            tag: 'noticing',
+            sentence: 'A noticing about the body.',
+            values: { about: 'body' },
+          },
+        ],
       },
     });
     expect(parsePlannerEvent({ ...event, step: 1 })).toMatchObject({
@@ -49,6 +56,24 @@ describe('a discussion change', () => {
     );
     expect(open('Is that the one that counts?')).toThrow(/like "the one that counts"/);
     expect(open('Where do you walk?')).not.toThrow();
+  });
+
+  it('refuses a suggestion with no sentence, or with a sentence the person asked agents not to write (INV-PLN-013)', () => {
+    const suggest = (sentence?: string) => () =>
+      run({
+        kind: 'open-discussion',
+        input: {
+          blocks: ['b2'],
+          text: '',
+          suggestions: [{ block: 'b2', tag: 'noticing', sentence, values: { about: 'body' } }],
+        },
+      });
+    expect(suggest()).toThrow(/The noticing suggestion for b2 needs a sentence/);
+    expect(suggest('  ')).toThrow(/needs a sentence/);
+    expect(suggest('A noticing — about the body.')).toThrow(
+      /The sentence of the noticing suggestion for b2 uses a phrasing .*"an em dash"/,
+    );
+    expect(suggest('A noticing about the body.')).not.toThrow();
   });
 
   it('refuses a comment on a discussion that does not exist', () => {

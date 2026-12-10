@@ -22,7 +22,14 @@ const opening = () =>
     {
       blocks: ['b1'],
       text: 'Who is the call for?',
-      suggestions: [{ block: 'b1', tag: 'person', values: { name: 'Mom', relation: 'mother' } }],
+      suggestions: [
+        {
+          block: 'b1',
+          tag: 'person',
+          sentence: 'Mom, your mother, as a person in your planner.',
+          values: { name: 'Mom', relation: 'mother' },
+        },
+      ],
     },
     newId,
   );
@@ -58,7 +65,14 @@ describe('the fold', () => {
     expect(discussion?.comments[0]).toMatchObject({
       by: 'agent:claude',
       text: 'Who is the call for?',
-      suggestions: [{ block: 'b1', tag: 'person', values: { name: 'Mom' } }],
+      suggestions: [
+        {
+          block: 'b1',
+          tag: 'person',
+          sentence: 'Mom, your mother, as a person in your planner.',
+          values: { name: 'Mom' },
+        },
+      ],
     });
   });
 
@@ -124,7 +138,11 @@ describe('the checks', () => {
       discussionOpening(
         planner(),
         EMPTY_DISCUSSIONS,
-        { blocks, text: '', suggestions: [{ block, tag: 'question', values: {} }] },
+        {
+          blocks,
+          text: '',
+          suggestions: [{ block, tag: 'question', sentence: 'This is a question.', values: {} }],
+        },
         newId,
       );
     expect(ask(['nope'], 'nope')).toThrow(/No block has id nope/);

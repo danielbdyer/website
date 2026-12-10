@@ -76,7 +76,8 @@ const formatComment = (discussion: Discussion) => (comment: Comment) => [
     const decision = latestDecision(discussion, suggestion.id);
     const outcome =
       decision === undefined ? 'no decision yet' : `${decision.kind} on ${dayOf(decision.at)}`;
-    return `  Suggestion ${suggestion.id}: ${describeSuggestion(suggestion)} for ${suggestion.block} · ${outcome}`;
+    const sentence = suggestion.sentence === undefined ? '' : ` "${suggestion.sentence}"`;
+    return `  Suggestion ${suggestion.id}:${sentence} ${describeSuggestion(suggestion)} for ${suggestion.block} · ${outcome}`;
   }),
 ];
 

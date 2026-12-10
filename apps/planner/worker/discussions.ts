@@ -22,6 +22,11 @@ const agent = z
 const suggestionInput = z.object({
   block: z.string().describe('Id of one of the discussion’s blocks.'),
   tag: z.string().describe('A tag in the discussion’s schema.'),
+  sentence: z
+    .string()
+    .describe(
+      'One plain sentence the person reads before the values, saying what accepting this records, such as "Mom, as a person in your planner." Use the person’s own words where you can, and nothing the values do not hold.',
+    ),
   values: z
     .record(z.string(), fieldValue)
     .optional()
@@ -50,7 +55,12 @@ const runRoomCall = async (call: () => Promise<string>) => {
 };
 
 const withValues = (list: z.infer<typeof suggestions>) =>
-  (list ?? []).map(({ block, tag, values }) => ({ block, tag, values: values ?? {} }));
+  (list ?? []).map(({ block, tag, sentence, values }) => ({
+    block,
+    tag,
+    sentence,
+    values: values ?? {},
+  }));
 
 const registerReadTools = (server: McpServer, room: Room) => {
   const read = (view: DiscussionView) => runRoomCall(() => room.readDiscussions(view));

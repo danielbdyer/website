@@ -300,7 +300,7 @@ const exerciseDiscussions = async (base, token, device) => {
     arguments: {
       blocks: ['b-cello'],
       text: 'Who is this?',
-      suggestions: [{ block: 'b-cello', tag: 'missing' }],
+      suggestions: [{ block: 'b-cello', tag: 'missing', sentence: 'A missing tag.' }],
       reason: 'Test: an unknown tag.',
     },
   });
@@ -318,11 +318,32 @@ const exerciseDiscussions = async (base, token, device) => {
     mannered.result?.isError === true && resultText(mannered).includes('Write it plainly'),
     resultText(mannered),
   );
+  const unsaid = await mcpRequest(base, token, 18, 'tools/call', {
+    name: 'open_discussion',
+    arguments: {
+      blocks: ['b-cello'],
+      text: 'Who is this?',
+      suggestions: [{ block: 'b-cello', tag: 'person', values: { name: 'Mom' } }],
+      reason: 'Test: a suggestion with no sentence.',
+    },
+  });
+  check(
+    'a suggestion with no sentence is refused',
+    unsaid.result?.isError === true || unsaid.error !== undefined,
+    JSON.stringify(unsaid),
+  );
   const count = device.state.whole.length;
   const opened = await callTool(base, token, 14, 'open_discussion', {
     blocks: ['b-cello'],
     text: 'Is this about the summer concert?',
-    suggestions: [{ block: 'b-cello', tag: 'person', values: { name: 'Mom', relation: 'mother' } }],
+    suggestions: [
+      {
+        block: 'b-cello',
+        tag: 'person',
+        sentence: 'Mom, your mother, as a person in your planner.',
+        values: { name: 'Mom', relation: 'mother' },
+      },
+    ],
     reason: 'Test: open a discussion.',
     agent: 'e2e',
   });
@@ -354,6 +375,11 @@ const exerciseDiscussions = async (base, token, device) => {
     discussions,
   );
   check('the suggestion reads as accepted', / accepted on /.test(discussions), discussions);
+  check(
+    'read_discussions shows the suggestion’s sentence',
+    discussions.includes('"Mom, your mother, as a person in your planner."'),
+    discussions,
+  );
 };
 
 const DAY_AFTER_SEED = (minutes) => new Date(Date.UTC(2026, 11, 9, 9, minutes)).toISOString();

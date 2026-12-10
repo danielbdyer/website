@@ -39,6 +39,7 @@ Danny reads every comment in his planner. The MCP server's instructions say the 
   - "Is there a sentence of it already, or is it still before words?" Plainly: "Have you started writing it?"
   - "A thread for it, so what comes after has somewhere to go?" Plainly: "Want a thread for the recital?"
 - The planner refuses a comment with an em dash, "which is what", "the one that counts", "not X, but Y" or "a noun, and the noun that verbs it". The error says which; write it plainly and send it again.
+- Each suggestion carries a `sentence`: what accepting it records, in everyday words, made from its values and nothing more, such as "Mom, as a person in your planner." Danny reads it first, with the values under it.
 - A suggestion only where the tag fits; none is a fine answer. His recent decisions are in the `suggest` prompt: learn from what he declined.
 - A comment never speaks for him and never describes him to himself.
 
