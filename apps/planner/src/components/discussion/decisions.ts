@@ -1,85 +1,94 @@
-// Finds the decisions a click or a key makes in the review panel, from the data attributes of the
-// suggestion row, the packet and the button it happened in.
+// Finds what a click or a key in the review panel does to a packet, from the data attributes of the
+// packet, its buttons and its parts. Each open part has a checkbox, ticked from the start. Taking
+// the packet accepts the ticked parts and declines the rest (src/discussion/answer.ts).
 
+import { decisionsFor, type Answer } from '../../discussion/answer';
 import type { DecisionKind } from '../../discussion/types';
-import { DECISION_KEYS } from './state';
 
-export interface DecisionTarget {
-  readonly row: HTMLElement;
+export interface PanelDecision {
   readonly discussion: string;
   readonly suggestion: string;
   readonly kind: DecisionKind;
 }
 
-const isDecisionKind = (value: string | undefined): value is DecisionKind =>
-  value === 'accepted' || value === 'declined' || value === 'later';
+/** A packet the person answered, with the decision for each of its open parts. */
+export interface PacketAnswer {
+  readonly packet: HTMLElement;
+  readonly decisions: readonly PanelDecision[];
+}
 
-const targetOf = (
-  row: HTMLElement | null,
-  kind: string | undefined,
-): DecisionTarget | undefined => {
-  const { discussion, suggestion } = row?.dataset ?? {};
-  if (row === null || discussion === undefined || suggestion === undefined || !isDecisionKind(kind))
-    return undefined;
-  return { row, discussion, suggestion, kind };
+type Action = Answer['kind'];
+
+const isAction = (value: string | undefined): value is Action =>
+  value === 'take' || value === 'later';
+
+/** The key that answers the packet holding focus: shift-a takes it, l puts it off. */
+const ANSWER_KEYS: Readonly<Record<string, Action>> = { A: 'take', l: 'later' };
+
+const isTyping = (target: Element): boolean =>
+  target.closest('textarea, input:not([type="checkbox"])') !== null;
+
+const checkboxesIn = (packet: Element): readonly HTMLInputElement[] => [
+  ...packet.querySelectorAll<HTMLInputElement>('input[data-tick]'),
+];
+
+/** Returns the ids of the packet's open parts that the person unticked. */
+export const droppedIn = (packet: Element): readonly string[] =>
+  checkboxesIn(packet).flatMap((box) => (box.checked ? [] : [box.value]));
+
+const answerIn = (packet: HTMLElement, action: Action): PacketAnswer => {
+  const open = checkboxesIn(packet).map((box) => box.value);
+  const answer: Answer =
+    action === 'later' ? { kind: 'later' } : { kind: 'take', dropped: droppedIn(packet) };
+  const discussion = packet.dataset.discussion ?? '';
+  return {
+    packet,
+    decisions: decisionsFor(open, answer).map((decision) => ({ discussion, ...decision })),
+  };
 };
 
-/** Returns the decision a click on a decision button makes. */
-export const decisionFromClick = (target: Element): DecisionTarget | undefined => {
-  const button = target.closest<HTMLElement>('[data-decision]');
-  return targetOf(
-    button?.closest<HTMLElement>('[data-suggestion]') ?? null,
-    button?.dataset.decision,
-  );
+/** Returns the packet holding focus, or else the first packet in the panel with an open part. */
+const packetOf = (target: Element): HTMLElement | undefined =>
+  target.closest<HTMLElement>('[data-packet]') ??
+  [
+    ...(target.closest('.discussion-panel')?.querySelectorAll<HTMLElement>('[data-packet]') ?? []),
+  ].find((packet) => checkboxesIn(packet).length > 0);
+
+/** Returns the answer a click on a packet's Take or Later button makes. */
+export const answerFromClick = (target: Element): PacketAnswer | undefined => {
+  const action = target.closest<HTMLElement>('[data-answer]')?.dataset.answer;
+  const packet = target.closest<HTMLElement>('[data-packet]');
+  return isAction(action) && packet !== null ? answerIn(packet, action) : undefined;
 };
 
-/** Returns the decision a key pressed in a suggestion row makes: a, d or l. Keys typed in a field
+/** Returns the answer a key makes: shift-a takes the packet, l puts it off. Keys typed in a field
  *  make none. */
-export const decisionFromKey = (target: Element, key: string): DecisionTarget | undefined =>
-  target.closest('textarea, input') === null
-    ? targetOf(target.closest<HTMLElement>('[data-suggestion]'), DECISION_KEYS[key])
-    : undefined;
-
-const isTyping = (target: Element): boolean => target.closest('textarea, input') !== null;
-
-/** Returns Accept all's decisions: accepted, for each suggestion in the packet that is still open.
- *  An open suggestion's row still has its buttons. */
-const acceptAllIn = (packet: Element | null): readonly DecisionTarget[] =>
-  [...(packet?.querySelectorAll<HTMLElement>('[data-suggestion]') ?? [])].flatMap((row) => {
-    const target =
-      row.querySelector('[data-decision]') === null ? undefined : targetOf(row, 'accepted');
-    return target === undefined ? [] : [target];
-  });
-
-/** Returns the decisions a click makes: one for a decision button, or one for each open suggestion
- *  in the packet for its Accept all button. */
-export const decisionsFromClick = (target: Element): readonly DecisionTarget[] => {
-  if (target.closest('[data-accept-all]') !== null)
-    return acceptAllIn(target.closest('[data-packet]'));
-  const one = decisionFromClick(target);
-  return one === undefined ? [] : [one];
+export const answerFromKey = (target: Element, key: string): PacketAnswer | undefined => {
+  const action = ANSWER_KEYS[key];
+  const packet = isTyping(target) ? undefined : packetOf(target);
+  return action === undefined || packet === undefined ? undefined : answerIn(packet, action);
 };
 
-/** Returns the decisions a key makes: a, d or l in a suggestion row, or A (shift-a) anywhere in a
- *  packet for Accept all. Keys typed in a field make none. */
-export const decisionsFromKey = (target: Element, key: string): readonly DecisionTarget[] => {
-  if (isTyping(target)) return [];
-  if (key === 'A') return acceptAllIn(target.closest('[data-packet]'));
-  const one = decisionFromKey(target, key);
-  return one === undefined ? [] : [one];
+/** Returns the checkbox a number key ticks or unticks: that part of the packet holding focus. */
+export const checkboxFromKey = (target: Element, key: string): HTMLInputElement | undefined => {
+  const packet = isTyping(target) || !/^[1-8]$/u.test(key) ? undefined : packetOf(target);
+  return packet === undefined
+    ? undefined
+    : checkboxesIn(packet).find((box) => box.dataset.part === key);
 };
 
-const firstButton = (row: Element | undefined): HTMLElement | null =>
-  row?.querySelector<HTMLElement>('[data-decision]') ?? null;
+const takeButton = (packet: Element): HTMLElement | null =>
+  packet.querySelector<HTMLElement>('[data-answer="take"]');
 
-/** Moves focus to the next suggestion that needs a decision, once the panel has rendered. */
-export const focusNextSuggestion = (row: HTMLElement): void => {
-  const panel = row.closest('.discussion-panel');
-  const rows = [...(panel?.querySelectorAll('[data-suggestion]') ?? [])];
-  const after = [...rows.slice(rows.indexOf(row) + 1), ...rows.slice(0, rows.indexOf(row) + 1)];
+/** Moves focus to the next packet with an open part, once the panel has rendered. */
+export const focusNextPacket = (packet: HTMLElement): void => {
+  const panel = packet.closest('.discussion-panel');
+  const packets = [...(panel?.querySelectorAll('[data-packet]') ?? [])];
+  const at = packets.indexOf(packet) + 1;
+  const after = [...packets.slice(at), ...packets.slice(0, at)];
   requestAnimationFrame(() => {
     after
-      .map(firstButton)
+      .map(takeButton)
       .find((button) => button?.isConnected === true)
       ?.focus();
   });

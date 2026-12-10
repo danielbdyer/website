@@ -14,7 +14,8 @@
     "worker:dev": "wrangler dev --infer-origin-from-routes=false",
     "worker:check": "tsc -p worker",
     "scripts:check": "tsc -p scripts",
-    "to-fabric": "tsx scripts/to-fabric.ts"
+    "to-fabric": "tsx scripts/to-fabric.ts",
+    "relay": "tsx scripts/relay.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.124.0",

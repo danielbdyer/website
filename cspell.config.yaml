@@ -159,6 +159,9 @@ words:
   - supabase
   - webmcp
   - workback
+  - untick
+  - unticked
+  - unticks
   # The planner's MCP server (DECISIONS.md D-010): libraries and terms it names
   - cfworker
   - Cimd

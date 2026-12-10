@@ -35,6 +35,7 @@ export function DiscussionCard({
             comment={comment}
             schema={schema}
             known={known}
+            now={now}
           />
         ))}
       </ul>

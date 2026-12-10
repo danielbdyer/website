@@ -2,7 +2,8 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Entry } from '../search';
-import { reviewRetrieval, searchRetrieval, targetOf, targetOfView } from './shown';
+import { reviewRetrieval } from './review';
+import { searchRetrieval, targetOf, targetOfView } from './shown';
 
 const base = { title: '', where: '', section: '', weight: 0, icon: 'page' as const };
 const block: Entry = { ...base, id: 'b:b1', kind: 'block', blockId: 'b1', view: { name: 'week' } };

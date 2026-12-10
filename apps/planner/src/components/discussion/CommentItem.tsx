@@ -9,11 +9,13 @@ export function CommentItem({
   comment,
   schema,
   known,
+  now,
 }: {
   discussion: Discussion;
   comment: Comment;
   schema: Schema | undefined;
   known: readonly KnownName[];
+  now: string;
 }) {
   return (
     <li className="discussion-comment">
@@ -24,6 +26,7 @@ export function CommentItem({
         <PacketView
           discussion={discussion}
           drawing={drawPacket(discussion.anchors, schema, comment, known)}
+          now={now}
         />
       )}
     </li>

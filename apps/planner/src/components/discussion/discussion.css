@@ -83,24 +83,13 @@
 .suggestion-row {
   display: grid;
   justify-items: start;
-  gap: 6px;
-  margin: 4px 0 8px;
-  padding: 4px 8px;
+  margin: 0;
+  padding: 2px 8px;
 }
 
 .suggestion-text {
   font-size: 13px;
   color: var(--text);
-}
-
-.suggestion-choices {
-  display: flex;
-  gap: 4px;
-}
-
-.suggestion-choices kbd {
-  font-size: 10px;
-  color: var(--faint);
 }
 
 .suggestion-decision {
@@ -175,7 +164,39 @@
   color: var(--house-sage, var(--accent));
 }
 
-.packet-accept-all kbd {
+/* An open part is a label around its checkbox, so a click anywhere on the part ticks or unticks it.
+   A decided part lines up with the open ones. */
+.part-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 36px;
+  padding-top: 4px;
+  cursor: pointer;
+}
+
+.part-choice.decided {
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 24px;
+  cursor: default;
+}
+
+.part-tick {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--house-sage, var(--accent));
+}
+
+.packet-answer {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.packet-answer kbd {
   font-size: 10px;
   color: var(--faint);
 }

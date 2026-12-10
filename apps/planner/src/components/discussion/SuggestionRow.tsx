@@ -3,53 +3,40 @@ import type { DecisionKind } from '../../discussion/types';
 import { PartLine } from './PartLine';
 import { DECISION_LABELS } from './state';
 
-const CHOICES: readonly {
-  readonly kind: DecisionKind;
-  readonly key: string;
-  readonly label: string;
-}[] = [
-  { kind: 'accepted', key: 'a', label: 'Accept' },
-  { kind: 'declined', key: 'd', label: 'Decline' },
-  { kind: 'later', key: 'l', label: 'Later' },
-];
-
-/** One suggestion, a part of the packet above it: its tag and the values that accepting it records,
- *  with its decision or the buttons that make one. The panel reads the row's data attributes to
- *  handle a click on a button, or the key a, d or l pressed on one. */
+/** One suggestion, a part of the packet above it: its tag and the values that accepting it records.
+ *  An open part has a checkbox, ticked from the start, and the whole part is its label. A part the
+ *  person has decided shows the decision. The panel reads the checkbox's data attributes when the
+ *  packet is taken. The part's number key ticks or unticks its checkbox. */
 export function SuggestionRow({
-  discussion,
   part,
+  open,
   decision,
 }: {
-  discussion: string;
   part: Part;
+  open: boolean;
   decision: DecisionKind | undefined;
 }) {
-  const open = decision === undefined || decision === 'later';
   return (
-    <li
-      className="suggestion-row"
-      data-discussion={discussion}
-      data-suggestion={part.suggestion.id}
-    >
-      <PartLine part={part} />
+    <li className="suggestion-row" data-suggestion={part.suggestion.id}>
       {open ? (
-        <span className="suggestion-choices">
-          {CHOICES.map(({ kind, key, label }) => (
-            <button
-              key={kind}
-              type="button"
-              className="ghost-btn small"
-              data-decision={kind}
-              aria-keyshortcuts={key}
-            >
-              {label} <kbd aria-hidden="true">{key}</kbd>
-            </button>
-          ))}
-        </span>
+        <label className="part-choice">
+          <input
+            type="checkbox"
+            className="part-tick"
+            data-tick
+            data-part={part.number}
+            value={part.suggestion.id}
+            defaultChecked
+            aria-keyshortcuts={String(part.number)}
+          />
+          <PartLine part={part} />
+        </label>
       ) : (
-        <span className="suggestion-decision">
-          {decision === undefined ? '' : DECISION_LABELS[decision]}
+        <span className="part-choice decided">
+          <PartLine part={part} />
+          <span className="suggestion-decision">
+            {decision === undefined ? '' : DECISION_LABELS[decision]}
+          </span>
         </span>
       )}
     </li>

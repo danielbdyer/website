@@ -10,7 +10,7 @@ import {
   retrievalSurfacedEvent,
   schemaChosenEvent,
 } from '../../log/events';
-import { reviewRetrieval } from '../../retrieval/shown';
+import { reviewRetrieval } from '../../retrieval/review';
 import { reviewQueue } from '../../discussion/review';
 import type { DecisionKind, DiscussionState } from '../../discussion/types';
 import { onDiscussionsChange, storage } from '../../storage';
@@ -68,11 +68,4 @@ export const DECISION_LABELS: Readonly<Record<DecisionKind, string>> = {
   accepted: 'Accepted',
   declined: 'Declined',
   later: 'Later',
-};
-
-/** The key that makes each decision on a focused suggestion. */
-export const DECISION_KEYS: Readonly<Record<string, DecisionKind>> = {
-  a: 'accepted',
-  d: 'declined',
-  l: 'later',
 };

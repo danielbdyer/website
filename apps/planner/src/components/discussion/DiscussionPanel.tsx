@@ -6,10 +6,11 @@ import type { Discussion, DiscussionState } from '../../discussion/types';
 import { useStore } from '../../store';
 import { Modal } from '../Modal';
 import {
-  decisionsFromClick,
-  decisionsFromKey,
-  focusNextSuggestion,
-  type DecisionTarget,
+  answerFromClick,
+  answerFromKey,
+  checkboxFromKey,
+  focusNextPacket,
+  type PacketAnswer,
 } from './decisions';
 import { DiscussionCard } from './DiscussionCard';
 import { ProposedSchema } from './ProposedSchema';
@@ -19,20 +20,27 @@ import './discussion.css';
 const discussionsOf = (state: DiscussionState, ids: readonly string[]): readonly Discussion[] =>
   ids.flatMap((id) => state.discussions[id] ?? []);
 
-/** Makes each decision, then moves focus past the last one. Returns whether there were any. */
-const makeDecisions = (targets: readonly DecisionTarget[]): boolean => {
-  targets.forEach((target) => void decide(target.discussion, target.suggestion, target.kind));
-  const last = targets.at(-1);
-  if (last !== undefined) focusNextSuggestion(last.row);
-  return last !== undefined;
+/** Makes each decision of an answer, then moves focus to the next packet. */
+const answerPacket = ({ packet, decisions }: PacketAnswer): void => {
+  decisions.forEach((one) => void decide(one.discussion, one.suggestion, one.kind));
+  focusNextPacket(packet);
 };
 
 const handleClick = (event: MouseEvent<HTMLDivElement>) => {
-  makeDecisions(decisionsFromClick(event.target as Element));
+  const answer = answerFromClick(event.target as Element);
+  if (answer !== undefined) answerPacket(answer);
 };
 
+/** Shift-a takes the packet holding focus and l puts it off. A number key ticks or unticks that
+ *  part, as a click on its checkbox would. */
 const handleKey = (event: KeyboardEvent<HTMLDivElement>) => {
-  if (makeDecisions(decisionsFromKey(event.target as Element, event.key))) event.preventDefault();
+  const target = event.target as Element;
+  const answer = answerFromKey(target, event.key);
+  const checkbox = checkboxFromKey(target, event.key);
+  if (answer === undefined && checkbox === undefined) return;
+  event.preventDefault();
+  if (answer !== undefined) answerPacket(answer);
+  checkbox?.click();
 };
 
 /** The review panel: the discussions waiting on the person when it opened, at most three, and the
@@ -49,8 +57,8 @@ export function DiscussionPanel() {
   const allAnswered = discussions.every((discussion) => !isWaiting(discussion, now));
   return (
     <Modal label="Discussions" onClose={close} press="mousedown">
-      {/* Clicks and keys on the suggestions are handled here, by their data attributes. */}
-      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- delegation: each suggestion's own buttons are the controls */}
+      {/* Clicks and keys on the packets are handled here, by their data attributes. */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- delegation: each packet's own buttons and checkboxes are the controls */}
       <div className="modal discussion-panel" onClick={handleClick} onKeyDown={handleKey}>
         <h2>Discussions</h2>
         {discussions.map((discussion) => (

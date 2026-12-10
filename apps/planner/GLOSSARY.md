@@ -72,6 +72,8 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Link.** A text value that is the name of another part, of an accepted suggestion, or of a goal. The drawing shows it on the value: an arrow and the part's number, or ✓ for something the person has.
 - **Drawing.** A packet as the planner shows it: the block with its quoted words marked by part number, and a chip for each part with its links. The same drawing is rendered as text for agents and as a card in the review panel.
 - **Calibration.** For each band of confidence, how many suggestions the person accepted, declined or put off. `read_retrievals` reports it.
+- **Answer.** The person's reply to a whole packet: take it, with any parts dropped, or put it off. Taking accepts the parts still ticked and declines the dropped ones. Putting it off puts every open part off (`src/discussion/answer.ts`).
+- **Relay.** A device of the person's that a session runs (`scripts/relay.ts`). It shows the review in the session and writes the person's answers, replies and dictated blocks. It writes only what the person chose in the session.
 - **Decision.** The person's answer to one suggestion: accepted, declined or later (`discussion.decided`). Only the person decides. If the person decides on a suggestion more than once, the latest decision is used.
 - **Waiting.** A discussion is waiting on the person when an agent spoke last, or a suggestion has no decision, or a suggestion put off with later is due again.
 - **Faded.** A waiting discussion whose last comment or decision is more than fourteen days old. It is not shown.
