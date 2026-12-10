@@ -464,6 +464,18 @@ const exerciseTrees = async (base, token, device) => {
     trees.startsWith('## Mom #person') && trees.includes('\n- Walks by the water'),
     trees,
   );
+  const moved = await callTool(base, token, 33, 'propose_tree', {
+    discussion: 2,
+    points: [{ values: { text: 'Walks by the water' }, parent: null, confidence: 0.7 }],
+    reason: 'Test: a branch moved to the top.',
+    agent: 'e2e',
+  });
+  check(
+    'propose_tree takes a discussion by number, and parent null moves a point the person has to the top',
+    moved.startsWith('Added to discussion 2 with a tree of 1 point in 1 packet.') &&
+      moved.includes('Point, 70%, to the top, updates what you have ✓: Walks by the water'),
+    moved,
+  );
 };
 
 const DAY_AFTER_SEED = (minutes) => new Date(Date.UTC(2026, 11, 9, 9, minutes)).toISOString();

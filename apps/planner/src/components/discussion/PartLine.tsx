@@ -27,6 +27,9 @@ function ParentNote({ parent }: { parent: ParentTarget }) {
     case 'named': {
       return <span className="part-parent">under {parent.name}</span>;
     }
+    case 'top': {
+      return <span className="part-parent">to the top</span>;
+    }
   }
 }
 

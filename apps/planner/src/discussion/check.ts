@@ -27,8 +27,8 @@ export interface SuggestionInput {
   /** None for a plain point, whose words are its one value, text. */
   readonly tag?: string | undefined;
   readonly values: Readonly<Record<string, FieldValue>>;
-  /** The name of the point it sits under. */
-  readonly parent?: string | undefined;
+  /** The name of the point it sits under, or null to move a point the person has to the top. */
+  readonly parent?: string | null | undefined;
   /** For each value that came from the block, the block's words it came from, by field name. */
   readonly quotes?: Readonly<Record<string, string>> | undefined;
   /** The agent's estimate, from 0 to 1, that the person will accept it. */
@@ -205,10 +205,10 @@ const checkParents = (
   const outside = new Set(names.map(nameKey));
   const parentIndex = (index: number): number => {
     const parent = suggestions[index]?.parent;
-    return parent === undefined ? -1 : ownKeys.indexOf(nameKey(parent));
+    return typeof parent === 'string' ? ownKeys.indexOf(nameKey(parent)) : -1;
   };
   suggestions.forEach(({ parent }, index) => {
-    if (parent === undefined) return;
+    if (typeof parent !== 'string') return;
     const key = nameKey(parent);
     if (ownKeys[index] === key) fail(`The point "${parent}" can't sit under itself.`);
     if (!ownKeys.includes(key) && !outside.has(key))

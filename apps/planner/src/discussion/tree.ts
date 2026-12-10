@@ -69,8 +69,8 @@ export interface PointInput {
   readonly quotes?: Readonly<Record<string, string>> | undefined;
   readonly confidence: number;
   /** The name of the point it sits under: another point of the tree, or something the person
-   *  has. */
-  readonly parent?: string | undefined;
+   *  has. Null moves a point the person has to the top. */
+  readonly parent?: string | null | undefined;
 }
 
 /** A point ready to write: a suggestion, with the other blocks its quotes come from. */
@@ -144,11 +144,11 @@ const parentsIn = (
   names: readonly (string | undefined)[],
 ): readonly number[] =>
   points.map(({ parent }, index) =>
-    parent === undefined
-      ? -1
-      : names.findIndex(
+    typeof parent === 'string'
+      ? names.findIndex(
           (name, at) => at !== index && name !== undefined && nameKey(name) === nameKey(parent),
-        ),
+        )
+      : -1,
   );
 
 /** Turns a tree an agent proposes into the comments that carry it, one for each packet. `anchors`
@@ -208,7 +208,7 @@ const suggestedParents = (state: DiscussionState): ReadonlyMap<string, string> =
         const schema = findSchema(state, discussion.schema);
         return suggestionsOf(discussion).flatMap((suggestion) => {
           const name = pointName(schema, suggestion);
-          return name === undefined || suggestion.parent === undefined
+          return name === undefined || typeof suggestion.parent !== 'string'
             ? []
             : [[nameKey(name), suggestion.parent] as const];
         });
@@ -236,7 +236,7 @@ const parentsOf = (
 ): ReadonlyMap<number, number> =>
   entities.reduce<ReadonlyMap<number, number>>((parents, entity, index) => {
     const { parent } = entity.suggestion;
-    if (parent === undefined) return parents;
+    if (typeof parent !== 'string') return parents;
     const found =
       namesAbove(parent, suggested)
         .map((name) =>
@@ -265,7 +265,7 @@ export const treesOf = (state: DiscussionState): Trees => {
   );
   const waiting = entities.filter(
     (entity, index) =>
-      entity.suggestion.parent !== undefined &&
+      typeof entity.suggestion.parent === 'string' &&
       !parents.has(index) &&
       childrenOf(index).length === 0,
   );

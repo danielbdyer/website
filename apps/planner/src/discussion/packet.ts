@@ -144,7 +144,10 @@ export type LinkTarget =
 
 /** The point a part sits under: another part of the packet, something the person has, or a point
  *  named in an earlier packet that the person has not accepted yet. */
-export type ParentTarget = LinkTarget | { readonly kind: 'named'; readonly name: string };
+export type ParentTarget =
+  | LinkTarget
+  | { readonly kind: 'named'; readonly name: string }
+  | { readonly kind: 'top' };
 
 export interface PartValue {
   readonly field: string;
@@ -247,6 +250,7 @@ const parentOf = (
 ): ParentTarget | undefined => {
   const { parent } = self.suggestion;
   if (parent === undefined) return undefined;
+  if (parent === null) return { kind: 'top' };
   return targetOf(parent, self, parts, known) ?? { kind: 'named', name: parent };
 };
 
@@ -435,6 +439,9 @@ const renderParent = (parent: ParentTarget): string => {
     }
     case 'named': {
       return `, under ${parent.name}`;
+    }
+    case 'top': {
+      return ', to the top';
     }
   }
 };

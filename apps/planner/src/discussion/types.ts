@@ -57,8 +57,9 @@ export const suggestionShape = z.object({
   tag: name.optional(),
   values: z.record(z.string(), fieldValue),
   /** The name of the point this one sits under: a part of the same packet, a part of an earlier
-   *  packet in the discussion, or something the person has. */
-  parent: z.string().min(1).optional(),
+   *  packet in the discussion, or something the person has. Null in an update moves the point to
+   *  the top, where it is the root of a tree of its own. */
+  parent: z.string().min(1).nullable().optional(),
   /** For each value that came from the block, the block's words it came from, by field name. A
    *  value with no quote is inferred. Written before packets, a suggestion has none. */
   quotes: z.record(z.string(), z.string()).optional(),

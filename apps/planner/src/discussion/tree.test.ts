@@ -178,12 +178,13 @@ describe('proposing a tree', () => {
   });
 });
 
-/** Writes the person's decisions on the points of discussion `number`, by name, an hour apart. A
- *  name names the newest point that has it. */
+/** Writes the person's decisions on the points of discussion `number`, by name, an hour apart on
+ *  `day` of December. A name names the newest point that has it. */
 const decide = (
   state: DiscussionState,
   decisions: readonly (readonly [string, DecisionKind])[],
   number = 1,
+  day = 11 + number,
 ): DiscussionState => {
   const discussion = Object.values(state.discussions).find((one) => one.number === number);
   if (discussion === undefined) return state;
@@ -192,13 +193,7 @@ const decide = (
       ({ values }) => values[POINT_TEXT] === name || values.name === name,
     )?.id ?? '';
   const events: readonly NewEvent[] = decisions.map(([name, kind], index) =>
-    discussionDecidedEvent(
-      PERSON,
-      december(11 + number, index + 1),
-      discussion.id,
-      idOf(name),
-      kind,
-    ),
+    discussionDecidedEvent(PERSON, december(day, index + 1), discussion.id, idOf(name), kind),
   );
   return withDiscussionEvents(state, events);
 };
@@ -259,5 +254,33 @@ describe('the trees the person has', () => {
       2,
     );
     expect(renderTrees(moved)).toBe(['## Calling Mom #thread', '- Walks'].join('\n'));
+  });
+
+  const allThree = decide(threeDeep, [
+    ['Calling Mom', 'accepted'],
+    ['Jaw tightens', 'accepted'],
+    ['In the standup', 'accepted'],
+  ]);
+
+  it('keeps a point where it was placed when an update gives no parent', () => {
+    const updated = decide(
+      withDiscussionEvents(allThree, propose([plain('Jaw tightens')], allThree, '1').events),
+      [['Jaw tightens', 'accepted']],
+      1,
+      20,
+    );
+    expect(renderTrees(updated)).toBe(renderTrees(allThree));
+  });
+
+  it('moves a branch to the top, with the points under it, when the person accepts parent null', () => {
+    const proposed = propose([plain('Jaw tightens', { parent: null })], allThree, '1');
+    expect(proposed.summary).toContain('Point, 80%, to the top, updates what you have ✓');
+    const moved = decide(
+      withDiscussionEvents(allThree, proposed.events),
+      [['Jaw tightens', 'accepted']],
+      1,
+      20,
+    );
+    expect(renderTrees(moved)).toBe(['## Jaw tightens', '- In the standup'].join('\n'));
   });
 });

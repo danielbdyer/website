@@ -45,9 +45,10 @@ const confidence = z
   .describe('How likely you think the person is to accept this suggestion, from 0 to 1.');
 const parent = z
   .string()
+  .nullable()
   .optional()
   .describe(
-    'The name of the point this one sits under: another part of this packet, a part of an earlier packet in the discussion, or something the person has.',
+    'The name of the point this one sits under: another part of this packet, a part of an earlier packet in the discussion, or something the person has. In an update, null moves the point to the top, where it is the root of a tree of its own.',
   );
 
 const suggestionInput = z.object({
@@ -74,9 +75,10 @@ const pointInput = z.object({
   values,
   parent: z
     .string()
+    .nullable()
     .optional()
     .describe(
-      'The name of the point it sits under: another point of the tree, or for a top point, something the person has.',
+      'The name of the point it sits under: another point of the tree, or for a top point, something the person has. In an update, null moves the point to the top, where it is the root of a tree of its own.',
     ),
   quotes,
   confidence,

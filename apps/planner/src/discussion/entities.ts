@@ -14,12 +14,17 @@ export interface Entity extends DecidedSuggestion {
   readonly name: string | undefined;
 }
 
-const withParent = (suggestion: Suggestion, parent: string | undefined): Suggestion =>
-  parent === undefined ? suggestion : { ...suggestion, parent };
+/** Returns a suggestion under a parent, or at the top for null, or as it was for undefined. */
+const withParent = (suggestion: Suggestion, parent: string | null | undefined): Suggestion => {
+  if (parent === undefined) return suggestion;
+  if (parent !== null) return { ...suggestion, parent };
+  const { parent: _, ...atTop } = suggestion;
+  return atTop;
+};
 
 /** Returns a suggestion with an update folded in. */
 const withUpdate = (entity: Suggestion, update: Suggestion): Suggestion => {
-  const parent = update.parent ?? entity.parent;
+  const parent = update.parent === undefined ? entity.parent : update.parent;
   if (update.tag === undefined && entity.tag !== undefined) return withParent(entity, parent);
   if (entity.tag === undefined && update.tag !== undefined)
     return withParent({ ...update, id: entity.id, block: entity.block }, parent);
