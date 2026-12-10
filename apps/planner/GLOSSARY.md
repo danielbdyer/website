@@ -11,6 +11,8 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Archived week.** A past week, kept read-only in the archive.
 - **Block.** One unit of content, with an id, a type and text. Types: todo, bullet, number, toggle, h1, h2, text, image, table, goal, rule and calendar. A block can hold child blocks.
 - **Page.** A named document in the sidebar, of kind doc, list, journal or board. Sarah's code calls a page a `List` (`types.ts`, the store); in new code and in agent-facing text, say page.
+- **Source.** One thing given to the planner whole, kept as it came: a pasted text, a journal entry, a summary an agent wrote that the person approved, a photo, a recording or a file. It is a page of kind `source` that the person reads and no one edits. It says what it is, when it came and who it came from. Its parts are blocks, which discussions read and quote. A day it came in on holds one line that opens it.
+- **Outline.** The blocks the person keeps and edits, nested under one another, each able to carry a tag and its values. It is where meaning goes once the person has decided on it.
 - **Entry.** One dated section of a journal page.
 - **Column.** One column of a board page.
 - **Scheduled date.** A date on a page that holds blocks for that day.
@@ -72,6 +74,7 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Point.** A part as a node of a tree: it can sit under a parent and have points under it. A plain point has no tag, only its words, in the value `text`.
 - **Parent of a point.** The name of the point it sits under: a part of the same packet, a part of an earlier packet in its discussion, or something the person has. A point keeps its parent until the person accepts an update that gives it another. An update whose parent is `null` moves the point to the top, where it is the root of a tree of its own.
 - **Reference.** A point shown in a place where it doesn't live. A point lives under one parent, or at the top. When the person accepts a move, the point goes to its new place and a reference stays in the old one, shown as ↗ with where the point lives now. A move to a place that holds a reference to the point takes that reference away.
+- **Placing a tree.** The person's act of writing a tree they accepted into the outline, as a page of nested blocks named for its top point. Each block keeps its point's tag, its values and where it came from: its discussion and the source blocks it quotes. Placing again adds what has been accepted since, and never removes a block or writes over an edit.
 - **Tree.** A point the person has with points under it, and every point under those. Each tree is shown as a page named for its top point (`read_trees`). An agent proposes a tree in one call (`propose_tree`). The planner cuts it into packets of at most five points (`src/discussion/tree.ts`).
 - **Quote.** The words a suggestion's value came from: those of one of the discussion's blocks, or what the person wrote in the discussion, such as a reply or a revision. The planner refuses a quote whose words are in neither.
 - **Inferred.** A value with no quote: the agent's guess, shown apart from what the person wrote.

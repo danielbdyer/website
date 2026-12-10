@@ -139,7 +139,7 @@ Danny's direction, in his words: drop anything in, or have agents forward it, an
 
 Three things are kept apart in the log:
 
-- **What Danny writes.** Blocks, as before. Nothing in this phase changes them (INV-PLN-011).
+- **What Danny writes.** Blocks, as before. A discussion never changes them (INV-PLN-011). Since "Sources and the outline", his own act of placing a tree he accepted writes it into the document.
 - **What an agent thinks it means.** A discussion about one or more blocks, holding comments. An agent's comment can carry suggestions: one tag from the schema, with values for its fields, for one block.
 - **What Danny decides.** Accepted, declined or later, on each suggestion. Or he replies with a comment.
 
@@ -237,6 +237,22 @@ Held: a question on a tree's packets, the order of points under one parent (toda
 - *What the door trusts.* It checks an event's shape, as the socket does, and takes its actor as written. The relay writes only what he answered in the session, so a decision it writes is his (INV-PLN-009). A token can be taken back in Cloudflare Access at any time.
 
 Held: answering with a token that can write nothing else, and a token for each session.
+
+**Sources and the outline** *(2026-12-10)*. Opening his live planner after the copy, Danny said: "I see my original text there. I was expecting to see our nested list there too since we worked so hard on approving it! I think we need to ensure that there's a maximum amount of text that shows in the weekly version perhaps - anyway we can refine this as we go but it's clear to me our design primitives don't yet fit into the UI shapes we have available to us." The tree he approved lived only in the discussions, which `read_trees` and the relay show as text. Nothing in his screens drew it, because nothing a discussion holds could reach the document (INV-PLN-011). Asked whether accepting a tree may write it into his planner as a page of nested blocks he can edit: "Yes, absolutely. I think what I pasted to you should be looked at as a standalone single input artifact that got parsed and is now being held as a source document to persist my words or words I've approved as summarizing my concerns by another agent. Could also be anything multimodal recently - that way we have a clear distinction and provenance between the nested and supertagged blocks which are the end goal and the journal entries and AI summaries and so forth". Then: "multimodal, really". So:
+
+- *Sources.* A source is one thing given to the planner whole: a text he pasted, a journal entry, a summary an agent wrote that he approved, a photo, a recording, a file. The planner keeps it as it came, as a page of kind `source`. It shows a source, and neither he nor an agent edits it there. A source says what it is, when it came, and who it came from. Its parts are blocks, so a discussion reads and quotes a source as it reads any block. An original that isn't text is kept in R2 by its hash, as images are now. What an agent reads from it, such as a transcript or a description, is kept with it, in the same source.
+- *The outline.* The end goal is the outline: blocks nested under blocks, each able to carry a tag and its values, as a supertagged node does in Tana. It is the planner's own block list, which already nests, folds and indents.
+- *Placing a tree.* Meaning moves from sources into the outline through his decisions. Placing a tree is his act. It writes the tree as a page of nested blocks named for its top point. Each point he accepted becomes a block, with its tag, its values, and where it came from: its discussion and the source blocks its words were quoted from. A reference becomes a line that opens the page where its point lives. From then on he edits that page as he edits any outline. Placing again adds what he has accepted since, under the blocks it belongs under. It never removes a block or writes over his edits.
+- *What changes the document.* A discussion never changes the document. Only his own act does, such as placing a tree he accepted or taking in a source. Agents still only propose (INV-PLN-011).
+- *A day holds a line.* A source that comes in on a day shows in that day as one line that opens it, so the week stays a week. This follows the direction agreed for nodes: "a line on the daily page that is also a page." How much text a day shows of any block is held, to refine as he uses it.
+
+The order, smallest first:
+
+1. Sources, for text: the page kind, its read-only page, and `relay write` taking in a text as a source with a line in the day. His return-to-work text moves from Wednesday into a source, with its block ids kept, so every discussion and quote still finds its words.
+2. Placing a tree: tags, values and where each came from on blocks; the placed page; references as lines that open a page; `relay place`; a place button in the review panel after that.
+3. Sources that aren't text: photos, recordings and files, each with what an agent read from it.
+
+Held: what a source shows of an original that isn't text, how much of a block a day shows, and whether a placed point that he edits should send its edit back to the point.
 
 **Tools added to the MCP server:** `read_schema`, `fill_prompt`, `find_related`, `list_new_blocks`, `read_discussions`, `read_trees`, `open_discussion`, `add_comment`, `propose_tree` and `define_schema`. Deciding happens only in the planner, by Danny (INV-PLN-009). A schema that only adds is used at once (INV-PLN-019); any other is used once he chooses it.
 
@@ -446,7 +462,7 @@ Every harvested file a change touches carries the notice that it was modified (s
 | INV-PLN-008 | Every harvested file changed here meets the house's bar in full | the ratchet in the house's `eslint.config.js`, in `pnpm lint` |
 | INV-PLN-009 | Only the person decides: a decision or a schema choice by any other actor is refused at the event schema | `src/log/events.ts`; `src/discussion/fold.test.ts` |
 | INV-PLN-010 | The discussion machinery holds for any schema: it names no tag, and a suggestion is checked against the schema its discussion was opened with | the property test in `src/discussion/machinery.test.ts` |
-| INV-PLN-011 | Discussions never change the planner document | the property test in `src/discussion/machinery.test.ts` |
+| INV-PLN-011 | A discussion never changes the planner document. Only the person's own act does, such as placing a tree they accepted or taking in a source | the property test in `src/discussion/machinery.test.ts` |
 | INV-PLN-012 | The review shows at most three discussions, never one that has faded, and no count of what's waiting | `src/discussion/review.test.ts` |
 | INV-PLN-013 | An agent's comment that uses a refused phrasing is not written. Neither is a packet whose text is more than one short question, that has more than eight parts, or that has a part with no confidence | `src/discussion/changes.test.ts` |
 | INV-PLN-014 | Retrievals and openings never change the planner or its discussions | the property test in `src/retrieval/events.test.ts` |
