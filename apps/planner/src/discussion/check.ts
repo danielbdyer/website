@@ -1,9 +1,11 @@
 // Checks what an agent writes against the schema it reads with, before it is written to the log
 // (EPIC.md Phase 4). Nothing here names a tag: a suggestion is checked against the tags and fields of
-// the discussion's schema, whatever they are (INV-PLN-010). A problem is thrown as an error whose
-// message tells the agent what to change, as edits.ts does. Pure.
+// the discussion's schema, whatever they are (INV-PLN-010). A comment that uses a phrasing the house
+// avoids is refused (AGENTS.md directive 19, ../agent/prose.ts). A problem is thrown as an error
+// whose message tells the agent what to change, as edits.ts does. Pure.
 
 import { locateBlock, parseDocument, plainText } from '../agent/blocks';
+import { findProsePatterns } from '../agent/prose';
 import type { DiscussionOpening } from '../log/events';
 import { findSchema, schemaInUse } from './fold';
 import { PROMPT_VARIABLES, unknownVariables } from './prompts';
@@ -123,8 +125,17 @@ const checkSuggestion =
     Object.entries(suggestion.values).forEach(checkValue(tag));
   };
 
-/** Checks a comment's suggestions against the schema and the discussion's blocks, and gives the
- *  comment and each suggestion an id. */
+/** Refuses comment text that uses a phrasing the person asked agents not to use. */
+const checkPlainText = (text: string): void => {
+  const found = findProsePatterns(text).find((match) => match.refuse);
+  if (found !== undefined)
+    fail(
+      `The comment uses a phrasing the person asked agents not to use, like "${found.example}": "${found.text}". Write it plainly and send it again.`,
+    );
+};
+
+/** Checks that a comment's text is plain and that its suggestions fit the schema and the
+ *  discussion's blocks. Gives the comment and each suggestion an id. */
 const commentOf = (
   schema: Schema,
   anchors: readonly Anchor[],
@@ -133,6 +144,7 @@ const commentOf = (
 ): NewComment => {
   if (input.text.trim() === '' && input.suggestions.length === 0)
     fail('A comment needs text or a suggestion.');
+  checkPlainText(input.text);
   input.suggestions.forEach(checkSuggestion(schema, anchors));
   return {
     id: newId(),

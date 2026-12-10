@@ -296,6 +296,19 @@ const exerciseDiscussions = async (base, token, device) => {
     },
   });
   check('an unknown tag returns a tool error', unknownTag.result?.isError === true);
+  const mannered = await mcpRequest(base, token, 17, 'tools/call', {
+    name: 'open_discussion',
+    arguments: {
+      blocks: ['b-cello'],
+      text: 'A call — or a way home?',
+      reason: 'Test: an em dash.',
+    },
+  });
+  check(
+    'a comment with an em dash returns a tool error asking for plain words',
+    mannered.result?.isError === true && resultText(mannered).includes('Write it plainly'),
+    resultText(mannered),
+  );
   const count = device.state.whole.length;
   const opened = await callTool(base, token, 14, 'open_discussion', {
     blocks: ['b-cello'],

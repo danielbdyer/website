@@ -153,6 +153,8 @@ Three things are kept apart in the log:
 
 **Who does the reading.** The core in `src/discussion/` is pure: given the document, the discussions and a request, it returns one checked event, or the view an agent reads. Where the thinking happens and where the log lives are adapters around it. Danny's direction, 2026-12-10: "inference in Claude Code, and pushing out the results," for what will be "predominately a closed loop system," with "adapters to make this pluggable based upon available infra." The first adapter is a Claude Code session, or any Claude client, over the MCP server, following the `discussing` skill (`.claude/skills/discussing/`). An agent can sign what it writes with its own name (`agent:<name>`), so several can take part in one discussion and stay apart. The log lives in the Durable Object and on each device, as before.
 
+**Plain comments.** The planner refuses an agent's comment that uses an em dash or one of a few other phrasings the house avoids. The error asks the agent to write it plainly and send it again (`src/agent/prose.ts`, AGENTS.md directive 19, INV-PLN-013). Danny's own replies are never checked.
+
 **Tools added to the MCP server:** `read_schema`, `fill_prompt`, `list_new_blocks`, `read_discussions`, `open_discussion`, `add_comment` and `define_schema`. Deciding and choosing a schema happen only in the planner, by Danny (INV-PLN-009).
 
 *Done when:* an agent finds a new block over MCP and opens a discussion about it, with a suggestion and a question; the discussion appears in the review panel on Danny's device; his accept, decline or reply lands in the log as his; and the machinery's invariants hold for any generated schema.
@@ -220,3 +222,4 @@ Every harvested file a change touches carries the notice that it was modified (s
 | INV-PLN-010 | The discussion machinery holds for any schema: it names no tag, and a suggestion is checked against the schema its discussion was opened with | the property test in `src/discussion/machinery.test.ts` |
 | INV-PLN-011 | Discussions never change the planner document | the property test in `src/discussion/machinery.test.ts` |
 | INV-PLN-012 | The review shows at most three discussions, never one that has faded, and no count of what's waiting | `src/discussion/review.test.ts` |
+| INV-PLN-013 | An agent's comment that uses a refused phrasing is not written | `src/discussion/changes.test.ts` |

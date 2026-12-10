@@ -31,6 +31,7 @@
     "lint:audit": "audit-ci --config audit-ci.json",
     "test:coverage": "vitest run --coverage",
     "push": "node ./scripts/push.mjs",
+    "prose": "node ./scripts/prose-net.mjs",
     "doctor": "pnpm typecheck && pnpm lint && pnpm test:fast --run && pnpm planner:check",
     "format": "prettier --write src/",
     "test": "pnpm lint && pnpm build && vitest run && pnpm test:smoke",

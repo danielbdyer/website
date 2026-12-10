@@ -1,6 +1,6 @@
 ---
 name: discussing
-description: Use when Danny asks an agent to read his planner and take part in its discussions: find what he wrote that no discussion is about yet, open discussions with a question and suggested tags, reply where he has replied, or propose a new schema. The thinking happens in this session, and the planner's MCP server stores what the session writes. Covers the discussion tools, the schema, the review panel's limit of three, and what only Danny decides.
+description: Use when Danny asks an agent to read his planner and take part in its discussions: find what he wrote that no discussion is about yet, open discussions with a question and suggested tags, reply where he has replied, or propose a new schema. The thinking happens in this session. The planner's MCP server stores what the session writes. Covers the discussion tools, the schema, the review panel's limit of three, and what only Danny decides.
 ---
 
 # Discussing in the Planner
@@ -33,9 +33,10 @@ Danny reads every comment in his planner. The MCP server's instructions say the 
 - Plain, helpful language: ordinary words, the planner's own (`apps/planner/GLOSSARY.md`), and short sentences that say what you mean.
 - No mannered or sententious prose: no aphorisms, no metaphor where a plain word will do, no closing flourish, no "a noun, and the noun that verbs it".
 - A question he can answer in a sentence, about what the block leaves out.
-- Two comments from the first run, and what they should have said:
+- These two comments from the first run should have been plainer:
   - "Is there a sentence of it already, or is it still before words?" Plainly: "Have you started writing it?"
   - "A thread for it, so what comes after has somewhere to go?" Plainly: "Want a thread for the recital?"
+- The planner refuses a comment with an em dash, "which is what", "the one that counts", "not X, but Y" or "a noun, and the noun that verbs it". The error says which; write it plainly and send it again.
 - A suggestion only where the tag fits; none is a fine answer. His recent decisions are in the `suggest` prompt: learn from what he declined.
 - A comment never speaks for him and never describes him to himself.
 

@@ -37,6 +37,16 @@ describe('a discussion change', () => {
     expect(summary).toBe('Defined schema v1. It is used once the person chooses it in the planner.');
   });
 
+  it('refuses a comment that uses a phrasing the person asked agents not to use', () => {
+    const open = (text: string) => () =>
+      run({ kind: 'open-discussion', input: { blocks: ['b3'], text, suggestions: [] } });
+    expect(open('A walk — or a way back to the body?')).toThrow(
+      /asked agents not to use, like "an em dash": "—"\. Write it plainly and send it again\./,
+    );
+    expect(open('Is that the one that counts?')).toThrow(/like "the one that counts"/);
+    expect(open('Where do you walk?')).not.toThrow();
+  });
+
   it('refuses a comment on a discussion that does not exist', () => {
     expect(() =>
       run({ kind: 'add-comment', discussion: 'd9', input: { text: 'Hello', suggestions: [] } }),
