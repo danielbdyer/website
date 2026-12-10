@@ -1,6 +1,6 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
-import type { Loc, View } from '../../store';
-import type { List, PageKind } from '../../types';
+import type { View } from '../../store';
+import type { PageKind } from '../../types';
 import type { IconName } from './glyphs';
 
 export const sameView = (a: View, b: View) =>
@@ -17,12 +17,3 @@ const PAGE_ICONS: Partial<Record<PageKind, IconName>> = {
 
 export const pageIcon = (kind: PageKind | undefined): IconName =>
   (kind && PAGE_ICONS[kind]) ?? 'doc';
-
-/** Returns where a to-do dropped on a page's row goes: a board's first column, or the page itself. */
-export function pageDropLoc(page: List): Loc | undefined {
-  const kind = page.kind ?? 'doc';
-  if (kind === 'journal' || kind === 'gantt') return;
-  if (kind !== 'board') return { kind: 'list', listId: page.id };
-  const first = page.columns?.[0];
-  return first ? { kind: 'column', listId: page.id, columnId: first.id } : undefined;
-}

@@ -1,6 +1,7 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { sameLoc, useStore, type Loc } from '../../store';
-import { WEEKDAYS, type BlockType, type List, type RoutineDay } from '../../types';
+import { WEEKDAYS, type BlockType, type RoutineDay } from '../../types';
+import { pageLoc } from '../pageLoc';
 
 /** A block type offered in the slash menu, with the keywords that match it. */
 export interface TypeOption {
@@ -42,13 +43,6 @@ export const DAY_CHIPS: { day: RoutineDay; label: string }[] = [
   { day: 'weekend', label: 'Wknd' },
 ];
 
-/** Returns where blocks sent to a page go: for a board, its first column, or null if it has none. */
-function pageLoc(l: List): Loc | null {
-  if (l.kind !== 'board') return { kind: 'list', listId: l.id };
-  const first = l.columns?.[0];
-  return first ? { kind: 'column', listId: l.id, columnId: first.id } : null;
-}
-
 /**
  * Returns where the handle menu can move a block: the week's Notes section (for anything not yet on
  * a day) and every page that holds items, except the block's current location.
@@ -57,7 +51,7 @@ export function destinations(from: Loc): { label: string; loc: Loc }[] {
   const notes: Loc = { kind: 'day', day: 'notes' };
   const week = sameLoc(from, notes) ? [] : [{ label: 'This Week', loc: notes }];
   const pages = useStore.getState().data.lists.flatMap((l) => {
-    if (l.kind === 'journal' || l.kind === 'gantt' || l.kind === 'social') return [];
+    if (l.kind === 'social') return [];
     if ('listId' in from && from.listId === l.id) return [];
     const loc = pageLoc(l);
     return loc ? [{ label: l.name, loc }] : [];
