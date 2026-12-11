@@ -4,6 +4,7 @@
 // comment. Pure.
 
 import { everyBlock, parseDocument, plainText } from '../agent/blocks';
+import { REFERENCE_LINE } from '../outline/place';
 import type { Provenance } from '../fabric/provenance';
 import { fail } from './check';
 import { discussedBlocks, findSchema, latestDecision, packetsOf, schemaInUse } from './fold';
@@ -157,11 +158,14 @@ export const renderNewBlocks = (
     .flatMap(({ block, place }) => {
       const authorship = provenance.get(block.id);
       const text = plainText(block).trim();
-      // A line that opens a source isn't the person's writing; the source's own blocks are.
+      // A line that opens a source isn't the person's writing; the source's own blocks are. A placed
+      // point and a reference came from a discussion already.
       const isNew =
         authorship?.firstBy.startsWith('author:') === true &&
         !discussedIds.has(block.id) &&
-        block.type !== 'source';
+        block.type !== 'source' &&
+        block.type !== REFERENCE_LINE &&
+        block.point === undefined;
       return isNew && text !== '' ? [{ id: block.id, place, text, first: authorship.first }] : [];
     })
     .toSorted((a, b) => b.first.localeCompare(a.first))

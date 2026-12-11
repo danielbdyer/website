@@ -12,7 +12,8 @@ export const nextTypeAfter = (type: BlockType): BlockType =>
   type === 'table' ||
   type === 'rule' ||
   type === 'calendar' ||
-  type === 'source'
+  type === 'source' ||
+  type === 'reference'
     ? 'text'
     : type;
 
@@ -25,9 +26,14 @@ export const KEEPS_SHAPE = (type: BlockType) =>
   type === 'goal' ||
   type === 'rule' ||
   type === 'calendar' ||
-  type === 'source';
+  type === 'source' ||
+  type === 'reference';
 /** Types with no text, so a block above or below is never merged with them. */
 export const NO_TEXT = (type: BlockType) =>
-  type === 'table' || type === 'calendar' || type === 'rule' || type === 'source';
+  type === 'table' ||
+  type === 'calendar' ||
+  type === 'rule' ||
+  type === 'source' ||
+  type === 'reference';
 /** Types the slash menu applies by replacing the block's text, since they have none. */
 export type Shape = 'rule' | 'calendar';

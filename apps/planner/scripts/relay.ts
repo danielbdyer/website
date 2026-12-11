@@ -4,10 +4,13 @@
 //
 //   pnpm --filter @dbd/planner relay <server address> queue
 //   pnpm --filter @dbd/planner relay <server address> trees
+//   pnpm --filter @dbd/planner relay <server address> place
 //   pnpm --filter @dbd/planner relay <server address> answer < sheet.txt
 //   pnpm --filter @dbd/planner relay <server address> answer 7.2 all but 1
 //   pnpm --filter @dbd/planner relay <server address> write <day or today> <text, or - for the input>
 //
+// Place writes the trees the person has into the planner, as pages, adding only what isn't placed
+// yet (src/outline/place.ts).
 // A write takes in the text as a source of the person's, with a line in the day that opens it. A first
 // line that starts with "# " names it; otherwise its first words do.
 //
