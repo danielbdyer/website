@@ -2,17 +2,11 @@
 
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { everyBlock, parseDocument, plainText } from '../agent/blocks';
+import { parseDocument, plainText } from '../agent/blocks';
 import { discussionOpening } from '../discussion/check';
 import { AGENT, december, logOf, newId, planner } from '../discussion/fixtures';
 import { EMPTY_DISCUSSIONS, latestDecision } from '../discussion/fold';
-import {
-  AUTHOR,
-  discussionOpenedEvent,
-  seededEvent,
-  authored,
-  type NewEvent,
-} from '../log/events';
+import { AUTHOR, discussionOpenedEvent, seededEvent, authored, type NewEvent } from '../log/events';
 import { project, type Projection } from '../log/project';
 import {
   describeEvents,
@@ -21,8 +15,10 @@ import {
   parseSheet,
   relayWrites,
   renderQueue,
+  textSource,
   type RelayCommand,
 } from './relay';
+import { sourcesOf } from '../source/source';
 
 const opening = discussionOpening(
   planner(),
@@ -109,18 +105,34 @@ describe('the relay reads an answer sheet', () => {
     expect(() => parseCommand(['accept'], 'thu')).toThrow(/Commands/u);
   });
 
-  it('writes to today or a day named, a paragraph a block', () => {
+  it('writes to today or a day named, a paragraph a block, named by its heading or first words', () => {
     expect(parseCommand(['write', 'today', 'Walked', 'by', 'the', 'water'], 'thu')).toEqual({
       kind: 'write',
       day: 'thu',
+      name: 'Walked by the water',
       paragraphs: ['Walked by the water'],
     });
     expect(parseCommand(['write', 'mon', '-'], 'thu', 'One\nline.\n\n\nTwo.')).toEqual({
       kind: 'write',
       day: 'mon',
+      name: 'One line.',
       paragraphs: ['One line.', 'Two.'],
     });
+    expect(
+      parseCommand(['write', 'wed', '-'], 'thu', '\n# Return to work\nFirst.\n\nSecond.'),
+    ).toEqual({
+      kind: 'write',
+      day: 'wed',
+      name: 'Return to work',
+      paragraphs: ['First.', 'Second.'],
+    });
+    expect(textSource('one two three four five six seven eight nine').name).toBe(
+      'one two three four five six seven eight…',
+    );
     expect(paragraphsOf('  \n\n ')).toEqual([]);
+    expect(() => parseCommand(['write', 'mon', '-'], 'thu', '# Only a name')).toThrow(
+      /Give the text/u,
+    );
   });
 });
 
@@ -159,7 +171,10 @@ describe('what an answer sheet writes', () => {
   it('writes a reply as the person', () => {
     const events = answer('1 say It is the winter one.');
     const discussion = projectionAfter(events).discussions.discussions[opening.discussion];
-    expect(discussion?.comments.at(-1)).toMatchObject({ by: AUTHOR, text: 'It is the winter one.' });
+    expect(discussion?.comments.at(-1)).toMatchObject({
+      by: AUTHOR,
+      text: 'It is the winter one.',
+    });
   });
 
   it('puts a packet off, and then has nothing open to take', () => {
@@ -188,17 +203,26 @@ describe('what an answer sheet writes', () => {
     ]);
   });
 
-  it('writes dictated paragraphs to the day in one event', () => {
+  it('takes in dictated paragraphs as the person’s source, with a line in the day, in one event', () => {
     const events = eventsOf(projectionAfter([]), {
       kind: 'write',
       day: 'thu',
+      name: 'Walked by the water',
       paragraphs: ['Walked by the water', 'Slept well'],
     });
     expect(events).toHaveLength(1);
-    const blocks = everyBlock(parseDocument(projectionAfter(events).document));
-    expect(blocks.map(({ block }) => plainText(block))).toEqual(
-      expect.arrayContaining(['Walked by the water', 'Slept well']),
-    );
+    const document = parseDocument(projectionAfter(events).document);
+    const [source] = sourcesOf(document);
+    expect(source).toMatchObject({
+      name: 'Walked by the water',
+      kind: 'source',
+      source: { medium: 'text', received: now, from: AUTHOR },
+    });
+    expect(source?.items?.map((block) => plainText(block))).toEqual([
+      'Walked by the water',
+      'Slept well',
+    ]);
+    expect(document.week.days?.thu?.at(-1)).toMatchObject({ type: 'source', page: source?.id });
   });
 });
 

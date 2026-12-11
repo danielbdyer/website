@@ -1,10 +1,11 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
+import type { SourceInfo } from './source/source'
 /**
  * `rule` is a divider: a line across the page with no text of its own. `calendar` is a month
  * calendar dropped into a page: it holds no text either, and shows the page's dated items (its
  * `schedule`), so a page keeps one.
  */
-export type BlockType = 'todo' | 'bullet' | 'number' | 'toggle' | 'h1' | 'h2' | 'text' | 'image' | 'table' | 'goal' | 'rule' | 'calendar'
+export type BlockType = 'todo' | 'bullet' | 'number' | 'toggle' | 'h1' | 'h2' | 'text' | 'image' | 'table' | 'goal' | 'rule' | 'calendar' | 'source'
 
 /** Where a line's text sits; absent → left. */
 export type Align = 'center' | 'right'
@@ -40,6 +41,8 @@ export interface Block {
   minutes?: number
   /** Images: the picture, a data URL until sync hosts it or a web URL; `text` is the caption. */
   src?: string
+  /** Source lines: the id of the source page the line opens; `text` is the source's name. */
+  page?: string
   /** Tables: cell HTML, row by row. */
   rows?: string[][]
   /** Tables: the first row is a header. */
@@ -115,7 +118,7 @@ export interface Week {
   intention?: string
 }
 
-export type PageKind = 'list' | 'doc' | 'journal' | 'board' | 'gantt' | 'social'
+export type PageKind = 'list' | 'doc' | 'journal' | 'board' | 'gantt' | 'social' | 'source'
 
 export interface JournalEntry {
   id: string
@@ -149,6 +152,8 @@ export interface List {
   name: string
   /** Page template; absent → 'list'. */
   kind?: PageKind
+  /** Source pages: what the source is, when it came and who it came from. */
+  source?: SourceInfo
   items: Block[]
   /** Journal pages: entries, newest first. */
   entries?: JournalEntry[]

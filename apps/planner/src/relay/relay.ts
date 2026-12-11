@@ -5,7 +5,7 @@
 // device it came from. Discussions, packets and parts are named by number, such as 7.2.5. Pure;
 // scripts/relay.ts sends the events.
 
-import { applyEdit } from '../agent/edits';
+import { parseDocument } from '../agent/blocks';
 import { decisionsFor, openParts, type Answer } from '../discussion/answer';
 import { fail } from '../discussion/check';
 import {
@@ -30,6 +30,7 @@ import { diff } from '../log/ops';
 import type { Projection } from '../log/project';
 import { reviewRetrieval } from '../retrieval/review';
 import { DAY_KEYS, type DayKey } from '../fabric/document';
+import { takeInText } from '../source/source';
 
 /** The device id the relay connects as. */
 export const RELAY_DEVICE = 'relay';
@@ -57,7 +58,12 @@ export type RelayCommand =
   | { readonly kind: 'queue' }
   | { readonly kind: 'trees' }
   | { readonly kind: 'answer'; readonly sheet: readonly SheetLine[] }
-  | { readonly kind: 'write'; readonly day: DayKey; readonly paragraphs: readonly string[] };
+  | {
+      readonly kind: 'write';
+      readonly day: DayKey;
+      readonly name: string;
+      readonly paragraphs: readonly string[];
+    };
 
 /** What one command or sheet line writes, with what it was. */
 export interface Writing {
@@ -69,7 +75,7 @@ const USAGE = [
   'queue',
   'trees',
   'answer [one line of the sheet; without it, the sheet is read from the input]',
-  'write <day or today> <text, or - to read paragraphs from the input>',
+  'write <day or today> <text, or - to read it from the input>, taken in as a source',
 ].join('\n  ');
 
 const SHEET_USAGE = [
@@ -95,6 +101,25 @@ export const paragraphsOf = (text: string): readonly string[] =>
     const line = paragraph.replaceAll(/\s*\n\s*/gu, ' ').trim();
     return line === '' ? [] : [line];
   });
+
+const NAME_WORDS = 8;
+
+/** The first words of a paragraph, to name a text that has no heading. */
+const firstWords = (paragraph: string): string => {
+  const words = paragraph.split(/\s+/u).filter((word) => word !== '');
+  return words.length > NAME_WORDS ? `${words.slice(0, NAME_WORDS).join(' ')}…` : words.join(' ');
+};
+
+/** Reads a text to take in as a source: its name and its paragraphs. A first line that starts with
+ *  "# " names it; otherwise its first words do. */
+export const textSource = (
+  text: string,
+): { readonly name: string; readonly paragraphs: readonly string[] } => {
+  const [first = '', ...rest] = text.trimStart().split('\n');
+  const heading = /^#\s+(.+)$/u.exec(first.trim())?.[1]?.trim();
+  const paragraphs = paragraphsOf(heading === undefined ? text : rest.join('\n'));
+  return { name: heading ?? firstWords(paragraphs[0] ?? ''), paragraphs };
+};
 
 const sheetError = (text: string): never =>
   fail(`Can't read "${text}". Each line of a sheet is one of:\n  ${SHEET_USAGE}`);
@@ -150,10 +175,10 @@ export const parseCommand = (words: readonly string[], today: DayKey, input = ''
     }
     case 'write': {
       const [day, ...text] = rest;
-      const paragraphs = paragraphsOf(text.join(' ') === '-' ? input : text.join(' '));
+      const { name, paragraphs } = textSource(text.join(' ') === '-' ? input : text.join(' '));
       return paragraphs.length === 0
         ? fail('Give the text to write.')
-        : { kind, day: dayOf(day, today), paragraphs };
+        : { kind, day: dayOf(day, today), name, paragraphs };
     }
     default: {
       return fail(`Commands:\n  ${USAGE}`);
@@ -239,16 +264,19 @@ const sheetWrites = (
     { state, written: [] },
   ).written;
 
-const writeEvent = (
+type Write = Extract<RelayCommand, { kind: 'write' }>;
+
+/** Takes in what the person wrote as a source of theirs, with a line in the day that opens it. */
+const sourceEvent = (
   projection: Projection,
-  day: DayKey,
-  paragraphs: readonly string[],
+  write: Write,
   now: string,
   newId: () => string,
 ): NewEvent => {
   const before = projection.document ?? fail('The planner has not been opened on any device yet.');
-  const blocks = paragraphs.map((text) => ({ day, text, type: 'text' as const }));
-  const { document } = applyEdit(before, { kind: 'add-blocks', blocks }, newId);
+  const { day, name, paragraphs } = write;
+  const text = { day, name, paragraphs, from: authored.actor, received: now };
+  const document = takeInText(parseDocument(before), text, newId);
   return changedEvent(authored, now, diff(before, document));
 };
 
@@ -278,10 +306,9 @@ export const relayWrites = (
     }
     case 'write': {
       const count = command.paragraphs.length;
-      const said = `write ${String(count)} ${count === 1 ? 'paragraph' : 'paragraphs'} to ${command.day}`;
-      return [
-        { said, events: [writeEvent(projection, command.day, command.paragraphs, now, newId)] },
-      ];
+      const parts = `${String(count)} ${count === 1 ? 'paragraph' : 'paragraphs'}`;
+      const said = `take in "${command.name}", ${parts}, as a source on ${command.day}`;
+      return [{ said, events: [sourceEvent(projection, command, now, newId)] }];
     }
   }
 };

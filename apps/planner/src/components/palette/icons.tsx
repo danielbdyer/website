@@ -23,6 +23,12 @@ const DRAWINGS: Readonly<Record<EntryIcon, ReactNode>> = {
       <path d="M5.5 2.5v11" />
     </>
   ),
+  source: (
+    <>
+      <path d="M3.5 1.5h9v13h-9z" />
+      <path d="M6 4.5v7M8.5 5h2M8.5 8h2M8.5 11h2" />
+    </>
+  ),
   board: (
     <>
       <rect x="1.5" y="2.5" width="3.6" height="11" rx="1" />

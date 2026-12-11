@@ -8,6 +8,9 @@
 //   pnpm --filter @dbd/planner relay <server address> answer 7.2 all but 1
 //   pnpm --filter @dbd/planner relay <server address> write <day or today> <text, or - for the input>
 //
+// A write takes in the text as a source of the person's, with a line in the day that opens it. A first
+// line that starts with "# " names it; otherwise its first words do.
+//
 // An answer sheet has one answer a line: `7.2 all`, `7.2 all but 1 3`, `7.2 later`,
 // `7.2.5 revise <words>` or `7 say <words>`, where 7 is a discussion's number, 7.2 its second packet
 // and 7.2.5 that packet's fifth part. `relay queue` shows the numbers.

@@ -1,7 +1,7 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppData, Block, DayKey, Routine, Week } from './types'
-import { canStartNextWeek, dealAcross, earlyRollover, nextWeekStart, repeatLabel, rolloverIfNeeded, stableId, stampRoutines, trimRoutine, weekdaysAhead } from './week'
+import { canStartNextWeek, dealAcross, earlyRollover, migrate, nextWeekStart, repeatLabel, rolloverIfNeeded, stableId, stampRoutines, trimRoutine, weekdaysAhead } from './week'
 
 const todo = (id: string, text: string, extra: Partial<Block> = {}): Block => ({ id, type: 'todo', text, done: false, ...extra })
 
@@ -186,5 +186,21 @@ describe('routines on chosen days', () => {
     expect(repeatLabel({ ...gym, days: ['weekend'] })).toBe('every weekend')
     expect(repeatLabel(gym)).toBe('on Mon, Wed, weekend')
     expect(repeatLabel({ ...gym, days: ['mon', 'tue', 'wed', 'thu', 'fri', 'weekend'] })).toBe('every day')
+  })
+})
+
+describe('migrate', () => {
+  it('keeps a source a source, with what it is, and merges list into doc', () => {
+    const source = {
+      id: 's1',
+      name: 'Return to work',
+      kind: 'source' as const,
+      source: { medium: 'text', received: '2026-12-10T19:18:00.000Z', from: 'author:danny' },
+      items: [{ id: 'q1', type: 'text' as const, text: 'As it came' }],
+    }
+    const old = { id: 'l1', name: 'Old list', kind: 'list' as const, items: [] }
+    const [kept, merged] = migrate({ ...data(), lists: [source, old] }).lists
+    expect(kept).toStrictEqual({ ...source, items: [{ id: 'q1', type: 'text', text: 'As it came', children: undefined }] })
+    expect(merged.kind).toBe('doc')
   })
 })

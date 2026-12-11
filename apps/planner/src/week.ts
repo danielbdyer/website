@@ -1,4 +1,5 @@
-import type { AppData, Block, BlockType, DayKey, Routine, RoutineDay, Week } from './types'
+// Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
+import type { AppData, Block, DayKey, PageKind, Routine, RoutineDay, Week } from './types'
 import { DAY_KEYS, WEEKDAYS } from './types'
 
 const uid = () => crypto.randomUUID()
@@ -9,15 +10,15 @@ const uid = () => crypto.randomUUID()
  * instead of keeping one of each.
  */
 export function stableId(seed: string): string {
-  let h1 = 0x811c9dc5
-  let h2 = 0x9747b28c
-  for (let i = 0; i < seed.length; i++) {
-    const c = seed.charCodeAt(i)
-    h1 = Math.imul(h1 ^ c, 0x01000193)
-    h2 = Math.imul(h2 ^ c, 0x01000193)
-  }
-  return `s${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`
+  return `s${hex(fnv(seed, 0x81_1C_9D_C5))}${hex(fnv(seed, 0x97_47_B2_8C))}`
 }
+
+/** An FNV-1a hash of the seed's UTF-16 code units, from the given offset basis. */
+const fnv = (seed: string, basis: number): number =>
+  // eslint-disable-next-line unicorn/prefer-code-point -- the hash reads code units, as it always has; reading code points would change every id derived from a seed outside the BMP
+  Array.from({ length: seed.length }, (_, i) => seed.charCodeAt(i)).reduce((h, c) => Math.imul(h ^ c, 0x01_00_01_93), basis)
+
+const hex = (h: number): string => (h >>> 0).toString(16).padStart(8, '0')
 
 export function toISODate(d: Date): string {
   const y = d.getFullYear()
@@ -65,7 +66,7 @@ export function routineDays(r: Routine): RoutineDay[] {
 /** How a routine repeats, for a badge or a reply: "every weekday", "every Wednesday", "on Mon, Wed, weekend", "every day". */
 export function repeatLabel(r: Routine): string {
   const days = routineDays(r)
-  if (!days.length) return 'never'
+  if (days.length === 0) return 'never'
   if (days.length === ROUTINE_DAYS.length) return 'every day'
   if (days.length === WEEKDAY_KEYS.length && !days.includes('weekend')) return 'every weekday'
   const name = (d: RoutineDay) => (d === 'weekend' ? 'weekend' : WEEKDAYS.find((w) => w.key === d)!.label)
@@ -86,29 +87,37 @@ export function routineInstance(r: Routine, seed?: string): Block {
   }
 }
 
+/** The index of a day's first block that isn't a calendar event: the events lead the day. */
+const firstAfterEvents = (blocks: Block[]): number => {
+  const first = blocks.findIndex((b) => !b.eventId)
+  return first === -1 ? blocks.length : first
+}
+
 /** Give each day a routine covers an instance of it, where it doesn't have one yet. */
 export function stampRoutines(week: Week, routines: Routine[]): Week {
-  if (!routines.length) return week
-  const days = { ...week.days }
-  for (const k of ROUTINE_DAYS) {
-    const missing = routines.filter((r) => routineDays(r).includes(k) && !days[k].some((b) => b.routineId === r.id))
-    if (!missing.length) continue
+  if (routines.length === 0) return week
+  const stamp = (blocks: Block[], k: RoutineDay): Block[] => {
+    const missing = routines.filter((r) => routineDays(r).includes(k) && !blocks.some((b) => b.routineId === r.id))
+    if (missing.length === 0) return blocks
     // After the calendar events, ahead of the day's other to-dos.
-    let cut = 0
-    while (cut < days[k].length && days[k][cut].eventId) cut++
-    days[k] = [...days[k].slice(0, cut), ...missing.map((r) => routineInstance(r, `${week.start}:${k}`)), ...days[k].slice(cut)]
+    const cut = firstAfterEvents(blocks)
+    return [...blocks.slice(0, cut), ...missing.map((r) => routineInstance(r, `${week.start}:${k}`)), ...blocks.slice(cut)]
   }
+  const days = ROUTINE_DAYS.reduce((out, k) => ({ ...out, [k]: stamp(out[k], k) }), { ...week.days })
   return { ...week, days }
 }
 
 /** Take a routine off the days it no longer covers: open instances go, done ones stay as plain to-dos. */
 export function trimRoutine(week: Week, routine: Routine): Week {
   const keep = new Set<DayKey>(routineDays(routine))
-  const days = { ...week.days }
-  for (const k of DAY_KEYS) {
-    if (keep.has(k) || !days[k].some((b) => b.routineId === routine.id)) continue
-    days[k] = days[k].flatMap((b) => (b.routineId !== routine.id ? [b] : b.done ? [{ ...b, routineId: undefined }] : []))
+  const trim = (b: Block): Block[] => {
+    if (b.routineId !== routine.id) return [b]
+    return b.done ? [{ ...b, routineId: undefined }] : []
   }
+  const days = DAY_KEYS.reduce(
+    (out, k) => (keep.has(k) || !out[k].some((b) => b.routineId === routine.id) ? out : { ...out, [k]: out[k].flatMap(trim) }),
+    { ...week.days },
+  )
   return { ...week, days }
 }
 
@@ -126,37 +135,40 @@ export function formatWeekShort(start: string): string {
   return parseISODate(start).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
+/** Blocks saved before blocks had types are to-dos, at any depth. */
+const migrateBlocks = (blocks: Block[]): Block[] =>
+  blocks.map((b) => ({
+    ...b,
+    type: b.type ?? 'todo',
+    children: b.children && migrateBlocks(b.children),
+  }))
+
+/** Calendar events lead each day; earlier imports appended them after the to-dos. */
+const eventsFirst = (blocks: Block[]): Block[] => [
+  ...blocks.filter((b) => b.eventId),
+  ...blocks.filter((b) => !b.eventId),
+]
+
+const migrateWeek = (w: Week): Week => ({
+  ...w,
+  days: Object.fromEntries(
+    DAY_KEYS.map((k) => [k, eventsFirst(migrateBlocks(w.days[k] ?? []))]),
+  ) as unknown as Week['days'],
+})
+
+/** 'list' and 'doc' merged into one freeform Page kind; the other kinds, sources among them, stay as they are. */
+const pageKind = (kind: PageKind | undefined): PageKind =>
+  kind === 'journal' || kind === 'board' || kind === 'gantt' || kind === 'social' || kind === 'source' ? kind : 'doc'
+
 /** Upgrade data saved before blocks existed: bare items become to-dos. */
 export function migrate(data: AppData): AppData {
-  const fix = (blocks: Block[]): Block[] =>
-    blocks.map((b) => ({
-      ...b,
-      type: (b.type ?? 'todo') as BlockType,
-      children: b.children && fix(b.children),
-    }))
-  // Calendar events lead each day; earlier imports appended them after the to-dos.
-  const eventsFirst = (blocks: Block[]): Block[] => [
-    ...blocks.filter((b) => b.eventId),
-    ...blocks.filter((b) => !b.eventId),
-  ]
-  const fixWeek = (w: Week): Week => ({
-    ...w,
-    days: Object.fromEntries(
-      DAY_KEYS.map((k) => [k, eventsFirst(fix(w.days[k] ?? []))]),
-    ) as unknown as Week['days'],
-  })
   return {
     ...data,
-    week: fixWeek(data.week),
-    archive: data.archive.map(fixWeek),
+    week: migrateWeek(data.week),
+    archive: data.archive.map(migrateWeek),
     folders: data.folders ?? [],
     routines: data.routines ?? [],
-    lists: data.lists.map((l) => ({
-      ...l,
-      // 'list' and 'doc' merged into one freeform Page kind.
-      kind: l.kind === 'journal' || l.kind === 'board' || l.kind === 'gantt' || l.kind === 'social' ? l.kind : 'doc',
-      items: fix(l.items),
-    })),
+    lists: data.lists.map((l) => ({ ...l, kind: pageKind(l.kind), items: migrateBlocks(l.items) })),
   }
 }
 
@@ -168,7 +180,7 @@ export function migrate(data: AppData): AppData {
  */
 function unfinishedTodos(blocks: Block[], seed: string): Block[] {
   return blocks.flatMap((b) => {
-    const nested = b.children?.length ? unfinishedTodos(b.children, seed) : []
+    const nested = unfinishedTodos(b.children ?? [], seed)
     if (b.eventId || b.routineId) return nested
     if (b.type === 'todo' && !b.done) {
       return [
@@ -185,14 +197,18 @@ function unfinishedTodos(blocks: Block[], seed: string): Block[] {
  * the to-dos still open have sat through one more rollover.
  */
 function pruneDone(blocks: Block[], seed: string): Block[] {
-  return blocks
-    .filter((b) => !(b.type === 'todo' && b.done))
-    .map((b) => ({
-      ...b,
-      id: stableId(`keep:${b.id}:${seed}`),
-      carries: b.type === 'todo' ? (b.carries ?? 0) + 1 : b.carries,
-      children: b.children && pruneDone(b.children, seed),
-    }))
+  return blocks.flatMap((b) =>
+    b.type === 'todo' && b.done
+      ? []
+      : [
+          {
+            ...b,
+            id: stableId(`keep:${b.id}:${seed}`),
+            carries: b.type === 'todo' ? (b.carries ?? 0) + 1 : b.carries,
+            children: b.children && pruneDone(b.children, seed),
+          },
+        ],
+  )
 }
 
 /**
@@ -207,9 +223,8 @@ function rollover(data: AppData, start: string): AppData {
     unfinishedTodos(data.week.days[k], start),
   )
   const fresh = stampRoutines({ ...emptyWeek(start), id: stableId(`week:${start}`) }, data.routines ?? [])
-  fresh.days.notes = [...pruneDone(data.week.days.notes, start), ...carried]
-
-  return { ...data, week: fresh, archive: [data.week, ...data.archive] }
+  const notes = [...pruneDone(data.week.days.notes, start), ...carried]
+  return { ...data, week: { ...fresh, days: { ...fresh.days, notes } }, archive: [data.week, ...data.archive] }
 }
 
 /** If the stored week is older than the current one, roll it over into a fresh current week. */
@@ -237,7 +252,7 @@ export function nextWeekStart(d = new Date()): string {
  */
 export function weekdaysAhead(start: string, now = new Date()): DayKey[] {
   const today = toISODate(now)
-  return WEEKDAYS.filter((d) => toISODate(dayDate(start, d.offset)) >= today).map((d) => d.key)
+  return WEEKDAYS.flatMap((d) => (toISODate(dayDate(start, d.offset)) >= today ? [d.key] : []))
 }
 
 /**
@@ -245,17 +260,17 @@ export function weekdaysAhead(start: string, now = new Date()): DayKey[] {
  * a fresh shuffled order before any day gets a second. Empty when there are no days.
  */
 export function dealAcross<T>(days: readonly T[], count: number, random: () => number = Math.random): T[] {
-  const out: T[] = []
-  while (days.length && out.length < count) {
-    const pass = [...days]
-    for (let i = pass.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1))
-      ;[pass[i], pass[j]] = [pass[j], pass[i]]
-    }
-    out.push(...pass.slice(0, count - out.length))
-  }
-  return out
+  if (days.length === 0 || count <= 0) return []
+  const pass = shuffle(days, random)
+  return [...pass.slice(0, count), ...dealAcross(days, count - pass.length, random)]
 }
+
+/** A Fisher–Yates shuffle of a copy of `items`, swapping from the last place down to the second. */
+const shuffle = <T>(items: readonly T[], random: () => number): T[] =>
+  Array.from({ length: Math.max(items.length - 1, 0) }, (_, k) => items.length - 1 - k).reduce((pass, i) => {
+    const j = Math.floor(random() * (i + 1))
+    return pass.with(i, pass[j]).with(j, pass[i])
+  }, [...items])
 
 /**
  * Whether the week can be closed early: it is Saturday or Sunday and the board still
@@ -291,20 +306,14 @@ export function formatWeekRange(start: string): string {
   return `${fmt(parseISODate(start))} – ${fmt(dayDate(start, 6))}`
 }
 
+/** Every block, with the blocks nested under it after it. */
+const everyBlock = (blocks: Block[]): Block[] => blocks.flatMap((b) => [b, ...everyBlock(b.children ?? [])])
+
 /** Open and done to-do counts, including ones nested inside toggles. */
 export function countTodos(blocks: Block[]): { open: number; done: number } {
-  return blocks.reduce(
-    (acc, b) => {
-      if (b.type === 'todo') acc[b.done ? 'done' : 'open']++
-      if (b.children?.length) {
-        const nested = countTodos(b.children)
-        acc.open += nested.open
-        acc.done += nested.done
-      }
-      return acc
-    },
-    { open: 0, done: 0 },
-  )
+  const todos = everyBlock(blocks).filter((b) => b.type === 'todo')
+  const done = todos.filter((b) => b.done).length
+  return { open: todos.length - done, done }
 }
 
 export function weekTotals(week: Week): { open: number; done: number } {
@@ -325,7 +334,7 @@ export function carryCount(b: Block): number {
 /** To-dos at any depth, leaving calendar events out: they are attended, not done. */
 function workTodos(blocks: Block[]): Block[] {
   return blocks.flatMap((b) => {
-    const nested = b.children?.length ? workTodos(b.children) : []
+    const nested = workTodos(b.children ?? [])
     return b.type === 'todo' && !b.eventId ? [b, ...nested] : nested
   })
 }
@@ -358,10 +367,10 @@ export function reviewStats(week: Week): ReviewStats {
     const todos = workTodos(week.days[key])
     return { key, done: todos.filter((t) => t.done).length, total: todos.length }
   })
-  const doneByDay = DAY_KEYS.map((key) => ({
-    key,
-    blocks: workTodos(week.days[key]).filter((t) => t.done),
-  })).filter((g) => g.blocks.length > 0)
+  const doneByDay = DAY_KEYS.flatMap((key) => {
+    const blocks = workTodos(week.days[key]).filter((t) => t.done)
+    return blocks.length > 0 ? [{ key, blocks }] : []
+  })
   const done = doneByDay.reduce((n, g) => n + g.blocks.length, 0)
   const doneOnDays = days.reduce((n, d) => n + d.done, 0)
   const carried = dayKeys.flatMap((k) => unfinishedTodos(week.days[k], week.start)).length

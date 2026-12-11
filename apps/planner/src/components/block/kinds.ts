@@ -11,7 +11,8 @@ export const nextTypeAfter = (type: BlockType): BlockType =>
   type === 'image' ||
   type === 'table' ||
   type === 'rule' ||
-  type === 'calendar'
+  type === 'calendar' ||
+  type === 'source'
     ? 'text'
     : type;
 
@@ -19,9 +20,14 @@ export const nextTypeAfter = (type: BlockType): BlockType =>
 export const RULE_TYPED = /^-{3,}$/;
 /** Types whose content is not a line of text; typing "---" in one does not make a divider. */
 export const KEEPS_SHAPE = (type: BlockType) =>
-  type === 'image' || type === 'table' || type === 'goal' || type === 'rule' || type === 'calendar';
+  type === 'image' ||
+  type === 'table' ||
+  type === 'goal' ||
+  type === 'rule' ||
+  type === 'calendar' ||
+  type === 'source';
 /** Types with no text, so a block above or below is never merged with them. */
 export const NO_TEXT = (type: BlockType) =>
-  type === 'table' || type === 'calendar' || type === 'rule';
+  type === 'table' || type === 'calendar' || type === 'rule' || type === 'source';
 /** Types the slash menu applies by replacing the block's text, since they have none. */
 export type Shape = 'rule' | 'calendar';

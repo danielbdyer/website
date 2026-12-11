@@ -30,6 +30,7 @@ import {
   type Page,
   type PlannerDocument,
 } from './blocks';
+import { keepsSources } from '../source/source';
 
 /** Where a block goes. Name exactly one of `day`, `page` or `parent`. */
 export interface Target {
@@ -451,9 +452,7 @@ const setIntention = (doc: PlannerDocument, text: string): EditResult => {
   );
 };
 
-/** Applies one edit. Throws with a message for the agent when the edit cannot be applied. */
-export const applyEdit = (document: unknown, edit: Edit, newId: () => string): EditResult => {
-  const doc = parseDocument(document);
+const editDocument = (doc: PlannerDocument, edit: Edit, newId: () => string): EditResult => {
   switch (edit.kind) {
     case 'add-blocks': {
       return addBlocks(doc, edit.blocks, newId);
@@ -480,4 +479,16 @@ export const applyEdit = (document: unknown, edit: Edit, newId: () => string): E
       return setIntention(doc, edit.text);
     }
   }
+};
+
+/** Applies one edit. Throws with a message for the agent when the edit cannot be applied, or when it
+ *  would change a source's blocks: a source keeps its words as they came. */
+export const applyEdit = (document: unknown, edit: Edit, newId: () => string): EditResult => {
+  const doc = parseDocument(document);
+  const edited = editDocument(doc, edit, newId);
+  if (!keepsSources(doc, parseDocument(edited.document)))
+    throw new Error(
+      'A source keeps its words as they came, so no edit changes its blocks. Quote it in a discussion instead.',
+    );
+  return edited;
 };

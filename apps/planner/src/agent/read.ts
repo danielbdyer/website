@@ -2,6 +2,7 @@
 // archived week, or a search. Every block is shown with its id, so a view can be followed by an edit
 // (edits.ts). Pure.
 
+import { isSource } from '../source/source';
 import {
   allBlockLists,
   DAY_KEYS,
@@ -58,13 +59,21 @@ const TYPE_PREFIXES: Readonly<Record<string, string>> = {
 
 const HIDDEN_TYPES = new Set(['calendar', 'image', 'table']);
 
+/** What a block's line shows: a rule as a line, a source line as the source it opens and the page
+ *  to read it on, and any other block as its text. */
+const lineText = (block: Block): string => {
+  if (block.type === 'rule') return '———';
+  if (block.type === 'source') return `Source: ${plainText(block)}, page ${block.page ?? '?'}`;
+  return plainText(block) || '(empty)';
+};
+
 const formatBlock = (block: Block, goals: GoalNames, depth: number): string => {
   const checkbox = block.type === 'todo' ? (block.done === true ? '[x] ' : '[ ] ') : '';
   const prefix = TYPE_PREFIXES[block.type ?? ''] ?? '';
   const goal = block.goalId === undefined ? undefined : goals.get(block.goalId);
   const goalSuffix = goal === undefined || block.type === 'goal' ? '' : ` · goal: ${goal}`;
   const minutes = block.minutes === undefined ? '' : ` · ${String(block.minutes)} min`;
-  const text = block.type === 'rule' ? '———' : plainText(block) || '(empty)';
+  const text = lineText(block);
   return `${'  '.repeat(depth)}- ${checkbox}${prefix}${text} (${block.id})${goalSuffix}${minutes}`;
 };
 
@@ -98,7 +107,8 @@ const pageSummary = (page: Page): string => {
     ...(page.columns ?? []).map((column) => column.blocks ?? []),
     ...Object.values(page.schedule ?? {}),
   ].reduce((sum, blocks) => sum + blocks.length, 0);
-  return `${page.name ?? 'Untitled'} (${page.id}) · ${page.kind ?? 'list'} · ${String(count)} blocks`;
+  const kind = isSource(page) ? 'source, kept as it came' : (page.kind ?? 'list');
+  return `${page.name ?? 'Untitled'} (${page.id}) · ${kind} · ${String(count)} blocks`;
 };
 
 const goalNames = (doc: PlannerDocument): GoalNames =>
