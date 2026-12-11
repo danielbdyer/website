@@ -17,6 +17,8 @@ export interface Block {
   readonly done?: boolean | undefined;
   readonly goalId?: string | undefined;
   readonly minutes?: number | undefined;
+  /** A line that opens a source: the source's page id. */
+  readonly page?: string | undefined;
   readonly children?: readonly Block[] | undefined;
 }
 

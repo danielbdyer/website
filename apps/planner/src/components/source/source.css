@@ -1,0 +1,40 @@
+/*
+  Sources (EPIC.md Phase 4, "Sources and the outline"). Written here, so every color is a token, and
+  the House look gives these rules the house's serifs and paper through those tokens.
+*/
+
+/* A day holds one line for a source: its name, which opens it, then its parts and who it came from in small, faint type. */
+.source-line-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.source-line-open:hover {
+  text-decoration-color: var(--accent);
+}
+
+.source-line-open:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.source-line-about {
+  color: var(--faint);
+  font-size: 0.85em;
+}
+
+/* A source's page reads as a held document: its parts as they came, set off by a rule down the left.
+   It names the doc page's own classes, so it outweighs that page's rule against a border. */
+.day-card.doc-body.source-body {
+  padding-left: 18px;
+  border-left: 2px solid var(--border);
+}

@@ -28,4 +28,8 @@ describe('pageLoc', () => {
     expect(pageLoc(page({ kind: 'journal' }))).toBeUndefined();
     expect(pageLoc(page({ kind: 'gantt' }))).toBeUndefined();
   });
+
+  it('sends nothing to a source, which keeps its blocks as they came', () => {
+    expect(pageLoc(page({ kind: 'source' }))).toBeUndefined();
+  });
 });

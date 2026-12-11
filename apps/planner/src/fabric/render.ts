@@ -96,6 +96,9 @@ const lineOf = (block: Block, text: string): string | undefined => {
     case 'rule': {
       return '* * *';
     }
+    case 'source': {
+      return `- Source: ${text}`;
+    }
     case 'image':
     case 'table':
     case 'calendar': {

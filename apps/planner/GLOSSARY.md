@@ -9,8 +9,8 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Day.** One of the week's block lists: `mon`, `tue`, `wed`, `thu`, `fri`, `weekend` and `notes`.
 - **Intention.** One line of plain text for the week.
 - **Archived week.** A past week, kept read-only in the archive.
-- **Block.** One unit of content, with an id, a type and text. Types: todo, bullet, number, toggle, h1, h2, text, image, table, goal, rule and calendar. A block can hold child blocks.
-- **Page.** A named document in the sidebar, of kind doc, list, journal or board. Sarah's code calls a page a `List` (`types.ts`, the store); in new code and in agent-facing text, say page.
+- **Block.** One unit of content, with an id, a type and text. Types: todo, bullet, number, toggle, h1, h2, text, image, table, goal, rule, calendar and source (a line that opens a source). A block can hold child blocks.
+- **Page.** A named document in the sidebar, of kind doc, list, journal, board or source. Sarah's code calls a page a `List` (`types.ts`, the store); in new code and in agent-facing text, say page.
 - **Source.** One thing given to the planner whole, kept as it came: a pasted text, a journal entry, a summary an agent wrote that the person approved, a photo, a recording or a file. It is a page of kind `source` that the person reads and no one edits. It says what it is, when it came and who it came from. Its parts are blocks, which discussions read and quote. A day it came in on holds one line that opens it.
 - **Outline.** The blocks the person keeps and edits, nested under one another, each able to carry a tag and its values. It is where meaning goes once the person has decided on it.
 - **Entry.** One dated section of a journal page.

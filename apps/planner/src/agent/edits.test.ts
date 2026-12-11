@@ -262,6 +262,38 @@ describe('editing', () => {
   });
 });
 
+describe('a source', () => {
+  it('refuses any edit to its blocks, and lets edits elsewhere and renaming it through', () => {
+    const source = {
+      id: 's1',
+      name: 'Return to work',
+      kind: 'source',
+      source: { medium: 'text', received: '2026-12-10T19:18:00.000Z', from: 'author:danny' },
+      items: [{ id: 'q1', type: 'text', text: 'As it came' }],
+    };
+    const base = planner();
+    const withSource = { ...base, lists: [...base.lists, source] };
+    const refused: readonly Edit[] = [
+      { kind: 'update-block', id: 'q1', text: 'Changed' },
+      { kind: 'remove-block', id: 'q1' },
+      { kind: 'move-block', id: 'q1', day: 'mon' },
+      { kind: 'move-block', id: 'm1', parent: 'q1' },
+      addBlocks({ text: 'More', page: 'Return to work' }),
+      addBlocks({ text: 'Under', parent: 'q1' }),
+    ];
+    refused.forEach((edit) => {
+      expect(() => applyEdit(withSource, edit, sequentialIds())).toThrow(
+        'A source keeps its words',
+      );
+    });
+    const { document } = applyAll(withSource, [
+      { kind: 'update-block', id: 'm1', text: 'Stretch' },
+      { kind: 'rename-page', page: 'Return to work', name: 'Back to work' },
+    ]);
+    expect(pageNamed(document, 'Back to work').items).toEqual(source.items);
+  });
+});
+
 describe('views', () => {
   const withGoal = () =>
     applyAll(planner(), [

@@ -9,6 +9,7 @@ export type IconName =
   | 'board'
   | 'gantt'
   | 'social'
+  | 'source'
   | 'folder'
   | 'plus'
   | 'archive'
@@ -56,6 +57,12 @@ export const GLYPHS: Record<IconName, ReactNode> = {
     <>
       <path d="M4 1.5h5.5L13 5v9.5H4z" />
       <path d="M9.5 1.5V5H13M6.5 8.5h3M6.5 11h3" />
+    </>
+  ),
+  source: (
+    <>
+      <path d="M3.5 1.5h9v13h-9z" />
+      <path d="M6 4.5v7M8.5 5h2M8.5 8h2M8.5 11h2" />
     </>
   ),
   journal: (

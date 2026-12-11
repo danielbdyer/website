@@ -11,7 +11,7 @@ import { formatWeekRange, formatWeekShort, parseISODate } from './week'
  * document is small enough that this stays instant.
  */
 
-export type EntryIcon = 'todo' | 'text' | 'page' | 'journal' | 'board' | 'gantt' | 'social' | 'week' | 'task' | 'cmd'
+export type EntryIcon = 'todo' | 'text' | 'page' | 'journal' | 'board' | 'gantt' | 'social' | 'source' | 'week' | 'task' | 'cmd'
 
 export interface Entry {
   id: string
@@ -59,6 +59,7 @@ const KIND_LABEL: Record<NonNullable<List['kind']>, string> = {
   board: 'Board',
   gantt: 'Gantt',
   social: 'Social',
+  source: 'Source',
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/
@@ -178,7 +179,7 @@ const taskEntries = (list: List, view: View): Entry[] =>
 
 /** What lives on a page, grouped under the page's name: a journal's entries, a board's cards, a Gantt
  *  page's tasks, a social page's posts by day, and the blocks on the page itself (the notes under a Gantt
- *  or social page). */
+ *  or social page, and a source's parts). */
 const pageContents = (list: List): Entry[] => {
   const view: View = { name: 'list', listId: list.id }
   const on = (where: string): Place => ({ where, section: list.name, weight: 80, view })
@@ -204,7 +205,8 @@ const pageContents = (list: List): Entry[] => {
       return [...posts, ...items()]
     }
     case 'list':
-    case 'doc': {
+    case 'doc':
+    case 'source': {
       return items()
     }
   }

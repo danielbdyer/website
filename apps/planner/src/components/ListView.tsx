@@ -12,6 +12,8 @@ import { DocToolbar } from './DocToolbar'
 import { holdsGoal, isGoalsList, weekAlignment } from '../goals'
 import { pageCounts } from '../social'
 import { isEnter } from '../keys'
+import { describeSource, partName } from '../source/source'
+import { SourceBody } from './source/SourceBody'
 
 const KIND_LABEL: Record<PageKind, string> = {
   list: 'Page',
@@ -20,6 +22,7 @@ const KIND_LABEL: Record<PageKind, string> = {
   board: 'Board',
   gantt: 'Gantt',
   social: 'Social',
+  source: 'Source',
 }
 
 const countOf = (count: number, one: string) => `${count} ${count === 1 ? one : one + 's'}`
@@ -59,6 +62,9 @@ const contentsOf = (list: List, kind: PageKind): readonly [number, string] => {
     case 'doc': {
       return [list.items.length + datedBlocks(list).length, 'items']
     }
+    case 'source': {
+      return [list.items.length, `${partName(list.source?.medium)}s`]
+    }
   }
 }
 
@@ -77,10 +83,12 @@ interface PageProps {
   isGoals: boolean
 }
 
-/** Says how the week lines up with the goals on a goals page, what a social page holds, or how
- *  many to-dos are open. */
+/** Says how the week lines up with the goals on a goals page, what a social page holds, what a
+ *  source is, or how many to-dos are open. */
 function PageMeta({ list, kind, isGoals }: PageProps) {
   const week = useStore((s) => s.data.week)
+  if (kind === 'source')
+    return list.source ? <span className="view-meta">{describeSource(list.source, list.items.length)}</span> : null
   const aligned = isGoals ? weekAlignment(week) : null
   if (aligned && aligned.total > 0)
     return (
@@ -194,6 +202,9 @@ function PageBody({ list, kind }: { list: List; kind: PageKind }) {
     }
     case 'social': {
       return <SocialBody list={list} />
+    }
+    case 'source': {
+      return <SourceBody list={list} />
     }
     case 'list':
     case 'doc': {

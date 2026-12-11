@@ -156,9 +156,9 @@ const migrateWeek = (w: Week): Week => ({
   ) as unknown as Week['days'],
 })
 
-/** 'list' and 'doc' merged into one freeform Page kind; the other kinds stay as they are. */
+/** 'list' and 'doc' merged into one freeform Page kind; the other kinds, sources among them, stay as they are. */
 const pageKind = (kind: PageKind | undefined): PageKind =>
-  kind === 'journal' || kind === 'board' || kind === 'gantt' || kind === 'social' ? kind : 'doc'
+  kind === 'journal' || kind === 'board' || kind === 'gantt' || kind === 'social' || kind === 'source' ? kind : 'doc'
 
 /** Upgrade data saved before blocks existed: bare items become to-dos. */
 export function migrate(data: AppData): AppData {

@@ -13,6 +13,7 @@ const PAGE_ICONS: Partial<Record<PageKind, IconName>> = {
   board: 'board',
   gantt: 'gantt',
   social: 'social',
+  source: 'source',
 };
 
 export const pageIcon = (kind: PageKind | undefined): IconName =>

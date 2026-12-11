@@ -157,8 +157,11 @@ export const renderNewBlocks = (
     .flatMap(({ block, place }) => {
       const authorship = provenance.get(block.id);
       const text = plainText(block).trim();
+      // A line that opens a source isn't the person's writing; the source's own blocks are.
       const isNew =
-        authorship?.firstBy.startsWith('author:') === true && !discussedIds.has(block.id);
+        authorship?.firstBy.startsWith('author:') === true &&
+        !discussedIds.has(block.id) &&
+        block.type !== 'source';
       return isNew && text !== '' ? [{ id: block.id, place, text, first: authorship.first }] : [];
     })
     .toSorted((a, b) => b.first.localeCompare(a.first))

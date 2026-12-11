@@ -11,6 +11,7 @@ export interface Block {
   readonly done?: boolean | undefined;
   readonly children?: readonly Block[] | undefined;
   readonly src?: string | undefined;
+  readonly page?: string | undefined;
   readonly rows?: readonly (readonly string[])[] | undefined;
 }
 
@@ -22,6 +23,7 @@ const blockSchema: z.ZodType<Block> = z.lazy(() =>
     done: z.boolean().optional(),
     children: z.array(blockSchema).optional(),
     src: z.string().optional(),
+    page: z.string().optional(),
     rows: z.array(z.array(z.string())).optional(),
   }),
 );
