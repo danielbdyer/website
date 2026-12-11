@@ -252,6 +252,8 @@ The order, smallest first:
 2. Placing a tree: tags, values and where each came from on blocks; the placed page; references as lines that open a page; `relay place`; a place button in the review panel after that.
 3. Sources that aren't text: photos, recordings and files, each with what an agent read from it.
 
+*How placing works (2026-12-11).* `relay place` places every tree he has. It writes one event, as his. A tree's page is a doc page named for its top point. The page carries that point's tag and values. Each point under it is a bullet whose text is the point's name. The bullet carries the point's tag and its other values. Its `point` holds the point's id, its discussion and the source blocks it quotes. A reference is a line of type `reference` that opens the page where its point lives. Placing finds a point by its id anywhere in the planner. A point he moved or renamed stays where he put it, and points accepted under it since go under it there. A point already placed is never written again, so an update he accepts after placing doesn't reach its block.
+
 Held: what a source shows of an original that isn't text, how much of a block a day shows, and whether a placed point that he edits should send its edit back to the point.
 
 **Tools added to the MCP server:** `read_schema`, `fill_prompt`, `find_related`, `list_new_blocks`, `read_discussions`, `read_trees`, `open_discussion`, `add_comment`, `propose_tree` and `define_schema`. Deciding happens only in the planner, by Danny (INV-PLN-009). A schema that only adds is used at once (INV-PLN-019); any other is used once he chooses it.
@@ -473,3 +475,4 @@ Every harvested file a change touches carries the notice that it was modified (s
 | INV-PLN-019 | A schema that is a child of the one in use and only adds tags, fields or prompts to it is in use from its definition; any other waits for the person's choice | the property test in `src/discussion/growth.test.ts` |
 | INV-PLN-020 | A discussion's number is its place in the order discussions were opened, and never changes | the property test in `src/discussion/fold.test.ts` |
 | INV-PLN-021 | A tree is cut into packets of at most five points. Every point is in one packet, in the tree's order, parents before their children. A branch of five points or fewer is in one packet | the property test in `src/discussion/tree.test.ts` |
+| INV-PLN-022 | Placing trees never removes a block or changes one that was there, except to add blocks at the end of a placed point's children. Each point is placed once. Placing again with nothing newly accepted changes nothing | the property test in `src/outline/place.test.ts` |

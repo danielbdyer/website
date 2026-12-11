@@ -1,0 +1,73 @@
+/*
+  The outline (EPIC.md Phase 4, "Sources and the outline"). Written here, so every color is a token,
+  and the House look gives these rules the house's serifs and paper through those tokens.
+*/
+
+/* A placed point's tag, after its words. */
+.point-tag {
+  margin-left: 8px;
+  color: var(--accent);
+  font-size: 0.8em;
+  white-space: nowrap;
+}
+
+/* A placed point's values, under its words, in small faint type. */
+.point-values {
+  margin: 2px 0 6px;
+  padding-left: 28px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+/* Under a placed page's title, the values line up with the title. */
+.view-heading .point-values {
+  padding-left: 0;
+}
+
+.point-value {
+  display: flex;
+  gap: 8px;
+}
+
+.point-value dt {
+  flex: none;
+  color: var(--faint);
+}
+
+.point-value dd {
+  margin: 0;
+}
+
+/* A reference opens the page where its point lives. Its arrow sits where a bullet's dot would. */
+.reference-line {
+  padding-left: 4px;
+}
+
+.reference-line-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.reference-line-open:hover {
+  text-decoration-color: var(--accent);
+}
+
+.reference-line-open:disabled {
+  color: var(--muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.reference-line-about {
+  margin-left: 8px;
+  color: var(--faint);
+  font-size: 0.85em;
+}

@@ -64,7 +64,10 @@ const HIDDEN_TYPES = new Set(['calendar', 'image', 'table']);
 const lineText = (block: Block): string => {
   if (block.type === 'rule') return '———';
   if (block.type === 'source') return `Source: ${plainText(block)}, page ${block.page ?? '?'}`;
-  return plainText(block) || '(empty)';
+  if (block.type === 'reference')
+    return `↗ ${plainText(block)}, a reference to a point placed elsewhere`;
+  const tag = block.tag === undefined ? '' : ` #${block.tag}`;
+  return `${plainText(block) || '(empty)'}${tag}`;
 };
 
 const formatBlock = (block: Block, goals: GoalNames, depth: number): string => {

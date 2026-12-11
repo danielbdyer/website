@@ -1,11 +1,12 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
+import type { PointRef } from './agent/blocks'
 import type { SourceInfo } from './source/source'
 /**
  * `rule` is a divider: a line across the page with no text of its own. `calendar` is a month
  * calendar dropped into a page: it holds no text either, and shows the page's dated items (its
  * `schedule`), so a page keeps one.
  */
-export type BlockType = 'todo' | 'bullet' | 'number' | 'toggle' | 'h1' | 'h2' | 'text' | 'image' | 'table' | 'goal' | 'rule' | 'calendar' | 'source'
+export type BlockType = 'todo' | 'bullet' | 'number' | 'toggle' | 'h1' | 'h2' | 'text' | 'image' | 'table' | 'goal' | 'rule' | 'calendar' | 'source' | 'reference'
 
 /** Where a line's text sits; absent → left. */
 export type Align = 'center' | 'right'
@@ -43,6 +44,12 @@ export interface Block {
   src?: string
   /** Source lines: the id of the source page the line opens; `text` is the source's name. */
   page?: string
+  /** Placed points: the point's tag and its values other than its name (src/outline/place.ts). */
+  tag?: string
+  values?: Record<string, string | number>
+  /** Placed points and references: the point the block was placed from, its discussion and the
+   *  source blocks it quotes. A reference opens the page where that point lives. */
+  point?: PointRef
   /** Tables: cell HTML, row by row. */
   rows?: string[][]
   /** Tables: the first row is a header. */
@@ -154,6 +161,10 @@ export interface List {
   kind?: PageKind
   /** Source pages: what the source is, when it came and who it came from. */
   source?: SourceInfo
+  /** A placed tree's page: its top point's tag, values and where it came from. */
+  tag?: string
+  values?: Record<string, string | number>
+  point?: PointRef
   items: Block[]
   /** Journal pages: entries, newest first. */
   entries?: JournalEntry[]

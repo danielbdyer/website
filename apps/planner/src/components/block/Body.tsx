@@ -7,6 +7,7 @@ import { useStore } from '../../store';
 import type { Block } from '../../types';
 import { CalendarBlock } from '../CalendarBlock';
 import { TableBlock } from '../TableBlock';
+import { ReferenceLineBody } from '../outline/ReferenceLineBody';
 import { SourceLineBody } from '../source/SourceLineBody';
 import { Editor } from './Editor';
 import type { Item } from './item';
@@ -111,6 +112,9 @@ export function Body({ item }: { item: Item }) {
     }
     case 'source': {
       return <SourceLineBody item={item} />;
+    }
+    case 'reference': {
+      return <ReferenceLineBody item={item} />;
     }
     case 'todo':
     case 'bullet':

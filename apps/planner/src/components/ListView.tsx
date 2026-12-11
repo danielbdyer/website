@@ -13,6 +13,7 @@ import { holdsGoal, isGoalsList, weekAlignment } from '../goals'
 import { pageCounts } from '../social'
 import { isEnter } from '../keys'
 import { describeSource, partName } from '../source/source'
+import { PointValues } from './outline/PointFields'
 import { SourceBody } from './source/SourceBody'
 
 const KIND_LABEL: Record<PageKind, string> = {
@@ -151,11 +152,17 @@ function PageTools({ list, kind, isGoals }: PageProps) {
   )
 }
 
+/** The word above a page's title: Goals, the tag of a placed tree's top point, or the page's kind. */
+function eyebrowOf(list: List, kind: PageKind, isGoals: boolean): string {
+  if (isGoals) return 'Goals'
+  return list.tag === undefined ? KIND_LABEL[kind] : `#${list.tag}`
+}
+
 function PageHead({ list, kind, isGoals }: PageProps) {
   return (
     <header className="view-head">
       <div className="view-heading">
-        <span className="eyebrow">{isGoals ? 'Goals' : KIND_LABEL[kind]}</span>
+        <span className="eyebrow">{eyebrowOf(list, kind, isGoals)}</span>
         <input
           className="view-title title-input"
           value={list.name}
@@ -163,6 +170,7 @@ function PageHead({ list, kind, isGoals }: PageProps) {
           onChange={(e) => useStore.getState().renameList(list.id, e.target.value)}
           onKeyDown={(e) => isEnter(e) && e.currentTarget.blur()}
         />
+        {list.values !== undefined && <PointValues values={list.values} />}
       </div>
       <PageTools list={list} kind={kind} isGoals={isGoals} />
     </header>

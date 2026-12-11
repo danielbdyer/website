@@ -7,6 +7,7 @@ import { Body } from './Body';
 import { grabRow, selectRow, startDrag } from './dragRow';
 import { Grip } from './Grip';
 import { editableItem, useItem, type BlockItemProps, type Item } from './item';
+import { PointValues } from '../outline/PointFields';
 import { Lead } from './Lead';
 import { Tail } from './Tail';
 import { GoalPick, SlashMenu, TypeMenu } from './TypeMenu';
@@ -102,6 +103,7 @@ export function BlockItem(props: BlockItemProps) {
       onMouseUp={() => grabAnywhere && item.hold(false)}
     >
       <Row item={item} />
+      {block.values !== undefined && <PointValues values={block.values} />}
       {footer}
       {block.type === 'goal' && loc && !block.collapsed && <GoalBody block={block} />}
       {!hideChildren && <ChildBlocks item={item} />}

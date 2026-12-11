@@ -1,6 +1,7 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
 import { useStore } from '../../store';
 import { carryCount, repeatLabel } from '../../week';
+import { PointTag } from '../outline/PointFields';
 import type { Item } from './item';
 import { useRoutine } from './page';
 
@@ -14,6 +15,7 @@ export function Tail({ item }: { item: Item }) {
     weeks > 1 ? `Carried over ${weeks} weeks running` : 'Carried over from last week';
   return (
     <>
+      {block.tag !== undefined && <PointTag tag={block.tag} />}
       {block.carried && (
         <span className="carried" title={carriedTitle} aria-label={carriedTitle}>
           <span aria-hidden="true">↺</span>

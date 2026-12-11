@@ -31,9 +31,11 @@ apps/planner/src/components/*
 !apps/planner/src/retrieval/
 !apps/planner/src/source/
 !apps/planner/src/relay/
+!apps/planner/src/outline/
 !apps/planner/src/components/discussion/
 !apps/planner/src/components/palette/
 !apps/planner/src/components/source/
+!apps/planner/src/components/outline/
 !apps/planner/src/components/pageLoc.ts
 !apps/planner/src/components/pageLoc.test.ts
 !apps/planner/src/components/CommandPalette.tsx

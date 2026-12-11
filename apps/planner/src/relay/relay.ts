@@ -30,6 +30,8 @@ import { diff } from '../log/ops';
 import type { Projection } from '../log/project';
 import { reviewRetrieval } from '../retrieval/review';
 import { DAY_KEYS, type DayKey } from '../fabric/document';
+import { countPlaced, placeTrees } from '../outline/place';
+import { outlineTrees } from '../outline/trees';
 import { takeInText } from '../source/source';
 
 /** The device id the relay connects as. */
@@ -57,6 +59,7 @@ export type SheetLine = { readonly text: string } & (
 export type RelayCommand =
   | { readonly kind: 'queue' }
   | { readonly kind: 'trees' }
+  | { readonly kind: 'place' }
   | { readonly kind: 'answer'; readonly sheet: readonly SheetLine[] }
   | {
       readonly kind: 'write';
@@ -74,6 +77,7 @@ export interface Writing {
 const USAGE = [
   'queue',
   'trees',
+  'place, to write the trees the person has into the planner as pages',
   'answer [one line of the sheet; without it, the sheet is read from the input]',
   'write <day or today> <text, or - to read it from the input>, taken in as a source',
 ].join('\n  ');
@@ -166,7 +170,8 @@ export const parseCommand = (words: readonly string[], today: DayKey, input = ''
   const [kind, ...rest] = words;
   switch (kind) {
     case 'queue':
-    case 'trees': {
+    case 'trees':
+    case 'place': {
       return { kind };
     }
     case 'answer': {
@@ -280,6 +285,24 @@ const sourceEvent = (
   return changedEvent(authored, now, diff(before, document));
 };
 
+const countOf = (count: number, word: string): string =>
+  `${String(count)} ${word}${count === 1 ? '' : 's'}`;
+
+/** Places the trees the person has into the planner, adding what isn't placed yet. */
+const placeWriting = (projection: Projection, now: string, newId: () => string): Writing => {
+  const before = projection.document ?? fail('The planner has not been opened on any device yet.');
+  const doc = parseDocument(before);
+  const trees = outlineTrees(projection.discussions, doc);
+  const placed = placeTrees(doc, trees, newId);
+  const [had, has] = [countPlaced(doc), countPlaced(placed)];
+  const points = has.points - had.points;
+  const references = has.references - had.references;
+  if (points === 0 && references === 0)
+    return { said: `place: nothing new in ${countOf(trees.length, 'tree')}`, events: [] };
+  const said = `place ${countOf(trees.length, 'tree')}: ${countOf(points, 'new point')}, ${countOf(references, 'new reference')}`;
+  return { said, events: [changedEvent(authored, now, diff(before, placed))] };
+};
+
 /** Returns what a command writes for the person. Showing the queue records what it showed, as the
  *  review panel does. Throws with the reason when a command or a line can't be written. */
 export const relayWrites = (
@@ -300,6 +323,9 @@ export const relayWrites = (
     }
     case 'trees': {
       return [];
+    }
+    case 'place': {
+      return [placeWriting(projection, now, newId)];
     }
     case 'answer': {
       return sheetWrites(state, command.sheet, now, newId);

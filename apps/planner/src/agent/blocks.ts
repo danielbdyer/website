@@ -19,7 +19,24 @@ export interface Block {
   readonly minutes?: number | undefined;
   /** A line that opens a source: the source's page id. */
   readonly page?: string | undefined;
+  /** A placed point's tag (src/outline/place.ts). */
+  readonly tag?: string | undefined;
+  /** A placed point's values other than its name. */
+  readonly values?: Readonly<Record<string, string | number>> | undefined;
+  /** Placed points and references: the point the block was placed from, its discussion and the
+   *  source blocks it quotes. */
+  readonly point?: PointRef | undefined;
   readonly children?: readonly Block[] | undefined;
+}
+
+/** Which point a block or page was placed from (src/outline/place.ts). */
+export interface PointRef {
+  /** The point's id: the id of the first suggestion the person accepted for it. */
+  readonly id: string;
+  /** The id of the discussion it came from. */
+  readonly discussion: string;
+  /** The ids of the source blocks its words were quoted from. */
+  readonly quoted: readonly string[];
 }
 
 export interface JournalEntry {
@@ -39,6 +56,10 @@ export interface Page {
   readonly name?: string | undefined;
   readonly kind?: string | undefined;
   readonly goals?: boolean | undefined;
+  /** A placed tree's page: its top point's tag, values and where it came from. */
+  readonly tag?: string | undefined;
+  readonly values?: Readonly<Record<string, string | number>> | undefined;
+  readonly point?: PointRef | undefined;
   readonly items?: readonly Block[] | undefined;
   readonly entries?: readonly JournalEntry[] | undefined;
   readonly columns?: readonly BoardColumn[] | undefined;
