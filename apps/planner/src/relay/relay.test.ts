@@ -6,13 +6,7 @@ import { everyBlock, parseDocument, plainText } from '../agent/blocks';
 import { discussionOpening } from '../discussion/check';
 import { AGENT, december, logOf, newId, planner } from '../discussion/fixtures';
 import { EMPTY_DISCUSSIONS, latestDecision } from '../discussion/fold';
-import {
-  AUTHOR,
-  discussionOpenedEvent,
-  seededEvent,
-  authored,
-  type NewEvent,
-} from '../log/events';
+import { AUTHOR, discussionOpenedEvent, seededEvent, authored, type NewEvent } from '../log/events';
 import { project, type Projection } from '../log/project';
 import {
   describeEvents,
@@ -159,7 +153,10 @@ describe('what an answer sheet writes', () => {
   it('writes a reply as the person', () => {
     const events = answer('1 say It is the winter one.');
     const discussion = projectionAfter(events).discussions.discussions[opening.discussion];
-    expect(discussion?.comments.at(-1)).toMatchObject({ by: AUTHOR, text: 'It is the winter one.' });
+    expect(discussion?.comments.at(-1)).toMatchObject({
+      by: AUTHOR,
+      text: 'It is the winter one.',
+    });
   });
 
   it('puts a packet off, and then has nothing open to take', () => {

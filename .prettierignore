@@ -29,6 +29,7 @@ apps/planner/src/components/*
 !apps/planner/src/agent/
 !apps/planner/src/discussion/
 !apps/planner/src/retrieval/
+!apps/planner/src/relay/
 !apps/planner/src/components/discussion/
 !apps/planner/src/components/palette/
 !apps/planner/src/components/CommandPalette.tsx
