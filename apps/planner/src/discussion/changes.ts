@@ -37,6 +37,7 @@ import {
   withdrawRefusal,
 } from './fold';
 import { additionsOf, addToSchema, proposalReason } from './growth';
+import { linkablesOf, newLinkables } from './links';
 import { drawPacket, goalNames, knownNames, renderPacket } from './packet';
 import { renderRelatedView, type RelatedRequest } from './related';
 import { renderTrees, treeComments, type PointInput } from './tree';
@@ -192,6 +193,27 @@ const treeSchema = (
 /** Returns a count and its word, such as 1 packet or 3 packets. */
 const countOf = (count: number, word: string): string =>
   `${String(count)} ${word}${count === 1 ? '' : 's'}`;
+/** Gives each point of a tree its id before any packet is written, and gives every packet the
+ *  tree's new points, so a link can name a point in another packet of the tree. */
+const withTreeLinks = (
+  document: unknown,
+  state: DiscussionState,
+  schema: Schema,
+  comments: readonly CommentInput[],
+  newId: () => string,
+): readonly CommentInput[] => {
+  const withIds = comments.map((comment) => ({
+    ...comment,
+    suggestions: comment.suggestions.map((point) => ({ ...point, id: point.id ?? newId() })),
+  }));
+  const linkables = newLinkables(
+    schema,
+    withIds.flatMap(({ suggestions }) => suggestions),
+    linkablesOf(state, goalNames(document)),
+  );
+  return withIds.map((comment) => ({ ...comment, linkables }));
+};
+
 /** Writes a tree as one comment for each packet, in a discussion that exists or in a new one. Each
  *  packet is checked against the discussions as the packets before it leave them. */
 const proposeTree = (
@@ -210,7 +232,13 @@ const proposeTree = (
           `No discussion has number or id ${input.discussion}. Read the discussions for their numbers.`,
         ));
   const schema = treeSchema(state, input, existing);
-  const comments = treeComments(document, schema, existing?.anchors ?? [], input.points);
+  const comments = withTreeLinks(
+    document,
+    state,
+    schema,
+    treeComments(document, schema, existing?.anchors ?? [], input.points),
+    newId,
+  );
   const written = comments.reduce<TreeWriting>(
     (done, comment) => {
       const event = packetEvent(

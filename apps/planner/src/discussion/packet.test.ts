@@ -192,10 +192,10 @@ describe('drawing a packet', () => {
         },
       ],
     };
-    expect(goalNames(goals)).toEqual(['Run far']);
-    expect(knownNames(state, ['Run far'])).toEqual([
+    expect(goalNames(goals)).toEqual([{ id: 'g1', name: 'Run far' }]);
+    expect(knownNames(state, goalNames(goals))).toEqual([
       { name: 'Mom', tag: 'person', suggestion: accepted },
-      { name: 'Run far', tag: undefined, suggestion: undefined },
+      { name: 'Run far', tag: undefined, suggestion: undefined, goal: 'g1' },
     ]);
   });
 });

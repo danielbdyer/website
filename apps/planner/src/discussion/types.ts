@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 
-export const FIELD_KINDS = ['text', 'number', 'date', 'choice'] as const;
+export const FIELD_KINDS = ['text', 'number', 'date', 'choice', 'link'] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
 export const DECISION_KINDS = ['accepted', 'declined', 'revised', 'later'] as const;
@@ -63,7 +63,14 @@ export const anchorShape = z.object({
   quote: z.string(),
 });
 
-export const fieldValue = z.union([z.string(), z.number()]);
+/** A link to a point, a part or a goal: its id, with the name it had when the link was written. */
+export const linkShape = z.object({ id: z.string().min(1), name: z.string().min(1) });
+
+/** A value as it is kept: a link field's value is a list of links. */
+export const fieldValue = z.union([z.string(), z.number(), z.array(linkShape).readonly()]);
+
+/** A value as an agent sends it: a link field's value is a name, or a list of names. */
+export const inputValue = z.union([z.string(), z.number(), z.array(z.string()).readonly()]);
 
 export const suggestionShape = z.object({
   id: z.string().min(1),
@@ -97,7 +104,9 @@ export type Schema = z.infer<typeof schemaShape>;
 export type TagAddition = z.infer<typeof tagAdditionShape>;
 export type Removals = z.infer<typeof removalsShape>;
 export type Anchor = z.infer<typeof anchorShape>;
+export type Link = z.infer<typeof linkShape>;
 export type FieldValue = z.infer<typeof fieldValue>;
+export type InputValue = z.infer<typeof inputValue>;
 export type Suggestion = z.infer<typeof suggestionShape>;
 export type NewComment = z.infer<typeof newCommentShape>;
 

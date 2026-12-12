@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type { DiscussionChange, DiscussionView } from '../src/discussion/changes';
 import { PACKET } from '../src/discussion/packet';
 import {
-  fieldValue,
+  inputValue,
   promptShape,
   removalsShape,
   tagAdditionShape,
@@ -33,10 +33,10 @@ const tag = z
   .optional()
   .describe('A tag in the discussion’s schema. Leave it out for a plain point: words with no tag.');
 const values = z
-  .record(z.string(), fieldValue)
+  .record(z.string(), inputValue)
   .optional()
   .describe(
-    'Field values by field name. A plain point has one value, text: its words. A date is yyyy-mm-dd; a choice is one of its options. To link to another point, an accepted suggestion or a goal, put its name in a text field, or write [[Name]] anywhere in a text value.',
+    'Field values by field name. A plain point has one value, text: its words. A date is yyyy-mm-dd; a choice is one of its options. A link field takes the name of what it links to, or a list of names: another point of this packet or tree, a point the person has, or a goal. Write "Name #Tag" when two points share a name, or give the id. The planner keeps each link by id and refuses a name that matches nothing. A text field can also link by name: names separated by commas, or [[Name]] anywhere in it.',
   );
 const quotes = z
   .record(z.string(), z.string())

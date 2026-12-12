@@ -11,7 +11,7 @@ import { acceptedEntities, type Entity } from './entities';
 import { findSchema, suggestionsOf } from './fold';
 import { findQuote, nameFieldIn, nameKey, PACKET, pointName } from './packet';
 import { asWords, readableValue } from './readable';
-import type { Anchor, DiscussionState, FieldValue, Schema } from './types';
+import type { Anchor, DiscussionState, InputValue, Schema } from './types';
 
 /** A point and the branches under it. */
 export interface Branch<T> {
@@ -65,7 +65,7 @@ export interface PointInput {
   readonly block?: string | undefined;
   /** None for a plain point, whose words are its one value, text. */
   readonly tag?: string | undefined;
-  readonly values: Readonly<Record<string, FieldValue>>;
+  readonly values: Readonly<Record<string, InputValue>>;
   readonly quotes?: Readonly<Record<string, string>> | undefined;
   readonly confidence: number;
   /** The name of the point it sits under: another point of the tree, or something the person

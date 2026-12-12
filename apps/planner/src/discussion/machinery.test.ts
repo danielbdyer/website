@@ -17,7 +17,7 @@ import { checkSchema, discussionOpening, type SuggestionInput } from './check';
 import { AGENT, december, logOf, newId, PERSON, planner } from './fixtures';
 import { EMPTY_DISCUSSIONS, schemaInUse, suggestionsOf } from './fold';
 import { PROMPT_VARIABLES } from './prompts';
-import type { Field, FieldValue, Schema, Tag } from './types';
+import type { Field, InputValue, Schema, Tag } from './types';
 
 const word = fc.stringMatching(/^[a-z]{1,8}$/);
 
@@ -60,9 +60,11 @@ const schemaArbitrary: fc.Arbitrary<Schema> = fc.record({
     ),
 });
 
-const valueFor = (field: Field): fc.Arbitrary<FieldValue> => {
+/** A value for a field. The schemas here have no link fields; links.test.ts checks those. */
+const valueFor = (field: Field): fc.Arbitrary<InputValue> => {
   switch (field.kind) {
-    case 'text': {
+    case 'text':
+    case 'link': {
       return word;
     }
     case 'number': {
@@ -80,11 +82,12 @@ const valueFor = (field: Field): fc.Arbitrary<FieldValue> => {
 };
 
 /** A value of the wrong kind for the field. Names are at most eight letters, so no option is eleven. */
-const WRONG_VALUE: Readonly<Record<Field['kind'], FieldValue>> = {
+const WRONG_VALUE: Readonly<Record<Field['kind'], InputValue>> = {
   text: 42,
   number: 'many',
   date: 'tomorrow',
   choice: 'notanoption',
+  link: 42,
 };
 
 const suggestionFor = (tag: Tag): fc.Arbitrary<SuggestionInput> =>

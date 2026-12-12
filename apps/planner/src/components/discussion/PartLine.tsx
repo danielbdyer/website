@@ -1,8 +1,49 @@
 import type { LinkTarget, ParentTarget, Part, PartValue } from '../../discussion/packet';
 import { asWords, readableValue } from '../../discussion/readable';
 
-const linkKey = (target: LinkTarget): string =>
-  target.kind === 'part' ? `part ${target.number}` : `known ${target.known.name}`;
+const linkKey = (target: LinkTarget, index: number): string => `${target.kind} ${String(index)}`;
+
+/** Marks a link: an arrow to a part's number, ✓ for something the person has, or nothing for a
+ *  point of an earlier packet. */
+function LinkMark({ target }: { target: LinkTarget }) {
+  switch (target.kind) {
+    case 'part': {
+      return (
+        <span className="part-link">
+          {' '}
+          → <span className="part-number">{target.number}</span>
+        </span>
+      );
+    }
+    case 'known': {
+      return <span className="part-link"> ✓</span>;
+    }
+    case 'point': {
+      return null;
+    }
+  }
+}
+
+/** A value's words with its links: each link's name with its mark, or the value with the marks of
+ *  the names it holds after it. */
+function ValueWords({ value }: { value: PartValue }) {
+  if (typeof value.value !== 'object')
+    return (
+      <>
+        {readableValue(value.value)}
+        {value.links.map((target, index) => (
+          <LinkMark key={linkKey(target, index)} target={target} />
+        ))}
+      </>
+    );
+  return value.value.map((link, index) => (
+    <span key={link.id}>
+      {index > 0 && '; '}
+      {link.name}
+      <LinkMark target={value.links[index] ?? { kind: 'point', name: link.name }} />
+    </span>
+  ));
+}
 
 const valueClass = (value: PartValue): string =>
   value.quote === undefined ? 'part-value inferred' : 'part-value';
@@ -24,7 +65,8 @@ function ParentNote({ parent }: { parent: ParentTarget }) {
     case 'known': {
       return <span className="part-parent">under {parent.known.name} ✓</span>;
     }
-    case 'named': {
+    case 'named':
+    case 'point': {
       return <span className="part-parent">under {parent.name}</span>;
     }
     case 'top': {
@@ -52,19 +94,7 @@ export function PartLine({ part }: { part: Part }) {
       {values.map((value) => (
         <span key={value.field} className={valueClass(value)} title={valueSource(value)}>
           {tag !== undefined && <span className="part-field">{asWords(value.field)}</span>}{' '}
-          {readableValue(value.value)}
-          {value.links.map((target) => (
-            <span key={linkKey(target)} className="part-link">
-              {' '}
-              {target.kind === 'part' ? (
-                <>
-                  → <span className="part-number">{target.number}</span>
-                </>
-              ) : (
-                '✓'
-              )}
-            </span>
-          ))}
+          <ValueWords value={value} />
           {value.quote === undefined && <span className="visually-hidden"> (inferred)</span>}
         </span>
       ))}

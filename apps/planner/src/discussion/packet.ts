@@ -13,11 +13,16 @@ import type {
   Anchor,
   DiscussionState,
   FieldValue,
+  InputValue,
+  Link,
   NewComment,
   Schema,
   Suggestion,
   Tag,
 } from './types';
+
+/** A part's values, as an agent sends them or as they are kept. */
+export type PointValues = Readonly<Record<string, FieldValue | InputValue>>;
 
 /** At most this many parts in a packet, and at most this many words in its question. */
 export const PACKET = { parts: 5, questionWords: 12 } as const;
@@ -54,10 +59,7 @@ export const nameKey = (name: string): string =>
     .replaceAll(/[\u201C\u201D]/g, '"')
     .toLowerCase();
 
-const nameFieldOf = (
-  tag: Tag | undefined,
-  values: Readonly<Record<string, FieldValue>>,
-): string | undefined =>
+const nameFieldOf = (tag: Tag | undefined, values: PointValues): string | undefined =>
   tag?.fields.find(({ name, kind }) => {
     const value = values[name];
     return (
@@ -67,18 +69,16 @@ const nameFieldOf = (
 
 /** Returns a part's name: the value of its tag's first text field whose name ends in name, text or
  *  title, such as `name` or `Title`. Undefined when no such field has a value. */
-export const nameOf = (
-  tag: Tag | undefined,
-  values: Readonly<Record<string, FieldValue>>,
-): string | undefined => {
+export const nameOf = (tag: Tag | undefined, values: PointValues): string | undefined => {
   const field = nameFieldOf(tag, values);
-  return field === undefined ? undefined : String(values[field]).trim();
+  const value = field === undefined ? undefined : values[field];
+  return typeof value === 'string' ? value.trim() : undefined;
 };
 
 /** Returns a part's name: a plain point's words, or the name its tag's fields give it. */
 export const pointName = (
   schema: Schema | undefined,
-  suggestion: Pick<Suggestion, 'tag' | 'values'>,
+  suggestion: { readonly tag?: string | undefined; readonly values: PointValues },
 ): string | undefined => {
   if (suggestion.tag !== undefined) return nameOf(tagIn(schema, suggestion.tag), suggestion.values);
   const text = suggestion.values[POINT_TEXT];
@@ -88,7 +88,7 @@ export const pointName = (
 /** Returns the field that holds a part's name: a plain point's words, or its tag's name field. */
 export const nameFieldIn = (
   schema: Schema | undefined,
-  suggestion: Pick<Suggestion, 'tag' | 'values'>,
+  suggestion: { readonly tag?: string | undefined; readonly values: PointValues },
 ): string | undefined =>
   suggestion.tag === undefined
     ? POINT_TEXT
@@ -109,6 +109,14 @@ export interface KnownName {
   /** The accepted suggestion's tag and id, or undefined for a goal. */
   readonly tag: string | undefined;
   readonly suggestion: string | undefined;
+  /** A goal's block id, or undefined for an accepted suggestion. */
+  readonly goal?: string | undefined;
+}
+
+/** A goal: its block's id and its text. */
+export interface GoalName {
+  readonly id: string;
+  readonly name: string;
 }
 
 const acceptedNames = (state: DiscussionState): readonly KnownName[] =>
@@ -121,26 +129,29 @@ const acceptedNames = (state: DiscussionState): readonly KnownName[] =>
     });
   });
 
-/** Returns the text of every goal in a planner document. */
-export const goalNames = (document: unknown): readonly string[] =>
+/** Returns every goal in a planner document, with its block's id and its text. */
+export const goalNames = (document: unknown): readonly GoalName[] =>
   everyBlock(parseDocument(document)).flatMap(({ block }) => {
-    const text = plainText(block).trim();
-    return block.type === 'goal' && text !== '' ? [text] : [];
+    const name = plainText(block).trim();
+    return block.type === 'goal' && name !== '' ? [{ id: block.id, name }] : [];
   });
 
 /** Returns the names a packet's values can link to that the person already has: the names of the
  *  suggestions they accepted, and their goals. */
 export const knownNames = (
   state: DiscussionState,
-  goals: readonly string[],
+  goals: readonly GoalName[],
 ): readonly KnownName[] => [
   ...acceptedNames(state),
-  ...goals.map((name) => ({ name, tag: undefined, suggestion: undefined })),
+  ...goals.map(({ id, name }) => ({ name, tag: undefined, suggestion: undefined, goal: id })),
 ];
 
+/** What a link goes to: a part of the packet, something the person has, or a point of an earlier
+ *  packet that the person hasn't accepted yet. */
 export type LinkTarget =
   | { readonly kind: 'part'; readonly number: number }
-  | { readonly kind: 'known'; readonly known: KnownName };
+  | { readonly kind: 'known'; readonly known: KnownName }
+  | { readonly kind: 'point'; readonly name: string };
 
 /** The point a part sits under: another part of the packet, something the person has, or a point
  *  named in an earlier packet that the person has not accepted yet. */
@@ -277,22 +288,46 @@ const isLinkable = (self: NamedPart, field: string): boolean =>
     ? field === POINT_TEXT
     : self.tag?.fields.find((one) => one.name === field)?.kind === 'text';
 
+/** Returns what a kept link goes to: a part of the packet, something the person has, or a point of
+ *  an earlier packet. */
+const linkTargetOf =
+  (parts: readonly NamedPart[], known: readonly KnownName[]) =>
+  (link: Link): LinkTarget => {
+    const part = parts.find(({ suggestion }) => suggestion.id === link.id);
+    if (part !== undefined) return { kind: 'part', number: part.number };
+    const found = known.find(({ suggestion, goal }) => suggestion === link.id || goal === link.id);
+    return found === undefined
+      ? { kind: 'point', name: link.name }
+      : { kind: 'known', known: found };
+  };
+
+/** Returns the links a value makes: its kept links, or the names in a text value. */
+const valueLinks = (
+  self: NamedPart,
+  field: string,
+  value: FieldValue,
+  parts: readonly NamedPart[],
+  known: readonly KnownName[],
+): readonly LinkTarget[] => {
+  if (typeof value === 'object') return value.map(linkTargetOf(parts, known));
+  const nameField =
+    self.suggestion.tag === undefined ? POINT_TEXT : nameFieldOf(self.tag, self.suggestion.values);
+  return typeof value === 'string' && isLinkable(self, field)
+    ? linksOf(value, field === nameField, self, parts, known)
+    : [];
+};
+
 const partOf =
   (parts: readonly NamedPart[], known: readonly KnownName[]) =>
   (self: NamedPart): Omit<Part, 'depth'> => {
     const { suggestion, tag, name } = self;
-    const nameField =
-      suggestion.tag === undefined ? POINT_TEXT : nameFieldOf(tag, suggestion.values);
     const values = Object.entries(suggestion.values)
       .toSorted(([a], [b]) => fieldRank(tag, a) - fieldRank(tag, b))
       .map(([field, value]) => ({
         field,
         value,
         quote: suggestion.quotes?.[field],
-        links:
-          typeof value === 'string' && isLinkable(self, field)
-            ? linksOf(value, field === nameField, self, parts, known)
-            : [],
+        links: valueLinks(self, field, value, parts, known),
       }));
     const existing =
       name === undefined
@@ -426,8 +461,31 @@ const renderBlock = ({ block, spans }: MarkedBlock): string =>
     )
     .join('')}`;
 
-const renderTarget = (target: LinkTarget): string =>
-  target.kind === 'part' ? ` → ${superscript(target.number)}` : ' ✓';
+const renderTarget = (target: LinkTarget): string => {
+  switch (target.kind) {
+    case 'part': {
+      return ` → ${superscript(target.number)}`;
+    }
+    case 'known': {
+      return ' ✓';
+    }
+    case 'point': {
+      return '';
+    }
+  }
+};
+
+/** Renders a value's words with its links: each link's name with its mark, or the value with the
+ *  marks of the names it holds after it. */
+const renderLinkedValue = (value: FieldValue, links: readonly LinkTarget[]): string =>
+  typeof value === 'object'
+    ? value
+        .map(
+          (link, index) =>
+            `${link.name}${renderTarget(links[index] ?? { kind: 'point', name: link.name })}`,
+        )
+        .join('; ')
+    : `${readableValue(value)}${links.map(renderTarget).join('')}`;
 
 const renderParent = (parent: ParentTarget): string => {
   switch (parent.kind) {
@@ -437,7 +495,8 @@ const renderParent = (parent: ParentTarget): string => {
     case 'known': {
       return `, under ${parent.known.name} ✓`;
     }
-    case 'named': {
+    case 'named':
+    case 'point': {
       return `, under ${parent.name}`;
     }
     case 'top': {
@@ -450,7 +509,7 @@ const renderParent = (parent: ParentTarget): string => {
 const renderValue =
   (isPlain: boolean) =>
   ({ field, value, quote, links }: PartValue): string =>
-    `${isPlain ? '' : `${asWords(field)}: `}${readableValue(value)}${links.map(renderTarget).join('')}${quote === undefined ? ' (inferred)' : ''}`;
+    `${isPlain ? '' : `${asWords(field)}: `}${renderLinkedValue(value, links)}${quote === undefined ? ' (inferred)' : ''}`;
 
 const renderPart = ({ number, suggestion, values, existing, parent, depth }: Part): string => {
   const confidence =

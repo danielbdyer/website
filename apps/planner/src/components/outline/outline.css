@@ -71,3 +71,25 @@
   color: var(--faint);
   font-size: 0.85em;
 }
+
+/* A link in a placed point's values opens the page where its point or goal lives. */
+.point-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.point-link:hover {
+  text-decoration-color: var(--accent);
+}
+
+.point-link:disabled {
+  text-decoration: none;
+  cursor: default;
+}

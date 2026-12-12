@@ -22,12 +22,22 @@ export interface Block {
   /** A placed point's tag (src/outline/place.ts). */
   readonly tag?: string | undefined;
   /** A placed point's values other than its name. */
-  readonly values?: Readonly<Record<string, string | number>> | undefined;
+  readonly values?: Readonly<Record<string, PointValue>> | undefined;
   /** Placed points and references: the point the block was placed from, its discussion and the
    *  source blocks it quotes. */
   readonly point?: PointRef | undefined;
   readonly children?: readonly Block[] | undefined;
 }
+
+/** A link a placed point's value holds: the id of the point or goal it links to, with the name it
+ *  had when the link was written (src/discussion/links.ts). */
+export interface PointLink {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** A placed point's value: text, a number, or links. */
+export type PointValue = string | number | readonly PointLink[];
 
 /** Which point a block or page was placed from (src/outline/place.ts). */
 export interface PointRef {
@@ -58,7 +68,7 @@ export interface Page {
   readonly goals?: boolean | undefined;
   /** A placed tree's page: its top point's tag, values and where it came from. */
   readonly tag?: string | undefined;
-  readonly values?: Readonly<Record<string, string | number>> | undefined;
+  readonly values?: Readonly<Record<string, PointValue>> | undefined;
   readonly point?: PointRef | undefined;
   readonly items?: readonly Block[] | undefined;
   readonly entries?: readonly JournalEntry[] | undefined;
