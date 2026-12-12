@@ -9,6 +9,8 @@ import {
   parsePlannerEvent,
   schemaChosenEvent,
   schemaDefinedEvent,
+  schemaWithdrawnEvent,
+  type NewEvent,
 } from '../log/events';
 import { project } from '../log/project';
 import { checkSchema, discussionComment, discussionOpening } from './check';
@@ -19,6 +21,7 @@ import {
   latestDecision,
   proposedSchema,
   schemaInUse,
+  withdrawRefusal,
 } from './fold';
 import { STARTER_SCHEMA } from './starter';
 
@@ -311,5 +314,82 @@ describe('a revision', () => {
       'revised',
     );
     expect(() => parsePlannerEvent({ ...bare, step: 1 })).toThrow(/carries the person/);
+  });
+});
+
+describe('a withdrawn schema (INV-PLN-023)', () => {
+  const proposal = {
+    ...STARTER_SCHEMA,
+    id: 'v1',
+    parent: STARTER_SCHEMA.id,
+    note: 'Without places.',
+    tags: STARTER_SCHEMA.tags.slice(1),
+  };
+  const OTHER = { actor: 'agent:coach', because: 'A test.' };
+  const defined = schemaDefinedEvent(AGENT, december(10), proposal);
+  const stateAfter = (events: readonly NewEvent[]) => project(logOf(events)).discussions;
+  const openWith = (state: typeof EMPTY_DISCUSSIONS) =>
+    discussionOpening(
+      planner(),
+      state,
+      { blocks: ['b1'], text: 'Who is it for?', suggestions: [], schema: proposal.id },
+      newId,
+    );
+  const openedWith = (state: typeof EMPTY_DISCUSSIONS) =>
+    discussionOpenedEvent(AGENT, december(11), openWith(state));
+
+  it('is never in use, never proposed and never read with, whatever comes after', () => {
+    const steps = ['withdraw-own', 'withdraw-other', 'withdraw-person', 'choose', 'open'] as const;
+    fc.assert(
+      fc.property(fc.array(fc.constantFrom(...steps), { maxLength: 6 }), (picks) => {
+        const events = picks.reduce<readonly NewEvent[]>(
+          (done, pick, index) => {
+            const at = december(11, index);
+            const state = stateAfter(done);
+            switch (pick) {
+              case 'withdraw-own': {
+                return [...done, schemaWithdrawnEvent(AGENT, at, proposal.id)];
+              }
+              case 'withdraw-other': {
+                return [...done, schemaWithdrawnEvent(OTHER, at, proposal.id)];
+              }
+              case 'withdraw-person': {
+                return [...done, schemaWithdrawnEvent(PERSON, at, proposal.id)];
+              }
+              case 'choose': {
+                return [...done, schemaChosenEvent(PERSON, at, proposal.id)];
+              }
+              case 'open': {
+                if (state.schemas[proposal.id]?.withdrawn !== undefined) {
+                  expect(() => openWith(state)).toThrow(/was withdrawn/);
+                  return done;
+                }
+                return [...done, openedWith(state)];
+              }
+            }
+          },
+          [defined],
+        );
+        const state = stateAfter(events);
+        if (state.schemas[proposal.id]?.withdrawn === undefined) return;
+        expect(schemaInUse(state).id).not.toBe(proposal.id);
+        expect(proposedSchema(state)).toBeUndefined();
+        expect(Object.values(state.discussions).every(({ schema }) => schema !== proposal.id)).toBe(
+          true,
+        );
+      }),
+    );
+  });
+
+  it('can be withdrawn by the agent that defined it or by the person, and by no one else', () => {
+    const state = stateAfter([defined]);
+    expect(withdrawRefusal(state, proposal.id, AGENT.actor)).toBeUndefined();
+    expect(withdrawRefusal(state, proposal.id, PERSON.actor)).toBeUndefined();
+    expect(withdrawRefusal(state, proposal.id, OTHER.actor)).toMatch(/defined by agent:claude/);
+    expect(withdrawRefusal(state, STARTER_SCHEMA.id, PERSON.actor)).toMatch(/starter/);
+    const chosen = stateAfter([defined, schemaChosenEvent(PERSON, december(11), proposal.id)]);
+    expect(withdrawRefusal(chosen, proposal.id, AGENT.actor)).toMatch(/in use/);
+    const read = stateAfter([defined, openedWith(state)]);
+    expect(withdrawRefusal(read, proposal.id, AGENT.actor)).toMatch(/Discussion 1 reads with/);
   });
 });

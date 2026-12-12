@@ -9,6 +9,7 @@ import {
   discussionDecidedEvent,
   retrievalSurfacedEvent,
   schemaChosenEvent,
+  schemaWithdrawnEvent,
 } from '../../log/events';
 import { reviewRetrieval } from '../../retrieval/review';
 import { reviewQueue } from '../../discussion/review';
@@ -56,6 +57,10 @@ export const reply = (discussion: string, text: string) =>
 
 export const chooseSchema = (schema: string) =>
   storage.discuss((who, at) => schemaChosenEvent(who, at, schema));
+
+/** Sets a proposed schema aside, so it is no longer shown. */
+export const withdrawSchema = (schema: string) =>
+  storage.discuss((who, at) => schemaWithdrawnEvent(who, at, schema));
 
 /** Returns the name shown for who wrote a comment. */
 export const speakerName = (actor: string): string => {

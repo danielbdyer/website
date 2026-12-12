@@ -7,7 +7,9 @@
 import { locateBlock, parseDocument, plainText } from '../agent/blocks';
 import { findProsePatterns } from '../agent/prose';
 import type { DiscussionOpening } from '../log/events';
+import { fail } from './fail';
 import { findDiscussion, findSchema, latestDecision, schemaInUse, suggestionsOf } from './fold';
+import { describeLeftOut, leftOutOf, type LeftOut } from './growth';
 import { findQuote, goalNames, knownNames, nameKey, PACKET, POINT_TEXT, pointName } from './packet';
 import { PROMPT_VARIABLES, unknownVariables } from './prompts';
 import type {
@@ -18,6 +20,7 @@ import type {
   FieldValue,
   NewComment,
   Prompt,
+  Removals,
   Schema,
   Tag,
 } from './types';
@@ -51,10 +54,7 @@ export interface DiscussionInput extends CommentInput {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Throws an error with a message for the agent. */
-export const fail = (message: string): never => {
-  throw new Error(message);
-};
+export { fail } from './fail';
 
 const duplicateOf = (names: readonly string[]): string | undefined =>
   names.find((name, index) => names.indexOf(name) !== index);
@@ -81,14 +81,53 @@ const checkPrompt = (prompt: Prompt) => {
     );
 };
 
-/** Checks a new schema against the schemas that exist, and returns it. */
-export const checkSchema = (state: DiscussionState, schema: Schema): Schema => {
+/** Returns the names in `removes` that are not left out, for an error. */
+const notLeftOut = (left: LeftOut, removes: Removals): readonly string[] => [
+  ...(removes.tags ?? []).filter((name) => !left.tags.includes(name)),
+  ...(removes.fields ?? []).filter((name) => !left.fields.includes(name)),
+  ...(removes.prompts ?? []).filter((name) => !left.prompts.includes(name)),
+];
+
+/** Refuses a schema that leaves out a tag, field or prompt of its parent that `removes` doesn't list,
+ *  or that lists in `removes` something it keeps or its parent doesn't have (INV-PLN-023). */
+const checkRemovals = (parent: Schema, schema: Schema, removes: Removals): void => {
+  const left = leftOutOf(parent, schema);
+  const unlisted = describeLeftOut({
+    tags: left.tags.filter((name) => !(removes.tags ?? []).includes(name)),
+    fields: left.fields.filter((name) => !(removes.fields ?? []).includes(name)),
+    prompts: left.prompts.filter((name) => !(removes.prompts ?? []).includes(name)),
+  });
+  if (unlisted !== undefined)
+    fail(
+      `Schema ${schema.id} leaves out ${unlisted} of ${parent.id}, its parent. To add to ${parent.id}, call add_to_schema with only what is new. To leave them out on purpose, list them in removes.`,
+    );
+  const extra = notLeftOut(left, removes);
+  if (extra.length > 0)
+    fail(
+      `removes lists ${extra.join(', ')}, which ${schema.id} keeps or ${parent.id} doesn't have.`,
+    );
+};
+
+/** Returns the schema a new schema names as its parent. Refuses one that doesn't exist or was
+ *  withdrawn. */
+const parentOf = (state: DiscussionState, id: string): Schema => {
+  const parent = findSchema(state, id) ?? fail(`No schema has id ${id}.`);
+  if (state.schemas[id]?.withdrawn !== undefined) fail(`Schema ${id} was withdrawn.`);
+  return parent;
+};
+
+/** Checks a new schema against the schemas that exist, and returns it. `removes` lists what it
+ *  leaves out of its parent on purpose. */
+export const checkSchema = (
+  state: DiscussionState,
+  schema: Schema,
+  removes: Removals = {},
+): Schema => {
   if (findSchema(state, schema.id) !== undefined)
     fail(
       `A schema with id ${schema.id} exists. Define a new one, with ${schema.id} as its parent.`,
     );
-  if (schema.parent !== null && findSchema(state, schema.parent) === undefined)
-    fail(`No schema has id ${schema.parent}.`);
+  if (schema.parent !== null) checkRemovals(parentOf(state, schema.parent), schema, removes);
   const tag = duplicateOf(schema.tags.map(({ name }) => name));
   if (tag !== undefined) fail(`The schema has two tags named ${tag}.`);
   const prompt = duplicateOf(schema.prompts.map(({ name }) => name));
@@ -290,6 +329,16 @@ const anchorsFor = (document: unknown, blocks: readonly string[]): readonly Anch
   }));
 };
 
+/** Returns the schema a new discussion reads with: the one named, or the schema in use. Refuses one
+ *  that doesn't exist or was withdrawn. */
+export const schemaToReadWith = (state: DiscussionState, id: string | undefined): Schema => {
+  if (id === undefined) return schemaInUse(state);
+  const schema = findSchema(state, id) ?? fail(`No schema has id ${id}.`);
+  if (state.schemas[id]?.withdrawn !== undefined)
+    fail(`Schema ${id} was withdrawn. Read with the schema in use.`);
+  return schema;
+};
+
 /** Returns a new discussion about blocks in the document, with its first comment. */
 export const discussionOpening = (
   document: unknown,
@@ -297,10 +346,7 @@ export const discussionOpening = (
   input: DiscussionInput,
   newId: () => string,
 ): DiscussionOpening => {
-  const schema =
-    input.schema === undefined
-      ? schemaInUse(state)
-      : (findSchema(state, input.schema) ?? fail(`No schema has id ${input.schema}.`));
+  const schema = schemaToReadWith(state, input.schema);
   const anchors = anchorsFor(document, [...input.blocks, ...(input.quoted ?? [])]);
   if (anchors.length === 0) fail('A discussion needs at least one block.');
   const names = knownNames(state, goalNames(document)).map(({ name }) => name);

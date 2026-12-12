@@ -248,7 +248,7 @@ const exerciseTools = async (base, token, device) => {
   check('instructions do not mention the user', !/danny/i.test(init.result?.instructions ?? ''));
   const list = await mcpRequest(base, token, 2, 'tools/list');
   const names = (list.result?.tools ?? []).map((tool) => tool.name);
-  check('tools/list returns 23 tools', names.length === 23, names.join(', '));
+  check('tools/list returns 25 tools', names.length === 25, names.join(', '));
   const goal = await callTool(base, token, 3, 'add_goal', {
     page: 'Health',
     name: 'Rest',

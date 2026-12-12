@@ -228,3 +228,9 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.schema-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

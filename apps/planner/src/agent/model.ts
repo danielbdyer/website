@@ -52,7 +52,7 @@ export const PLANNER_MODEL: readonly EntityType[] = [
     description:
       'A set of tags, each with fields, and prompts, that agents read the planner with. read_schema shows the schema in use.',
     rules: [
-      'A schema is never changed. define_schema adds a new one. One that keeps everything in the schema in use and only adds tags, fields or prompts is in use at once; any other waits for the person to choose it. When a block needs a tag or field the schema lacks, add it.',
+      'A schema is never changed; a new one is written with it as its parent. When a block needs a tag or field the schema lacks, add it with add_to_schema: send only what is new, and the planner writes the schema in use with it added, in use at once. define_schema writes a whole schema, every tag and prompt it has; it lists in removes anything of its parent it leaves out, and it waits for the person to choose it. withdraw_schema takes back a schema you wrote that is waiting.',
     ],
   },
   {

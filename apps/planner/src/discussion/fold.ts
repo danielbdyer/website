@@ -21,6 +21,7 @@ import type {
 export const DISCUSSION_EVENT_KINDS = [
   'schema.defined',
   'schema.chosen',
+  'schema.withdrawn',
   'discussion.opened',
   'discussion.commented',
   'discussion.decided',
@@ -44,11 +45,14 @@ export const schemaInUse = (state: DiscussionState): Schema =>
   (state.inUse === null ? undefined : findSchema(state, state.inUse)) ?? STARTER_SCHEMA;
 
 /** Returns the newest schema defined since the one in use, if any: a schema the person has not yet
- *  chosen or passed over. */
+ *  chosen or passed over, and that nobody withdrew. */
 export const proposedSchema = (state: DiscussionState): DefinedSchema | undefined => {
   const inUse = state.inUse === null ? undefined : state.schemas[state.inUse];
   return Object.values(state.schemas)
-    .filter((schema) => schema.id !== inUse?.id && schema.at > (inUse?.at ?? ''))
+    .filter(
+      (schema) =>
+        schema.id !== inUse?.id && schema.at > (inUse?.at ?? '') && schema.withdrawn === undefined,
+    )
     .toSorted((a, b) => a.at.localeCompare(b.at))
     .at(-1);
 };
@@ -118,6 +122,31 @@ export const discussedBlocks = (state: DiscussionState): ReadonlySet<string> =>
     ),
   );
 
+/** Returns why `actor` can't withdraw a schema, or undefined when it can. The person can withdraw a
+ *  proposal, and an agent one it defined. A schema in use, or one a discussion reads with or another
+ *  schema came from, can't be withdrawn (INV-PLN-023). */
+export const withdrawRefusal = (
+  state: DiscussionState,
+  id: string,
+  actor: string,
+): string | undefined => {
+  const schema = state.schemas[id];
+  if (schema === undefined)
+    return findSchema(state, id) === undefined
+      ? `No schema has id ${id}.`
+      : `${id} is the starter schema.`;
+  if (schema.withdrawn !== undefined) return `Schema ${id} was withdrawn already.`;
+  if (schemaInUse(state).id === id) return `Schema ${id} is the schema in use.`;
+  if (!actor.startsWith('author:') && schema.by !== actor)
+    return `Schema ${id} was defined by ${schema.by}. Only it or the person can withdraw it.`;
+  const reading = Object.values(state.discussions).find((one) => one.schema === id);
+  if (reading !== undefined) return `Discussion ${String(reading.number)} reads with schema ${id}.`;
+  const child = Object.values(state.schemas).find(
+    (one) => one.parent === id && one.withdrawn === undefined,
+  );
+  return child === undefined ? undefined : `Schema ${child.id} came from schema ${id}.`;
+};
+
 const activityOf = (event: DiscussionEvent): Activity => ({ by: event.actor, at: event.at });
 
 const updateDiscussion = (
@@ -161,7 +190,18 @@ export const foldDiscussion = (state: DiscussionState, event: DiscussionEvent): 
     }
     case 'schema.chosen': {
       const id = event.payload.schema;
-      return findSchema(state, id) === undefined ? state : { ...state, inUse: id };
+      const isWithdrawn = state.schemas[id]?.withdrawn !== undefined;
+      return findSchema(state, id) === undefined || isWithdrawn ? state : { ...state, inUse: id };
+    }
+    case 'schema.withdrawn': {
+      const id = event.payload.schema;
+      const schema = state.schemas[id];
+      if (schema === undefined || withdrawRefusal(state, id, event.actor) !== undefined)
+        return state;
+      return {
+        ...state,
+        schemas: { ...state.schemas, [id]: { ...schema, withdrawn: activityOf(event) } },
+      };
     }
     case 'discussion.opened': {
       const { discussion: id, schema, anchors, comment } = event.payload;

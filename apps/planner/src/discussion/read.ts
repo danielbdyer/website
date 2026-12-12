@@ -7,32 +7,53 @@ import { everyBlock, parseDocument, plainText } from '../agent/blocks';
 import { REFERENCE_LINE } from '../outline/place';
 import type { Provenance } from '../fabric/provenance';
 import { fail } from './check';
-import { discussedBlocks, findSchema, latestDecision, packetsOf, schemaInUse } from './fold';
+import {
+  discussedBlocks,
+  findSchema,
+  latestDecision,
+  packetsOf,
+  proposedSchema,
+  schemaInUse,
+} from './fold';
 import { drawPacket, renderPacket, type KnownName, type Part } from './packet';
 import { describeTags, fillTemplate, promptValues, variablesIn } from './prompts';
 import { FADE_DAYS, isFaded, isWaiting, lastActivity } from './review';
 import { STARTER_SCHEMA } from './starter';
-import type { Comment, Discussion, DiscussionState, Schema, Suggestion } from './types';
+import type {
+  Comment,
+  DefinedSchema,
+  Discussion,
+  DiscussionState,
+  Schema,
+  Suggestion,
+} from './types';
 
 const MAX_DISCUSSIONS = 20;
 const MAX_NEW_BLOCKS = 20;
 
 const dayOf = (at: string): string => at.slice(0, 10);
 
+/** Describes each prompt: its name, its description, the variables it uses, and its template in
+ *  full, indented. */
 const describePrompts = (schema: Schema): readonly string[] =>
-  schema.prompts.map(
-    (prompt) =>
-      `${prompt.name}: ${prompt.description} Variables: ${[...new Set(variablesIn(prompt.template))].join(', ') || 'none'}.`,
-  );
+  schema.prompts.flatMap((prompt) => [
+    `${prompt.name}: ${prompt.description} Variables: ${[...new Set(variablesIn(prompt.template))].join(', ') || 'none'}.`,
+    '  Template:',
+    ...prompt.template.split('\n').map((line) => `    ${line}`),
+  ]);
+
+/** Says whether the person has yet to choose a schema, for the list of other schemas. */
+const describeWaiting = (state: DiscussionState, schema: DefinedSchema): string =>
+  proposedSchema(state)?.id === schema.id ? ' Waiting for the person to choose it.' : '';
 
 const describeOtherSchemas = (state: DiscussionState, inUse: Schema): readonly string[] => {
   const others = [
     ...(inUse.id === STARTER_SCHEMA.id ? [] : [`${STARTER_SCHEMA.id}: the starter schema.`]),
     ...Object.values(state.schemas).flatMap((schema) =>
-      schema.id === inUse.id
+      schema.id === inUse.id || schema.withdrawn !== undefined
         ? []
         : [
-            `${schema.id}, from ${schema.parent ?? 'nothing'}, defined by ${schema.by} on ${dayOf(schema.at)}: ${schema.note}`,
+            `${schema.id}, from ${schema.parent ?? 'nothing'}, defined by ${schema.by} on ${dayOf(schema.at)}: ${schema.note}${describeWaiting(state, schema)}`,
           ],
     ),
   ];

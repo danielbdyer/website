@@ -41,6 +41,22 @@ export const schemaShape = z.object({
   prompts: z.array(promptShape).readonly(),
 });
 
+/** What `add_to_schema` takes for a tag: a new tag with its fields, or the name of a tag the schema
+ *  has with only its new fields. */
+export const tagAdditionShape = z.object({
+  name,
+  /** Needed for a new tag. For a tag the schema has, leave it out or give it as it is. */
+  description: z.string().optional(),
+  fields: z.array(fieldShape).readonly(),
+});
+
+/** What a schema leaves out of its parent on purpose: tags, fields as Tag.field, and prompts. */
+export const removalsShape = z.object({
+  tags: z.array(name).readonly().optional(),
+  fields: z.array(z.string().min(1)).readonly().optional(),
+  prompts: z.array(name).readonly().optional(),
+});
+
 export const anchorShape = z.object({
   block: z.string().min(1),
   /** The block's text when the discussion was opened. */
@@ -78,6 +94,8 @@ export type Field = z.infer<typeof fieldShape>;
 export type Tag = z.infer<typeof tagShape>;
 export type Prompt = z.infer<typeof promptShape>;
 export type Schema = z.infer<typeof schemaShape>;
+export type TagAddition = z.infer<typeof tagAdditionShape>;
+export type Removals = z.infer<typeof removalsShape>;
 export type Anchor = z.infer<typeof anchorShape>;
 export type FieldValue = z.infer<typeof fieldValue>;
 export type Suggestion = z.infer<typeof suggestionShape>;
@@ -89,7 +107,19 @@ export interface Activity {
   readonly at: string;
 }
 
-export type DefinedSchema = Schema & Activity;
+export type DefinedSchema = Schema &
+  Activity & {
+    /** Who withdrew it, and when, if it was withdrawn (`schema.withdrawn`). */
+    readonly withdrawn?: Activity | undefined;
+  };
+
+/** What an agent adds to a schema with `add_to_schema`. */
+export interface SchemaAdditions {
+  readonly id: string;
+  readonly note: string;
+  readonly tags: readonly TagAddition[];
+  readonly prompts: readonly Prompt[];
+}
 
 export type Comment = NewComment & Activity;
 

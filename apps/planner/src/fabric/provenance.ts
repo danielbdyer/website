@@ -47,6 +47,7 @@ const idsChangedBy = (event: PlannerEvent): readonly string[] => {
     case 'planner.drafted':
     case 'schema.defined':
     case 'schema.chosen':
+    case 'schema.withdrawn':
     case 'discussion.opened':
     case 'discussion.commented':
     case 'discussion.decided':

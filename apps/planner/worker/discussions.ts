@@ -8,7 +8,13 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { DiscussionChange, DiscussionView } from '../src/discussion/changes';
 import { PACKET } from '../src/discussion/packet';
-import { fieldValue, promptShape, tagShape } from '../src/discussion/types';
+import {
+  fieldValue,
+  promptShape,
+  removalsShape,
+  tagAdditionShape,
+  tagShape,
+} from '../src/discussion/types';
 import type { PlannerRoom } from './room';
 
 type Room = DurableObjectStub<PlannerRoom>;
@@ -119,7 +125,7 @@ const registerReadTools = (server: McpServer, room: Room) => {
     {
       title: 'Read schema',
       description:
-        'Shows the schema in use, each tag with its fields and each prompt with the variables it uses. Also lists the other schemas.',
+        'Shows the schema in use: each tag with its fields, and each prompt with the variables it uses and its template in full. Also lists the other schemas, and which one is waiting for the person to choose it.',
       annotations: READ_ONLY,
     },
     () => read({ kind: 'schema' }),
@@ -255,25 +261,92 @@ const registerWriteTools = (server: McpServer, room: Room) => {
         name,
       ),
   );
+};
+
+const registerAddTool = (server: McpServer, room: Room) => {
+  const discuss = discussIn(room);
   server.registerTool(
-    'define_schema',
+    'add_to_schema',
     {
-      title: 'Define schema',
+      title: 'Add to schema',
       description:
-        'Define a new schema: tags with fields, and prompts. A schema is never changed: define a new one with the current one as its parent. A schema that keeps every tag, field and prompt of the one in use and adds tags, fields or prompts is in use at once. Any other change is a proposal, used once the person chooses it.',
+        'Add tags, fields or prompts to the schema in use. Send only what is new: new tags with their fields, a tag the schema has with only its new fields, and new prompts. The planner writes the schema in use with them added, as a new schema that is in use at once.',
       inputSchema: {
-        id: z.string().min(1).describe('A new id, such as v1.'),
-        parent: z.string().nullable().describe('The id of the schema this one changes, or null.'),
-        note: z.string().describe('What changed from the parent, and why.'),
-        tags: z.array(tagShape),
-        prompts: z.array(promptShape),
+        id: z.string().min(1).describe('A new id for the schema, such as v3.'),
+        note: z.string().describe('What you add, and why.'),
+        tags: z
+          .array(tagAdditionShape)
+          .optional()
+          .describe(
+            'New tags, each with a description and its fields. For a tag the schema has, its name and only its new fields.',
+          ),
+        prompts: z.array(promptShape).optional().describe('New prompts.'),
+        parent: z
+          .string()
+          .optional()
+          .describe(
+            'The schema to add to. Default: the schema in use. Added to any other, the new schema waits for the person to choose it.',
+          ),
         reason,
         agent,
       },
       annotations: WRITE,
     },
-    ({ reason: why, agent: name, ...schema }) =>
-      discuss({ kind: 'define-schema', schema }, why, name),
+    ({ id, note, tags, prompts, parent: base, reason: why, agent: name }) =>
+      discuss(
+        {
+          kind: 'add-to-schema',
+          parent: base,
+          additions: { id, note, tags: tags ?? [], prompts: prompts ?? [] },
+        },
+        why,
+        name,
+      ),
+  );
+};
+
+const registerSchemaTools = (server: McpServer, room: Room) => {
+  const discuss = discussIn(room);
+  server.registerTool(
+    'define_schema',
+    {
+      title: 'Define schema',
+      description:
+        'Write a whole new schema: every tag with its fields, and every prompt. To add to the schema in use, call add_to_schema instead. A schema is never changed: write a new one with the current one as its parent. A new schema that leaves out something of its parent must list it in removes. A schema that changes or removes anything waits for the person to choose it.',
+      inputSchema: {
+        id: z.string().min(1).describe('A new id, such as v1.'),
+        parent: z.string().nullable().describe('The id of the schema this one changes, or null.'),
+        note: z.string().describe('What changed from the parent, and why.'),
+        tags: z
+          .array(tagShape)
+          .describe(
+            'Every tag of the new schema: the tags of the parent it keeps, as they are or changed, and any new ones.',
+          ),
+        prompts: z.array(promptShape).describe('Every prompt of the new schema.'),
+        removes: removalsShape
+          .optional()
+          .describe(
+            'What the new schema leaves out of its parent on purpose: tag names, fields as Tag.field, and prompt names.',
+          ),
+        reason,
+        agent,
+      },
+      annotations: WRITE,
+    },
+    ({ reason: why, agent: name, removes, ...schema }) =>
+      discuss({ kind: 'define-schema', schema, removes }, why, name),
+  );
+  server.registerTool(
+    'withdraw_schema',
+    {
+      title: 'Withdraw schema',
+      description:
+        'Take back a schema you defined that is waiting for the person to choose it, such as one written by mistake. A schema in use, or one a discussion reads with or another schema came from, can’t be withdrawn.',
+      inputSchema: { schema: z.string().min(1).describe('The schema’s id.'), reason, agent },
+      annotations: WRITE,
+    },
+    ({ schema, reason: why, agent: name }) =>
+      discuss({ kind: 'withdraw-schema', schema }, why, name),
   );
 };
 
@@ -322,5 +395,7 @@ const registerTreeTool = (server: McpServer, room: Room) => {
 export const registerDiscussionTools = (server: McpServer, room: Room): void => {
   registerReadTools(server, room);
   registerWriteTools(server, room);
+  registerAddTool(server, room);
+  registerSchemaTools(server, room);
   registerTreeTool(server, room);
 };

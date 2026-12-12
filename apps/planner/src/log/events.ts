@@ -65,6 +65,11 @@ const plannerUnion = z.discriminatedUnion('kind', [
     kind: z.literal('schema.chosen'),
     payload: z.object({ schema: z.string().min(1) }),
   }),
+  /** A proposal taken back by the agent that defined it, or set aside by the person. */
+  eventEnvelope.extend({
+    kind: z.literal('schema.withdrawn'),
+    payload: z.object({ schema: z.string().min(1) }),
+  }),
   /** A discussion about one or more blocks, with its first comment. */
   eventEnvelope.extend({
     kind: z.literal('discussion.opened'),
@@ -198,6 +203,12 @@ export const schemaDefinedEvent = (who: Attribution, at: string, schema: Schema)
 export const schemaChosenEvent = (who: Attribution, at: string, schema: string): NewEvent => ({
   ...envelope(who, at),
   kind: 'schema.chosen',
+  payload: { schema },
+});
+
+export const schemaWithdrawnEvent = (who: Attribution, at: string, schema: string): NewEvent => ({
+  ...envelope(who, at),
+  kind: 'schema.withdrawn',
   payload: { schema },
 });
 
