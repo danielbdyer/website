@@ -6,7 +6,8 @@ import { discussionDecidedEvent, discussionOpenedEvent } from '../log/events';
 import { applyDiscussionChange } from './changes';
 import { discussionComment, discussionOpening, type SuggestionInput } from './check';
 import { AGENT, december, newId, PERSON, planner } from './fixtures';
-import { EMPTY_DISCUSSIONS, suggestionsOf, withDiscussionEvents } from './fold';
+import { acceptedEntities } from './entities';
+import { EMPTY_DISCUSSIONS, withDiscussionEvents } from './fold';
 import { linksIn } from './links';
 import { nameKey } from './packet';
 import type { DiscussionState, Link, NewComment } from './types';
@@ -119,7 +120,7 @@ describe('a link field', () => {
 
   it('links to what the person has by its id, even beside an update with the same name', () => {
     const state = acceptedWalks();
-    const accepted = suggestionsOf(Object.values(state.discussions)[0] ?? { comments: [] })[0]?.id;
+    const accepted = acceptedEntities(state).find(({ name }) => name === 'Walks')?.suggestion.id;
     const { comment } = open([thread('walks'), thread('Work', ['Walks'])], state);
     expect(feedsOf(comment, 'Work')).toEqual([{ id: accepted, name: 'Walks' }]);
   });
