@@ -134,7 +134,7 @@ describe('findRelated', () => {
     );
   });
 
-  it('for any planner, lists at most eight, most shared first, each sharing a word and none left out', () => {
+  it('for any planner, lists eight or the limit given, most shared first, each sharing a word and none left out', () => {
     const word = fc.constantFrom('morning', 'ritual', 'walk', 'design', 'cello', 'jaw', 'water');
     const text = fc.array(word, { minLength: 1, maxLength: 4 }).map((words) => words.join(' '));
     const blocks = fc.array(text, { minLength: 1, maxLength: 20 });
@@ -143,6 +143,10 @@ describe('findRelated', () => {
         const doc = plannerWith(texts.map((one, index) => block(`b${index}`, one)));
         const related = findRelated(doc, EMPTY_DISCUSSIONS, { block: 'b0', text: query });
         expect(related.length).toBeLessThanOrEqual(RELATED.most);
+        const longer = findRelated(doc, EMPTY_DISCUSSIONS, { block: 'b0', text: query, limit: 20 });
+        expect(longer.length).toBeLessThanOrEqual(20);
+        expect(longer.slice(0, related.length)).toEqual(related);
+        if (related.length < RELATED.most) expect(longer).toEqual(related);
         expect(related.every(({ shared }) => shared.length > 0)).toBe(true);
         expect(related.every(({ line }) => !line.startsWith('block b0,'))).toBe(true);
         expect(related.map(({ score }) => score)).toEqual(

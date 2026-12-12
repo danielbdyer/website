@@ -248,7 +248,7 @@ const exerciseTools = async (base, token, device) => {
   check('instructions do not mention the user', !/danny/i.test(init.result?.instructions ?? ''));
   const list = await mcpRequest(base, token, 2, 'tools/list');
   const names = (list.result?.tools ?? []).map((tool) => tool.name);
-  check('tools/list returns 25 tools', names.length === 25, names.join(', '));
+  check('tools/list returns 26 tools', names.length === 26, names.join(', '));
   const goal = await callTool(base, token, 3, 'add_goal', {
     page: 'Health',
     name: 'Rest',
@@ -465,6 +465,14 @@ const exerciseTrees = async (base, token, device) => {
     'read_trees shows the accepted point under Mom, on a page named for her',
     trees.startsWith('## Mom #person') && trees.includes('\n- Walks by the water'),
     trees,
+  );
+  const under = await callTool(base, token, 35, 'query_points', { under: 'Mom' });
+  check(
+    'query_points lists the point under Mom, with what it sits under',
+    under.startsWith('1 point match') &&
+      under.includes('- Walks by the water (id ') &&
+      under.includes('  Under: Mom'),
+    under,
   );
   const moved = await callTool(base, token, 33, 'propose_tree', {
     discussion: 2,

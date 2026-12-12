@@ -8,6 +8,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { DiscussionChange, DiscussionView } from '../src/discussion/changes';
 import { PACKET } from '../src/discussion/packet';
+import { QUERY } from '../src/discussion/query';
+import { RELATED } from '../src/discussion/related';
 import {
   inputValue,
   promptShape,
@@ -156,25 +158,6 @@ const registerReadTools = (server: McpServer, room: Room) => {
     (request) => read({ kind: 'prompt', request }),
   );
   server.registerTool(
-    'find_related',
-    {
-      title: 'Find related',
-      description:
-        'Blocks, goals and suggestions the person accepted that share words with a block or with any text you give, most first, at most eight. A word counts for more the fewer texts hold it. Call it as often as you need while you write, such as with a suggestion’s values, to find what it links to.',
-      inputSchema: {
-        block: z
-          .string()
-          .optional()
-          .describe(
-            'Block id. Its text is used. The list leaves out this block and the blocks under it.',
-          ),
-        text: z.string().optional().describe('Any text, such as a suggestion’s values.'),
-      },
-      annotations: READ_ONLY,
-    },
-    (request) => read({ kind: 'related', request }),
-  );
-  server.registerTool(
     'read_discussions',
     {
       title: 'Read discussions',
@@ -194,6 +177,91 @@ const registerReadTools = (server: McpServer, room: Room) => {
       annotations: READ_ONLY,
     },
     () => read({ kind: 'trees' }),
+  );
+};
+
+const fieldCondition = z.object({
+  field: z.string().describe('The field’s name.'),
+  is: z
+    .union([z.string(), z.number()])
+    .optional()
+    .describe('The value. For a link field, the name or id of what it links to.'),
+  has: z.string().optional().describe('Words the value holds.'),
+  from: z
+    .union([z.string(), z.number()])
+    .optional()
+    .describe('The first date (yyyy-mm-dd), month (yyyy-mm) or number the value may be.'),
+  to: z
+    .union([z.string(), z.number()])
+    .optional()
+    .describe('The last date, month or number the value may be. A month takes in all its days.'),
+});
+
+/** Registers the tools that answer questions about what the person has. */
+const registerFindTools = (server: McpServer, room: Room) => {
+  server.registerTool(
+    'find_related',
+    {
+      title: 'Find related',
+      description:
+        'Blocks, goals and suggestions the person accepted that share words with a block or with any text you give, most first: eight, or as many as you give in limit, at most thirty. A word counts for more the fewer texts hold it. Call it as often as you need while you write, such as with a suggestion’s values, to find what it links to.',
+      inputSchema: {
+        block: z
+          .string()
+          .optional()
+          .describe(
+            'Block id. Its text is used. The list leaves out this block and the blocks under it.',
+          ),
+        text: z.string().optional().describe('Any text, such as a suggestion’s values.'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(RELATED.limit)
+          .optional()
+          .describe('How many to list. Default: eight.'),
+      },
+      annotations: READ_ONLY,
+    },
+    (request) => runRoomCall(() => room.readDiscussions({ kind: 'related', request })),
+  );
+  server.registerTool(
+    'query_points',
+    {
+      title: 'Query points',
+      description:
+        'Lists the points the person has that meet every condition you give: a tag, field values, what they link to, and the point they sit under. With no conditions, lists every point. Each point shows its tag and id, the points above it, its values, the points it links to, the points that link to it, and names in its text fields that look meant as links but match nothing. To ask which points of one tag feed points of another, query the first tag and read each point’s links.',
+      inputSchema: {
+        tag: z.string().optional().describe('Only points of this tag.'),
+        where: z
+          .array(fieldCondition)
+          .optional()
+          .describe('Conditions on field values, each of which a point must meet.'),
+        links_to: z
+          .string()
+          .optional()
+          .describe('Only points that link to this point or goal, by name, "Name #Tag" or id.'),
+        under: z
+          .string()
+          .optional()
+          .describe('Only points under this point, at any depth, by name, "Name #Tag" or id.'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(QUERY.limit)
+          .optional()
+          .describe(`How many to list. Default: ${String(QUERY.most)}.`),
+      },
+      annotations: READ_ONLY,
+    },
+    ({ tag, where, links_to: linksTo, under, limit }) =>
+      runRoomCall(() =>
+        room.readDiscussions({
+          kind: 'query',
+          request: { tag, where, linksTo, under, limit },
+        }),
+      ),
   );
 };
 
@@ -394,6 +462,7 @@ const registerTreeTool = (server: McpServer, room: Room) => {
 
 export const registerDiscussionTools = (server: McpServer, room: Room): void => {
   registerReadTools(server, room);
+  registerFindTools(server, room);
   registerWriteTools(server, room);
   registerAddTool(server, room);
   registerSchemaTools(server, room);

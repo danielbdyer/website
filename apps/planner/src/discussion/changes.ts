@@ -39,6 +39,7 @@ import {
 import { additionsOf, addToSchema, proposalReason } from './growth';
 import { linkablesOf, newLinkables } from './links';
 import { drawPacket, goalNames, knownNames, renderPacket } from './packet';
+import { renderQuery, type QueryRequest } from './query';
 import { renderRelatedView, type RelatedRequest } from './related';
 import { renderTrees, treeComments, type PointInput } from './tree';
 import type {
@@ -83,7 +84,8 @@ export type DiscussionView =
   | { readonly kind: 'new-blocks' }
   | { readonly kind: 'prompt'; readonly request: PromptRequest }
   | { readonly kind: 'related'; readonly request: RelatedRequest }
-  | { readonly kind: 'trees' };
+  | { readonly kind: 'trees' }
+  | { readonly kind: 'query'; readonly request: QueryRequest };
 
 export interface ChangeResult {
   /** In the order they are appended. */
@@ -376,6 +378,9 @@ export const renderDiscussionView = (
     }
     case 'trees': {
       return renderTrees(state);
+    }
+    case 'query': {
+      return renderQuery(document, state, view.request);
     }
   }
 };

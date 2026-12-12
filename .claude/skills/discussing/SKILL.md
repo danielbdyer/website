@@ -23,7 +23,7 @@ When a block needs a tag or a field the schema in use lacks, add it first. Call 
 
 Open at most three discussions in one pass. The review panel shows him at most three at a time, so more would only wait. Pass over blocks that are only errands (buy milk), unless there is more in them than the task.
 
-`query_points` answers questions about what Danny has: the points of a tag, those whose values match (a value, words in it, a range of dates or numbers), those that link to a point, or those in a tree. Each point shows its parents, values, links and the points that link to it, and any names in its text fields that match nothing.
+`query_points` answers questions about what Danny has: the points of a tag, those whose values match (a value, words in it, a range of dates, months or numbers), those that link to a point, or those under a point. Each point shows its parents, values, links and the points that link to it, and the names in its text fields that look meant as links but match nothing. To ask which points of one tag feed points of another, query the first tag and read each point's links.
 
 `read_retrievals` shows how Danny used what the planner showed him: how often he opened a search result, R(t) by week, and how many of the discussions the panel showed he answered. Read it before a pass. If he answers few of them, open fewer.
 

@@ -208,9 +208,10 @@ interface NamedPart {
   readonly name: string | undefined;
 }
 
-/** Splits a value into names: at semicolons when it has any, so a name can hold a comma, and
+/** Splits a text value into names: at semicolons when it has any, so a name can hold a comma, and
  *  otherwise at commas. */
-const namesIn = (text: string): readonly string[] => text.split(text.includes(';') ? ';' : ',');
+export const namesInText = (text: string): readonly string[] =>
+  text.split(text.includes(';') ? ';' : ',');
 
 /** Returns the names a text links to with [[Name]], as in Tana. */
 export const bracketNames = (text: string): readonly string[] =>
@@ -247,7 +248,7 @@ const linksOf = (
   known: readonly KnownName[],
 ): readonly LinkTarget[] => {
   const bracketed = bracketNames(text);
-  const names = bracketed.length > 0 || isName ? bracketed : namesIn(text);
+  const names = bracketed.length > 0 || isName ? bracketed : namesInText(text);
   return names.flatMap((name) => {
     const target = targetOf(name, self, parts, known);
     return target === undefined ? [] : [target];
