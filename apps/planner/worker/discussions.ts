@@ -8,7 +8,15 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { DiscussionChange, DiscussionView } from '../src/discussion/changes';
 import { PACKET } from '../src/discussion/packet';
-import { fieldValue, promptShape, tagShape } from '../src/discussion/types';
+import { QUERY } from '../src/discussion/query';
+import { RELATED } from '../src/discussion/related';
+import {
+  inputValue,
+  promptShape,
+  removalsShape,
+  tagAdditionShape,
+  tagShape,
+} from '../src/discussion/types';
 import type { PlannerRoom } from './room';
 
 type Room = DurableObjectStub<PlannerRoom>;
@@ -27,10 +35,10 @@ const tag = z
   .optional()
   .describe('A tag in the discussion’s schema. Leave it out for a plain point: words with no tag.');
 const values = z
-  .record(z.string(), fieldValue)
+  .record(z.string(), inputValue)
   .optional()
   .describe(
-    'Field values by field name. A plain point has one value, text: its words. A date is yyyy-mm-dd; a choice is one of its options. To link to another point, an accepted suggestion or a goal, put its name in a text field, or write [[Name]] anywhere in a text value.',
+    'Field values by field name. A plain point has one value, text: its words. A date is yyyy-mm-dd; a choice is one of its options. A link field takes the name of what it links to, or a list of names: another point of this packet or tree, a point the person has, or a goal. Write "Name #Tag" when two points share a name, or give the id. The planner keeps each link by id and refuses a name that matches nothing. A text field can also link by name: names separated by commas, or [[Name]] anywhere in it.',
   );
 const quotes = z
   .record(z.string(), z.string())
@@ -119,7 +127,7 @@ const registerReadTools = (server: McpServer, room: Room) => {
     {
       title: 'Read schema',
       description:
-        'Shows the schema in use, each tag with its fields and each prompt with the variables it uses. Also lists the other schemas.',
+        'Shows the schema in use: each tag with its fields, and each prompt with the variables it uses and its template in full. Also lists the other schemas, and which one is waiting for the person to choose it.',
       annotations: READ_ONLY,
     },
     () => read({ kind: 'schema' }),
@@ -150,25 +158,6 @@ const registerReadTools = (server: McpServer, room: Room) => {
     (request) => read({ kind: 'prompt', request }),
   );
   server.registerTool(
-    'find_related',
-    {
-      title: 'Find related',
-      description:
-        'Blocks, goals and suggestions the person accepted that share words with a block or with any text you give, most first, at most eight. A word counts for more the fewer texts hold it. Call it as often as you need while you write, such as with a suggestion’s values, to find what it links to.',
-      inputSchema: {
-        block: z
-          .string()
-          .optional()
-          .describe(
-            'Block id. Its text is used. The list leaves out this block and the blocks under it.',
-          ),
-        text: z.string().optional().describe('Any text, such as a suggestion’s values.'),
-      },
-      annotations: READ_ONLY,
-    },
-    (request) => read({ kind: 'related', request }),
-  );
-  server.registerTool(
     'read_discussions',
     {
       title: 'Read discussions',
@@ -188,6 +177,91 @@ const registerReadTools = (server: McpServer, room: Room) => {
       annotations: READ_ONLY,
     },
     () => read({ kind: 'trees' }),
+  );
+};
+
+const fieldCondition = z.object({
+  field: z.string().describe('The field’s name.'),
+  is: z
+    .union([z.string(), z.number()])
+    .optional()
+    .describe('The value. For a link field, the name or id of what it links to.'),
+  has: z.string().optional().describe('Words the value holds.'),
+  from: z
+    .union([z.string(), z.number()])
+    .optional()
+    .describe('The first date (yyyy-mm-dd), month (yyyy-mm) or number the value may be.'),
+  to: z
+    .union([z.string(), z.number()])
+    .optional()
+    .describe('The last date, month or number the value may be. A month takes in all its days.'),
+});
+
+/** Registers the tools that answer questions about what the person has. */
+const registerFindTools = (server: McpServer, room: Room) => {
+  server.registerTool(
+    'find_related',
+    {
+      title: 'Find related',
+      description:
+        'Blocks, goals and suggestions the person accepted that share words with a block or with any text you give, most first: eight, or as many as you give in limit, at most thirty. A word counts for more the fewer texts hold it. Call it as often as you need while you write, such as with a suggestion’s values, to find what it links to.',
+      inputSchema: {
+        block: z
+          .string()
+          .optional()
+          .describe(
+            'Block id. Its text is used. The list leaves out this block and the blocks under it.',
+          ),
+        text: z.string().optional().describe('Any text, such as a suggestion’s values.'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(RELATED.limit)
+          .optional()
+          .describe('How many to list. Default: eight.'),
+      },
+      annotations: READ_ONLY,
+    },
+    (request) => runRoomCall(() => room.readDiscussions({ kind: 'related', request })),
+  );
+  server.registerTool(
+    'query_points',
+    {
+      title: 'Query points',
+      description:
+        'Lists the points the person has that meet every condition you give: a tag, field values, what they link to, and the point they sit under. With no conditions, lists every point. Each point shows its tag and id, the points above it, its values, the points it links to, the points that link to it, and names in its text fields that look meant as links but match nothing. To ask which points of one tag feed points of another, query the first tag and read each point’s links.',
+      inputSchema: {
+        tag: z.string().optional().describe('Only points of this tag.'),
+        where: z
+          .array(fieldCondition)
+          .optional()
+          .describe('Conditions on field values, each of which a point must meet.'),
+        links_to: z
+          .string()
+          .optional()
+          .describe('Only points that link to this point or goal, by name, "Name #Tag" or id.'),
+        under: z
+          .string()
+          .optional()
+          .describe('Only points under this point, at any depth, by name, "Name #Tag" or id.'),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(QUERY.limit)
+          .optional()
+          .describe(`How many to list. Default: ${String(QUERY.most)}.`),
+      },
+      annotations: READ_ONLY,
+    },
+    ({ tag, where, links_to: linksTo, under, limit }) =>
+      runRoomCall(() =>
+        room.readDiscussions({
+          kind: 'query',
+          request: { tag, where, linksTo, under, limit },
+        }),
+      ),
   );
 };
 
@@ -255,25 +329,92 @@ const registerWriteTools = (server: McpServer, room: Room) => {
         name,
       ),
   );
+};
+
+const registerAddTool = (server: McpServer, room: Room) => {
+  const discuss = discussIn(room);
   server.registerTool(
-    'define_schema',
+    'add_to_schema',
     {
-      title: 'Define schema',
+      title: 'Add to schema',
       description:
-        'Define a new schema: tags with fields, and prompts. A schema is never changed: define a new one with the current one as its parent. A schema that keeps every tag, field and prompt of the one in use and adds tags, fields or prompts is in use at once. Any other change is a proposal, used once the person chooses it.',
+        'Add tags, fields or prompts to the schema in use. Send only what is new: new tags with their fields, a tag the schema has with only its new fields, and new prompts. The planner writes the schema in use with them added, as a new schema that is in use at once.',
       inputSchema: {
-        id: z.string().min(1).describe('A new id, such as v1.'),
-        parent: z.string().nullable().describe('The id of the schema this one changes, or null.'),
-        note: z.string().describe('What changed from the parent, and why.'),
-        tags: z.array(tagShape),
-        prompts: z.array(promptShape),
+        id: z.string().min(1).describe('A new id for the schema, such as v3.'),
+        note: z.string().describe('What you add, and why.'),
+        tags: z
+          .array(tagAdditionShape)
+          .optional()
+          .describe(
+            'New tags, each with a description and its fields. For a tag the schema has, its name and only its new fields.',
+          ),
+        prompts: z.array(promptShape).optional().describe('New prompts.'),
+        parent: z
+          .string()
+          .optional()
+          .describe(
+            'The schema to add to. Default: the schema in use. Added to any other, the new schema waits for the person to choose it.',
+          ),
         reason,
         agent,
       },
       annotations: WRITE,
     },
-    ({ reason: why, agent: name, ...schema }) =>
-      discuss({ kind: 'define-schema', schema }, why, name),
+    ({ id, note, tags, prompts, parent: base, reason: why, agent: name }) =>
+      discuss(
+        {
+          kind: 'add-to-schema',
+          parent: base,
+          additions: { id, note, tags: tags ?? [], prompts: prompts ?? [] },
+        },
+        why,
+        name,
+      ),
+  );
+};
+
+const registerSchemaTools = (server: McpServer, room: Room) => {
+  const discuss = discussIn(room);
+  server.registerTool(
+    'define_schema',
+    {
+      title: 'Define schema',
+      description:
+        'Write a whole new schema: every tag with its fields, and every prompt. To add to the schema in use, call add_to_schema instead. A schema is never changed: write a new one with the current one as its parent. A new schema that leaves out something of its parent must list it in removes. A schema that changes or removes anything waits for the person to choose it.',
+      inputSchema: {
+        id: z.string().min(1).describe('A new id, such as v1.'),
+        parent: z.string().nullable().describe('The id of the schema this one changes, or null.'),
+        note: z.string().describe('What changed from the parent, and why.'),
+        tags: z
+          .array(tagShape)
+          .describe(
+            'Every tag of the new schema: the tags of the parent it keeps, as they are or changed, and any new ones.',
+          ),
+        prompts: z.array(promptShape).describe('Every prompt of the new schema.'),
+        removes: removalsShape
+          .optional()
+          .describe(
+            'What the new schema leaves out of its parent on purpose: tag names, fields as Tag.field, and prompt names.',
+          ),
+        reason,
+        agent,
+      },
+      annotations: WRITE,
+    },
+    ({ reason: why, agent: name, removes, ...schema }) =>
+      discuss({ kind: 'define-schema', schema, removes }, why, name),
+  );
+  server.registerTool(
+    'withdraw_schema',
+    {
+      title: 'Withdraw schema',
+      description:
+        'Take back a schema you defined that is waiting for the person to choose it, such as one written by mistake. A schema in use, or one a discussion reads with or another schema came from, can’t be withdrawn.',
+      inputSchema: { schema: z.string().min(1).describe('The schema’s id.'), reason, agent },
+      annotations: WRITE,
+    },
+    ({ schema, reason: why, agent: name }) =>
+      discuss({ kind: 'withdraw-schema', schema }, why, name),
   );
 };
 
@@ -321,6 +462,9 @@ const registerTreeTool = (server: McpServer, room: Room) => {
 
 export const registerDiscussionTools = (server: McpServer, room: Room): void => {
   registerReadTools(server, room);
+  registerFindTools(server, room);
   registerWriteTools(server, room);
+  registerAddTool(server, room);
+  registerSchemaTools(server, room);
   registerTreeTool(server, room);
 };

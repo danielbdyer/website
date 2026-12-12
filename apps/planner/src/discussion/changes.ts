@@ -8,6 +8,7 @@ import {
   discussionCommentedEvent,
   discussionOpenedEvent,
   schemaDefinedEvent,
+  schemaWithdrawnEvent,
   type Attribution,
   type NewEvent,
 } from '../log/events';
@@ -16,6 +17,7 @@ import {
   discussionComment,
   discussionOpening,
   fail,
+  schemaToReadWith,
   type CommentInput,
   type DiscussionInput,
 } from './check';
@@ -26,12 +28,29 @@ import {
   renderSchema,
   type PromptRequest,
 } from './read';
-import { findDiscussion, findSchema, packetsOf, schemaInUse, withDiscussionEvents } from './fold';
-import { additionsOf, proposalReason } from './growth';
+import {
+  findDiscussion,
+  findSchema,
+  packetsOf,
+  schemaInUse,
+  withDiscussionEvents,
+  withdrawRefusal,
+} from './fold';
+import { additionsOf, addToSchema, proposalReason } from './growth';
+import { linkablesOf, newLinkables } from './links';
 import { drawPacket, goalNames, knownNames, renderPacket } from './packet';
+import { renderQuery, type QueryRequest } from './query';
 import { renderRelatedView, type RelatedRequest } from './related';
 import { renderTrees, treeComments, type PointInput } from './tree';
-import type { Anchor, Discussion, DiscussionState, NewComment, Schema } from './types';
+import type {
+  Anchor,
+  Discussion,
+  DiscussionState,
+  NewComment,
+  Removals,
+  Schema,
+  SchemaAdditions,
+} from './types';
 
 /** A tree an agent proposes: its top points, each with the points under it. */
 export interface TreeInput {
@@ -46,7 +65,18 @@ export type DiscussionChange =
   | { readonly kind: 'open-discussion'; readonly input: DiscussionInput }
   | { readonly kind: 'add-comment'; readonly discussion: string; readonly input: CommentInput }
   | { readonly kind: 'propose-tree'; readonly input: TreeInput }
-  | { readonly kind: 'define-schema'; readonly schema: Schema };
+  | {
+      readonly kind: 'define-schema';
+      readonly schema: Schema;
+      readonly removes?: Removals | undefined;
+    }
+  | {
+      readonly kind: 'add-to-schema';
+      /** The schema to add to. Default: the schema in use. */
+      readonly parent?: string | undefined;
+      readonly additions: SchemaAdditions;
+    }
+  | { readonly kind: 'withdraw-schema'; readonly schema: string };
 
 export type DiscussionView =
   | { readonly kind: 'schema' }
@@ -54,7 +84,8 @@ export type DiscussionView =
   | { readonly kind: 'new-blocks' }
   | { readonly kind: 'prompt'; readonly request: PromptRequest }
   | { readonly kind: 'related'; readonly request: RelatedRequest }
-  | { readonly kind: 'trees' };
+  | { readonly kind: 'trees' }
+  | { readonly kind: 'query'; readonly request: QueryRequest };
 
 export interface ChangeResult {
   /** In the order they are appended. */
@@ -69,7 +100,7 @@ const describeUse = (inUse: Schema, schema: Schema): string => {
   const why = proposalReason(inUse, schema);
   if (why === undefined)
     return `It only adds to ${inUse.id}, the schema in use, so it is in use now. It adds: ${additionsOf(inUse, schema).join(', ')}.`;
-  return `It is a proposal, since ${why}. It is used once the person chooses it in the planner. To add without waiting, keep every tag, field and prompt of ${inUse.id} as it is and name it as the parent.`;
+  return `It is a proposal, since ${why}. It is used once the person chooses it in the planner. To add to ${inUse.id} without waiting, call add_to_schema with only what is new. To take this proposal back, call withdraw_schema.`;
 };
 
 const describeSuggestionIds = (comment: NewComment): string =>
@@ -157,14 +188,34 @@ const treeSchema = (
   input: TreeInput,
   existing: Discussion | undefined,
 ): Schema => {
-  const id = existing?.schema ?? input.schema;
-  if (id === undefined) return schemaInUse(state);
-  return findSchema(state, id) ?? fail(`No schema has id ${id}.`);
+  if (existing === undefined) return schemaToReadWith(state, input.schema);
+  return findSchema(state, existing.schema) ?? fail(`No schema has id ${existing.schema}.`);
 };
 
 /** Returns a count and its word, such as 1 packet or 3 packets. */
 const countOf = (count: number, word: string): string =>
   `${String(count)} ${word}${count === 1 ? '' : 's'}`;
+/** Gives each point of a tree its id before any packet is written, and gives every packet the
+ *  tree's new points, so a link can name a point in another packet of the tree. */
+const withTreeLinks = (
+  document: unknown,
+  state: DiscussionState,
+  schema: Schema,
+  comments: readonly CommentInput[],
+  newId: () => string,
+): readonly CommentInput[] => {
+  const withIds = comments.map((comment) => ({
+    ...comment,
+    suggestions: comment.suggestions.map((point) => ({ ...point, id: point.id ?? newId() })),
+  }));
+  const linkables = newLinkables(
+    schema,
+    withIds.flatMap(({ suggestions }) => suggestions),
+    linkablesOf(state, goalNames(document)),
+  );
+  return withIds.map((comment) => ({ ...comment, linkables }));
+};
+
 /** Writes a tree as one comment for each packet, in a discussion that exists or in a new one. Each
  *  packet is checked against the discussions as the packets before it leave them. */
 const proposeTree = (
@@ -183,7 +234,13 @@ const proposeTree = (
           `No discussion has number or id ${input.discussion}. Read the discussions for their numbers.`,
         ));
   const schema = treeSchema(state, input, existing);
-  const comments = treeComments(document, schema, existing?.anchors ?? [], input.points);
+  const comments = withTreeLinks(
+    document,
+    state,
+    schema,
+    treeComments(document, schema, existing?.anchors ?? [], input.points),
+    newId,
+  );
   const written = comments.reduce<TreeWriting>(
     (done, comment) => {
       const event = packetEvent(
@@ -267,10 +324,29 @@ export const applyDiscussionChange = (
       return proposeTree(document, state, change.input, who, at, newId);
     }
     case 'define-schema': {
-      const schema = checkSchema(state, change.schema);
+      const schema = checkSchema(state, change.schema, change.removes);
       return {
         events: [schemaDefinedEvent(who, at, schema)],
         summary: `Defined schema ${schema.id}. ${describeUse(schemaInUse(state), schema)}`,
+      };
+    }
+    case 'add-to-schema': {
+      const base =
+        change.parent === undefined
+          ? schemaInUse(state)
+          : (findSchema(state, change.parent) ?? fail(`No schema has id ${change.parent}.`));
+      const schema = checkSchema(state, addToSchema(base, change.additions));
+      return {
+        events: [schemaDefinedEvent(who, at, schema)],
+        summary: `Defined schema ${schema.id}, ${base.id} with what you added. ${describeUse(schemaInUse(state), schema)}`,
+      };
+    }
+    case 'withdraw-schema': {
+      const refusal = withdrawRefusal(state, change.schema, who.actor);
+      if (refusal !== undefined) fail(`${refusal} It can't be withdrawn.`);
+      return {
+        events: [schemaWithdrawnEvent(who, at, change.schema)],
+        summary: `Withdrew schema ${change.schema}. It is no longer shown to the person.`,
       };
     }
   }
@@ -302,6 +378,9 @@ export const renderDiscussionView = (
     }
     case 'trees': {
       return renderTrees(state);
+    }
+    case 'query': {
+      return renderQuery(document, state, view.request);
     }
   }
 };

@@ -19,16 +19,18 @@ The planner's MCP server is at `https://planner.danielbdyer.com/mcp`, behind OAu
 4. For a block worth discussing, `fill_prompt` with `suggest` and with `ask`, then follow the filled prompts here, in this session. The `suggest` prompt lists what elsewhere shares words with the block. While you write, call `find_related` as often as you need, with the block, a suggestion's values or any other words, to see the blocks, goals and accepted suggestions it could link to.
 5. `open_discussion`: the block ids, the packet (the suggestions, with their quotes and confidence, and at most one short question as the text), and a `reason`. Give `agent` a name when more than one agent takes part, such as `claude-code` or `coach`. When the points gather several paragraphs, send them as one tree with `propose_tree` instead (below).
 
-When a block needs a tag or a field the schema in use lacks, add it first. Call `define_schema` with the schema in use as `parent`, every one of its tags, fields and prompts as they are, and what you add. An addition is in use at once, and `define_schema` says so (INV-PLN-019). Danny: "If you need more entities or more fields the constant process should be an agent can propose them and add them."
+When a block needs a tag or a field the schema in use lacks, add it first. Call `add_to_schema` with only what is new: new tags with their fields, new fields for a tag the schema has, or new prompts. The planner writes the schema in use with them added. It is in use at once (INV-PLN-019). If you write a schema by mistake that is waiting for Danny, take it back with `withdraw_schema`. Danny: "If you need more entities or more fields the constant process should be an agent can propose them and add them."
 
 Open at most three discussions in one pass. The review panel shows him at most three at a time, so more would only wait. Pass over blocks that are only errands (buy milk), unless there is more in them than the task.
+
+`query_points` answers questions about what Danny has: the points of a tag, those whose values match (a value, words in it, a range of dates, months or numbers), those that link to a point, or those under a point. Each point shows its parents, values, links and the points that link to it, and the names in its text fields that look meant as links but match nothing. To ask which points of one tag feed points of another, query the first tag and read each point's links.
 
 `read_retrievals` shows how Danny used what the planner showed him: how often he opened a search result, R(t) by week, and how many of the discussions the panel showed he answered. Read it before a pass. If he answers few of them, open fewer.
 
 ## What only Danny does
 
 - Deciding on a suggestion: accepted, declined, revised or later. The event schema refuses a decision by an agent (INV-PLN-009).
-- Choosing a schema that changes the one in use. An agent can propose one with `define_schema`, naming the schema it changes as `parent` and saying in `note` what changed and why. It is used once he chooses it in the panel.
+- Choosing a schema that changes the one in use. An agent can propose one with `define_schema`, naming the schema it changes as `parent`, sending every tag, field and prompt the new schema has, listing in `removes` what it leaves out, and saying in `note` what changed and why. It is used once he chooses it in the panel.
 
 ## How to write
 
@@ -45,7 +47,7 @@ Danny reads every comment in his planner. The MCP server's instructions say the 
 - Suggest every entity that carries the block further, not only the one that fits best. A suggestion may leave fields empty when the block doesn't say.
 - When a comment carries suggestions, it is a packet: what crosses from you to Danny, decided by him in one look (`apps/planner/EPIC.md` Phase 4, "Packets"). You send structure; the planner draws it, marks his words, finds the links and shows him the card. You don't write the reading as prose: he found that "super clause heavy". Five rules:
   1. **Quote his words.** For each value that comes from the block, give in `quotes` the words it came from, copied from the block (case and spacing can differ). The planner refuses a quote it can't find in the block.
-  2. **Link by name.** To link a part to another part, to a suggestion he accepted, or to a goal, put that thing's name in one of the part's text fields, as it is named. A part's name is its first text field whose name ends in name, text or title. `find_related` shows what exists. Names separated by commas link to each; when a name holds a comma, separate the names with semicolons.
+  2. **Link by name.** To link a part to another part, to a point he has, or to a goal, give that thing's name as it is named. In a field of kind `link`, give a list of names; the planner keeps each as an id and refuses a name that matches nothing, so read its error and fix the name. Write `Name #Tag` when two points share a name, or give the id, which the error lists. In a text field, names separated by commas link to each, or by semicolons when a name holds a comma, and nothing is refused. A part's name is its first text field whose name ends in name, text or title. `find_related` and `query_points` show what exists.
   3. **Leave guesses unquoted.** A value with no quote is shown as inferred, set apart from his words. Guess only where it carries the block further.
   4. **One short question, or none.** The comment's text is at most one question of twelve words or fewer, for the empty field that would most help the packet connect. Most packets need none.
   5. **Give your confidence.** Each suggestion's `confidence`, from 0 to 1, is how likely you think he is to accept it. `read_retrievals` shows how your confidence has matched his decisions; let it move your numbers.

@@ -84,13 +84,13 @@ describe('prompt templates', () => {
 });
 
 describe('the views', () => {
-  it('shows the schema in use, its prompts’ variables, and no other schemas', () => {
+  it('shows the schema in use, its prompts in full, and no other schemas', () => {
     const text = renderSchema(discussions);
     expect(text).toContain('Schema in use: v0');
     expect(text).toContain('thread: Something ongoing');
     expect(text).toContain('state (one of starting, alive, settling)');
     expect(text).toContain(
-      'ask: Ask one question about a block. Variables: place, block, children, week.',
+      'ask: Ask one question about a block. Variables: place, block, children, week.\n  Template:\n    Block, in {place}:\n    {block}\n',
     );
     expect(text).toContain('# Other schemas\n(none)');
   });

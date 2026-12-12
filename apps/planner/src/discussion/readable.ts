@@ -18,9 +18,11 @@ export const asWords = (name: string): string => {
   return [first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(' ');
 };
 
-/** Returns a value as the person reads it: a date as its day, such as "Monday, December 7, 2026". */
-export const readableValue = (value: FieldValue): string =>
-  typeof value === 'string' && DATE.test(value)
+/** Returns a value as the person reads it: a date as its day, such as "Monday, December 7, 2026",
+ *  and links as their names, separated by semicolons. */
+export const readableValue = (value: FieldValue): string => {
+  if (typeof value === 'object') return value.map(({ name }) => name).join('; ');
+  return typeof value === 'string' && DATE.test(value)
     ? new Date(`${value}T00:00:00Z`).toLocaleDateString('en-US', {
         weekday: 'long',
         month: 'long',
@@ -29,6 +31,7 @@ export const readableValue = (value: FieldValue): string =>
         timeZone: 'UTC',
       })
     : String(value);
+};
 
 /** Returns a suggestion's tag and values on one line, such as
  *  "Encounter · Participants: Mom · Date: Monday, December 7, 2026". A plain point is "Point" and

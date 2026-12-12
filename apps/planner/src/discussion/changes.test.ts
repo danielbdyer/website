@@ -5,7 +5,7 @@ import { parsePlannerEvent } from '../log/events';
 import type { CommentInput } from './check';
 import { applyDiscussionChange, type DiscussionChange } from './changes';
 import { AGENT, december, newId, planner } from './fixtures';
-import { EMPTY_DISCUSSIONS } from './fold';
+import { EMPTY_DISCUSSIONS, withDiscussionEvents } from './fold';
 import { STARTER_SCHEMA } from './starter';
 
 const run = (change: DiscussionChange) =>
@@ -48,8 +48,46 @@ describe('a discussion change', () => {
     });
     expect(events.map(({ kind }) => kind)).toEqual(['schema.defined']);
     expect(summary).toBe(
-      'Defined schema v1. It is a proposal, since it adds nothing to v0, the schema in use. It is used once the person chooses it in the planner. To add without waiting, keep every tag, field and prompt of v0 as it is and name it as the parent.',
+      'Defined schema v1. It is a proposal, since it adds nothing to v0, the schema in use. It is used once the person chooses it in the planner. To add to v0 without waiting, call add_to_schema with only what is new. To take this proposal back, call withdraw_schema.',
     );
+  });
+
+  it('adds only what an agent sends to the schema in use, which is in use at once', () => {
+    const decision = {
+      name: 'decision',
+      description: 'A choice the person is making.',
+      fields: [{ name: 'name', description: 'The choice.', kind: 'text' as const }],
+    };
+    const { events, summary } = run({
+      kind: 'add-to-schema',
+      additions: { id: 'v1', note: 'Adds a decision tag.', tags: [decision], prompts: [] },
+    });
+    const [event] = events;
+    expect(event?.kind === 'schema.defined' ? event.payload.schema.tags : []).toHaveLength(
+      STARTER_SCHEMA.tags.length + 1,
+    );
+    expect(summary).toBe(
+      'Defined schema v1, v0 with what you added. It only adds to v0, the schema in use, so it is in use now. It adds: decision.',
+    );
+  });
+
+  it('withdraws a proposal, and refuses to withdraw the schema in use', () => {
+    const defined = run({
+      kind: 'define-schema',
+      schema: { ...STARTER_SCHEMA, id: 'v1', parent: 'v0', note: 'Rewords.' },
+    }).events;
+    const state = withDiscussionEvents(EMPTY_DISCUSSIONS, defined);
+    const withdraw = (schema: string) =>
+      applyDiscussionChange(
+        planner(),
+        state,
+        { kind: 'withdraw-schema', schema },
+        AGENT,
+        december(11),
+        newId,
+      );
+    expect(withdraw('v1').events.map(({ kind }) => kind)).toEqual(['schema.withdrawn']);
+    expect(() => withdraw('v0')).toThrow(/v0 is the starter schema\. It can't be withdrawn\./);
   });
 
   it('refuses a comment that uses a phrasing the person asked agents not to use', () => {

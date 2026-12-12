@@ -6,6 +6,8 @@
 // end of the children of the point it sits under. It never removes or changes a block (INV-PLN-022).
 // Pure.
 
+import type { PointValue } from '../agent/blocks';
+export type { PointValue } from '../agent/blocks';
 import {
   escapeHtml,
   everyBlock,
@@ -23,9 +25,6 @@ export const POINT_LINE = 'bullet';
 
 /** The type of a line that opens the page where a point lives. */
 export const REFERENCE_LINE = 'reference';
-
-/** A value of a placed point. */
-export type PointValue = string | number;
 
 /** A point to place: its name, its tag, its values other than its name, and where it came from. */
 export interface OutlinePoint {

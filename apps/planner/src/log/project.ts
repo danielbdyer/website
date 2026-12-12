@@ -62,6 +62,7 @@ export const fold = (state: Projection, event: PlannerEvent): Projection => {
     }
     case 'schema.defined':
     case 'schema.chosen':
+    case 'schema.withdrawn':
     case 'discussion.opened':
     case 'discussion.commented':
     case 'discussion.decided': {

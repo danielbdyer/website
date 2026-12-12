@@ -7,7 +7,10 @@
 import { locateBlock, parseDocument, plainText } from '../agent/blocks';
 import { findProsePatterns } from '../agent/prose';
 import type { DiscussionOpening } from '../log/events';
+import { fail } from './fail';
 import { findDiscussion, findSchema, latestDecision, schemaInUse, suggestionsOf } from './fold';
+import { describeLeftOut, leftOutOf, type LeftOut } from './growth';
+import { linkablesOf, newLinkables, openLinkablesIn, withLinks, type Linkable } from './links';
 import { findQuote, goalNames, knownNames, nameKey, PACKET, POINT_TEXT, pointName } from './packet';
 import { PROMPT_VARIABLES, unknownVariables } from './prompts';
 import type {
@@ -15,18 +18,22 @@ import type {
   Discussion,
   DiscussionState,
   Field,
-  FieldValue,
+  InputValue,
   NewComment,
   Prompt,
+  Removals,
   Schema,
   Tag,
 } from './types';
 
 export interface SuggestionInput {
+  /** Its id, when it has one before it is written, as each point of a tree does. */
+  readonly id?: string | undefined;
   readonly block: string;
   /** None for a plain point, whose words are its one value, text. */
   readonly tag?: string | undefined;
-  readonly values: Readonly<Record<string, FieldValue>>;
+  /** A link field's value is a name, or a list of names. */
+  readonly values: Readonly<Record<string, InputValue>>;
   /** The name of the point it sits under, or null to move a point the person has to the top. */
   readonly parent?: string | null | undefined;
   /** For each value that came from the block, the block's words it came from, by field name. */
@@ -41,6 +48,8 @@ export interface CommentInput {
   /** Blocks the suggestions quote besides their own, which the comment brings into its
    *  discussion. */
   readonly quoted?: readonly string[] | undefined;
+  /** Points outside the comment that its links can name, such as the other points of its tree. */
+  readonly linkables?: readonly Linkable[] | undefined;
 }
 
 export interface DiscussionInput extends CommentInput {
@@ -51,10 +60,7 @@ export interface DiscussionInput extends CommentInput {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Throws an error with a message for the agent. */
-export const fail = (message: string): never => {
-  throw new Error(message);
-};
+export { fail } from './fail';
 
 const duplicateOf = (names: readonly string[]): string | undefined =>
   names.find((name, index) => names.indexOf(name) !== index);
@@ -81,14 +87,53 @@ const checkPrompt = (prompt: Prompt) => {
     );
 };
 
-/** Checks a new schema against the schemas that exist, and returns it. */
-export const checkSchema = (state: DiscussionState, schema: Schema): Schema => {
+/** Returns the names in `removes` that are not left out, for an error. */
+const notLeftOut = (left: LeftOut, removes: Removals): readonly string[] => [
+  ...(removes.tags ?? []).filter((name) => !left.tags.includes(name)),
+  ...(removes.fields ?? []).filter((name) => !left.fields.includes(name)),
+  ...(removes.prompts ?? []).filter((name) => !left.prompts.includes(name)),
+];
+
+/** Refuses a schema that leaves out a tag, field or prompt of its parent that `removes` doesn't list,
+ *  or that lists in `removes` something it keeps or its parent doesn't have (INV-PLN-023). */
+const checkRemovals = (parent: Schema, schema: Schema, removes: Removals): void => {
+  const left = leftOutOf(parent, schema);
+  const unlisted = describeLeftOut({
+    tags: left.tags.filter((name) => !(removes.tags ?? []).includes(name)),
+    fields: left.fields.filter((name) => !(removes.fields ?? []).includes(name)),
+    prompts: left.prompts.filter((name) => !(removes.prompts ?? []).includes(name)),
+  });
+  if (unlisted !== undefined)
+    fail(
+      `Schema ${schema.id} leaves out ${unlisted} of ${parent.id}, its parent. To add to ${parent.id}, call add_to_schema with only what is new. To leave them out on purpose, list them in removes.`,
+    );
+  const extra = notLeftOut(left, removes);
+  if (extra.length > 0)
+    fail(
+      `removes lists ${extra.join(', ')}, which ${schema.id} keeps or ${parent.id} doesn't have.`,
+    );
+};
+
+/** Returns the schema a new schema names as its parent. Refuses one that doesn't exist or was
+ *  withdrawn. */
+const parentOf = (state: DiscussionState, id: string): Schema => {
+  const parent = findSchema(state, id) ?? fail(`No schema has id ${id}.`);
+  if (state.schemas[id]?.withdrawn !== undefined) fail(`Schema ${id} was withdrawn.`);
+  return parent;
+};
+
+/** Checks a new schema against the schemas that exist, and returns it. `removes` lists what it
+ *  leaves out of its parent on purpose. */
+export const checkSchema = (
+  state: DiscussionState,
+  schema: Schema,
+  removes: Removals = {},
+): Schema => {
   if (findSchema(state, schema.id) !== undefined)
     fail(
       `A schema with id ${schema.id} exists. Define a new one, with ${schema.id} as its parent.`,
     );
-  if (schema.parent !== null && findSchema(state, schema.parent) === undefined)
-    fail(`No schema has id ${schema.parent}.`);
+  if (schema.parent !== null) checkRemovals(parentOf(state, schema.parent), schema, removes);
   const tag = duplicateOf(schema.tags.map(({ name }) => name));
   if (tag !== undefined) fail(`The schema has two tags named ${tag}.`);
   const prompt = duplicateOf(schema.prompts.map(({ name }) => name));
@@ -99,8 +144,16 @@ export const checkSchema = (state: DiscussionState, schema: Schema): Schema => {
 };
 
 /** Returns what a value of the field must be, or undefined when the value is one. */
-const expectedValue = (field: Field, value: FieldValue): string | undefined => {
+const expectedValue = (field: Field, value: InputValue): string | undefined => {
   switch (field.kind) {
+    case 'link': {
+      const names = typeof value === 'string' ? [value] : value;
+      return typeof names === 'object' &&
+        names.length > 0 &&
+        names.every((name) => name.trim() !== '')
+        ? undefined
+        : 'the name of what it links to, or a list of names';
+    }
     case 'text': {
       return typeof value === 'string' && value.trim() !== '' ? undefined : 'text';
     }
@@ -121,7 +174,7 @@ const expectedValue = (field: Field, value: FieldValue): string | undefined => {
 
 const checkValue =
   (tag: Tag) =>
-  ([name, value]: readonly [string, FieldValue]) => {
+  ([name, value]: readonly [string, InputValue]) => {
     const field =
       tag.fields.find((one) => one.name === name) ??
       fail(
@@ -252,6 +305,7 @@ const commentOf = (
   anchors: readonly Anchor[],
   personWords: readonly string[],
   names: readonly string[],
+  outside: readonly Linkable[],
   input: CommentInput,
   newId: () => string,
 ): NewComment => {
@@ -265,14 +319,25 @@ const commentOf = (
   checkPlainText(input.text, 'The comment');
   input.suggestions.forEach(checkSuggestion(schema, anchors, personWords));
   checkParents(schema, input.suggestions, names);
+  const id = newId();
+  const parts = input.suggestions.map((suggestion) => ({
+    ...suggestion,
+    id: suggestion.id ?? newId(),
+  }));
+  const known = [...outside, ...(input.linkables ?? [])];
+  const linkables = [...known, ...newLinkables(schema, parts, known)];
   return {
-    id: newId(),
+    id,
     text: input.text,
-    suggestions: input.suggestions.map(({ block, tag, values, parent, quotes, confidence }) => ({
-      id: newId(),
+    suggestions: parts.map(({ id: part, block, tag, values, parent, quotes, confidence }) => ({
+      id: part,
       block,
       ...(tag === undefined ? {} : { tag }),
-      values,
+      values: withLinks(
+        schema.tags.find(({ name }) => name === tag),
+        values,
+        linkables,
+      ),
       ...(parent === undefined ? {} : { parent }),
       ...(quotes === undefined ? {} : { quotes }),
       confidence,
@@ -290,6 +355,16 @@ const anchorsFor = (document: unknown, blocks: readonly string[]): readonly Anch
   }));
 };
 
+/** Returns the schema a new discussion reads with: the one named, or the schema in use. Refuses one
+ *  that doesn't exist or was withdrawn. */
+export const schemaToReadWith = (state: DiscussionState, id: string | undefined): Schema => {
+  if (id === undefined) return schemaInUse(state);
+  const schema = findSchema(state, id) ?? fail(`No schema has id ${id}.`);
+  if (state.schemas[id]?.withdrawn !== undefined)
+    fail(`Schema ${id} was withdrawn. Read with the schema in use.`);
+  return schema;
+};
+
 /** Returns a new discussion about blocks in the document, with its first comment. */
 export const discussionOpening = (
   document: unknown,
@@ -297,14 +372,12 @@ export const discussionOpening = (
   input: DiscussionInput,
   newId: () => string,
 ): DiscussionOpening => {
-  const schema =
-    input.schema === undefined
-      ? schemaInUse(state)
-      : (findSchema(state, input.schema) ?? fail(`No schema has id ${input.schema}.`));
+  const schema = schemaToReadWith(state, input.schema);
   const anchors = anchorsFor(document, [...input.blocks, ...(input.quoted ?? [])]);
   if (anchors.length === 0) fail('A discussion needs at least one block.');
-  const names = knownNames(state, goalNames(document)).map(({ name }) => name);
-  const comment = commentOf(schema, anchors, [], names, input, newId);
+  const goals = goalNames(document);
+  const names = knownNames(state, goals).map(({ name }) => name);
+  const comment = commentOf(schema, anchors, [], names, linkablesOf(state, goals), input, newId);
   return { discussion: newId(), schema: schema.id, anchors, comment };
 };
 
@@ -351,15 +424,18 @@ export const discussionComment = (
       (block) => !known.has(block),
     ),
   );
+  const goals = goalNames(document);
   const names = [
-    ...knownNames(state, goalNames(document)).map(({ name }) => name),
+    ...knownNames(state, goals).map(({ name }) => name),
     ...openNamesIn(schema, discussion),
   ];
+  const had = linkablesOf(state, goals);
   const comment = commentOf(
     schema,
     [...discussion.anchors, ...anchors],
     personWordsIn(discussion),
     names,
+    [...had, ...openLinkablesIn(schema, discussion, had)],
     input,
     newId,
   );

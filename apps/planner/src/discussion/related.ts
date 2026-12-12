@@ -7,10 +7,10 @@ import { everyBlock, idsWithin, locateBlock, parseDocument, plainText } from '..
 import type { PlannerDocument } from '../agent/blocks';
 import { fail } from './check';
 import { acceptedEntities } from './entities';
-import { readableValues } from './readable';
+import { readableValue, readableValues } from './readable';
 import type { DiscussionState } from './types';
 
-export const RELATED = { most: 8, shortest: 3, longest: 200 } as const;
+export const RELATED = { most: 8, limit: 30, shortest: 3, longest: 200 } as const;
 
 const STOP_WORDS = new Set(
   `about above after again against all also and any are aren because been before being below between
@@ -40,6 +40,8 @@ export interface RelatedMatch {
 export interface RelatedRequest {
   readonly block?: string | undefined;
   readonly text?: string | undefined;
+  /** How many to list. Default: eight. */
+  readonly limit?: number | undefined;
 }
 
 const singular = (word: string): string =>
@@ -74,16 +76,17 @@ const entityCandidates = (state: DiscussionState, without: ReadonlySet<string>) 
       : [
           {
             line: `accepted suggestion ${suggestion.id}, for "${clip(quote)}": ${readableValues(suggestion)}`,
-            words: wordsOf(Object.values(suggestion.values).map(String).join(' ')),
+            words: wordsOf(Object.values(suggestion.values).map(readableValue).join(' ')),
           },
         ],
   );
 
 /** Ranks the candidates by the words they share with the query, each word weighted by how few texts
- *  hold it, and keeps the first eight. */
+ *  hold it, and keeps the first `most`. */
 const rank = (
   query: ReadonlySet<string>,
   candidates: readonly Candidate[],
+  most: number,
 ): readonly RelatedMatch[] => {
   const holding = (word: string) =>
     1 + candidates.filter((candidate) => candidate.words.has(word)).length;
@@ -100,7 +103,7 @@ const rank = (
       return shared.length === 0 ? [] : [{ line, shared, score }];
     })
     .toSorted((a, b) => b.score - a.score || a.line.localeCompare(b.line))
-    .slice(0, RELATED.most);
+    .slice(0, most);
 };
 
 /** Returns the blocks, goals and accepted suggestions that share words with a block, with some text,
@@ -115,10 +118,11 @@ export const findRelated = (
   const text = [block === undefined ? '' : plainText(block), request.text ?? ''].join(' ');
   if (text.trim() === '') fail('Give a block id, some text, or both.');
   const without = new Set(block === undefined ? [] : idsWithin(block));
-  return rank(wordsOf(text), [
-    ...blockCandidates(doc, without),
-    ...entityCandidates(state, without),
-  ]);
+  return rank(
+    wordsOf(text),
+    [...blockCandidates(doc, without), ...entityCandidates(state, without)],
+    Math.min(request.limit ?? RELATED.most, RELATED.limit),
+  );
 };
 
 /** Lists related things one per line, each with the words it shares. */

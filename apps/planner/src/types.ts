@@ -1,5 +1,5 @@
 // Modified from badumching (Sarah Drasner, Apache-2.0); see NOTICE.
-import type { PointRef } from './agent/blocks'
+import type { PointRef, PointValue } from './agent/blocks'
 import type { SourceInfo } from './source/source'
 /**
  * `rule` is a divider: a line across the page with no text of its own. `calendar` is a month
@@ -46,7 +46,7 @@ export interface Block {
   page?: string
   /** Placed points: the point's tag and its values other than its name (src/outline/place.ts). */
   tag?: string
-  values?: Record<string, string | number>
+  values?: Record<string, PointValue>
   /** Placed points and references: the point the block was placed from, its discussion and the
    *  source blocks it quotes. A reference opens the page where that point lives. */
   point?: PointRef
@@ -163,7 +163,7 @@ export interface List {
   source?: SourceInfo
   /** A placed tree's page: its top point's tag, values and where it came from. */
   tag?: string
-  values?: Record<string, string | number>
+  values?: Record<string, PointValue>
   point?: PointRef
   items: Block[]
   /** Journal pages: entries, newest first. */

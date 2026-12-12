@@ -5,6 +5,7 @@
 import { renderView } from '../agent/read';
 import { locateBlock, parseDocument, plainText, type Block } from '../agent/blocks';
 import { latestDecisions } from './fold';
+import { readableValue } from './readable';
 import { findRelated, renderRelated } from './related';
 import type { DiscussionState, Schema, Suggestion, Tag } from './types';
 
@@ -58,7 +59,7 @@ export const describeTags = (schema: Schema): string =>
 export const describeSuggestion = (suggestion: Suggestion): string => {
   const tag = suggestion.tag ?? 'point';
   const values = Object.entries(suggestion.values).map(
-    ([field, value]) => `${field}: ${String(value)}`,
+    ([field, value]) => `${field}: ${readableValue(value)}`,
   );
   return values.length === 0 ? tag : `${tag} (${values.join(', ')})`;
 };
