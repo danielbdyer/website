@@ -28,7 +28,7 @@ jobs:
     name: Typecheck, lint, test, build, size
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # The version is package.json's packageManager, the one source CI and Cloudflare share.
       - uses: pnpm/action-setup@v4
@@ -111,7 +111,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.59.1-jammy
       options: --user 1001
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # The version is package.json's packageManager, the one source CI and Cloudflare share.
       - uses: pnpm/action-setup@v4
@@ -162,7 +162,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: check
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       # The version is package.json's packageManager, the one source CI and Cloudflare share.
       - uses: pnpm/action-setup@v4
