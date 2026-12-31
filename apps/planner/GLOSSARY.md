@@ -34,12 +34,13 @@ These are the names the planner's code, its documents and its agent-facing text 
 
 - **Device.** One browser that holds the planner, with its own log.
 - **Shared log.** The server's ordered list of every device's events for one person.
-- **Seq.** An event's position in the shared log.
+- **Seq.** An event's position in the shared log. The server numbers events without gaps.
 - **Origin and origin step.** The device an event came from, and its step on that device. Together they identify an event, so the server stores it once.
 - **Piece.** Part of one event's JSON text. A large event is sent as several pieces.
 - **Replica.** A device's copy of the shared log: the confirmed events, plus its pending events applied on top.
 - **Confirmed.** Events the server has sent back with a seq.
 - **Pending.** Events this device wrote that the server has not sent back yet.
+- **Outdated.** A device whose build cannot read the shared log's next event. It stops syncing, keeps what is written on it, and asks for a refresh.
 - **Messages.** A device sends `hello` (its device id and the last seq it holds) and `append` (pieces). The server sends `welcome` (the length of the shared log), `shared` (pieces with their seq) and `refused` (an event it will not store, with the reason).
 - **Secrets.** The API keys a person enters in settings. They stay in the device's own log and are never sent to the server.
 - **PlannerRoom.** The Durable Object that holds one person's shared log. The class name stays as it is, because renaming a Durable Object class needs a migration.

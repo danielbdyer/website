@@ -22,6 +22,8 @@ export interface LogStore {
   readonly appendShared: (shared: readonly SharedEvent[]) => Promise<void>;
   /** Returns every shared event after `seq`, in order, with its seq as its step. */
   readonly readSharedAfter: (seq: number) => Promise<readonly PlannerEvent[]>;
+  /** Returns how many shared events are stored, up to and including `seq`. */
+  readonly countShared: (seq: number) => Promise<number>;
   /** Returns the origin steps after `after` of the events from `origin` in the shared log. */
   readonly sharedSteps: (origin: string, after: number) => Promise<readonly number[]>;
   readonly readMeta: (key: string) => Promise<unknown>;
@@ -129,6 +131,7 @@ const storeOf = (db: IDBDatabase): LogStore => ({
     );
     return kept.map((shared) => ({ ...shared.event, step: shared.seq }));
   },
+  countShared: (seq) => read(db, SHARED, (store) => store.count(IDBKeyRange.upperBound(seq))),
   sharedSteps: async (origin, after) => {
     const range = IDBKeyRange.bound([origin, after], [origin, Infinity], true);
     const kept: readonly SharedEvent[] = await read(db, SHARED, (store) =>

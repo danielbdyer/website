@@ -18,9 +18,11 @@ import {
   piecesOf,
   resumeReplica,
   foldPieces,
+  rewindReplica,
   view,
   addPending,
   type Replica,
+  type Stop,
 } from './replica';
 import { secretsOf, toShareable, withSecrets, type Secrets } from './secrets';
 
@@ -34,8 +36,10 @@ export interface DeviceView {
 }
 
 export interface SyncStatus {
-  /** connecting: hello sent, no welcome yet; on: connected; offline: changes wait here until reconnected. */
-  readonly state: 'connecting' | 'on' | 'offline';
+  /** connecting: hello sent, no welcome yet; on: connected; offline: changes wait here until reconnected;
+   *  outdated: this build cannot read the shared log's next event, so changes wait here until the page
+   *  is refreshed. */
+  readonly state: 'connecting' | 'on' | 'offline' | 'outdated';
   /** Changes this device made that the server has not sent back yet. */
   readonly unsent: number;
   /** Why the server last refused a change, if it did. */
@@ -78,6 +82,11 @@ interface ClientState {
   /** This device's steps at or below this are already shared, or were discarded on joining. */
   sharedThrough: number;
   sinceCheckpoint: number;
+  /** The shared log's first events, up to one missing from this device's storage. Set when the stored
+   *  planner passed over an event; the device goes back to it on connecting. */
+  rewindTo: Projection | undefined;
+  /** The seq this device last asked the server to send again from, after an event did not arrive. */
+  askedFrom: number | undefined;
   /** Queued writes to the stored shared log, run one after another. */
   logWrites: Promise<void>;
   status: SyncStatus;
@@ -163,6 +172,20 @@ const pendingOf = async (log: LogStore, device: string, sharedThrough: number) =
   });
 };
 
+/** Reads the shared planner stored on this device. `rewindTo` is set when an event is missing from
+ *  it, which earlier builds could leave: the shared log's events up to the missing one. */
+const readStored = async (
+  log: LogStore,
+): Promise<{ readonly confirmed: Projection; readonly rewindTo: Projection | undefined }> => {
+  const from = (await log.readCheckpoint('shared')) ?? EMPTY;
+  const confirmed = project(await log.readSharedAfter(from.step), from);
+  if ((await log.countShared(confirmed.step)) >= confirmed.step)
+    return { confirmed, rewindTo: undefined };
+  const stored = await log.readSharedAfter(0);
+  const missing = stored.findIndex((event, index) => event.step !== index + 1);
+  return { confirmed, rewindTo: project(missing === -1 ? stored : stored.slice(0, missing)) };
+};
+
 const start = async (
   client: Client,
   log: LogStore,
@@ -175,9 +198,9 @@ const start = async (
     .number()
     .catch(0)
     .parse(await log.readMeta(SHARED_THROUGH));
-  const from = (await log.readCheckpoint('shared')) ?? EMPTY;
-  const confirmed = project(await log.readSharedAfter(from.step), from);
+  const { confirmed, rewindTo } = await readStored(log);
   state.log = log;
+  state.rewindTo = rewindTo;
   state.sharedThrough = sharedThrough;
   state.sent = (await log.readMeta(SENT)) === true;
   state.secrets = secretsOf(local.document);
@@ -251,15 +274,46 @@ const storeShared = (client: Client, fresh: readonly SharedEvent[]): void => {
   }
 };
 
+const sayHello = (client: Client, replica: Replica): void => {
+  const { state } = client;
+  state.welcomed = false;
+  state.connection?.send({ type: 'hello', device: replica.device, after: replica.seq });
+};
+
+/** Stops syncing until the page is refreshed. What this device writes stays in its log, and is sent
+ *  after the refresh. */
+const stopOutdated = (client: Client): void => {
+  const { state } = client;
+  state.welcomed = false;
+  reportStatus(client, { state: 'outdated' });
+  state.connection?.close();
+};
+
+/** Handles a replica that stopped. The server sends a missing event again after another hello. If it
+ *  is still missing then, this build could not read the message it came in. */
+const handleStop = (client: Client, replica: Replica, stop: Stop): void => {
+  const { state } = client;
+  if (stop === 'unreadable' || state.askedFrom === replica.seq) {
+    stopOutdated(client);
+    return;
+  }
+  state.askedFrom = replica.seq;
+  state.replica = { ...replica, waiting: [] };
+  sayHello(client, replica);
+};
+
 const handleShared = (client: Client, pieces: readonly SharedPiece[]): void => {
   const { state } = client;
   if (state.replica === undefined) return;
-  const { replica, fresh } = foldPieces(state.replica, pieces);
+  const { replica, fresh, stop } = foldPieces(state.replica, pieces);
   state.replica = replica;
-  if (fresh.length === 0) return;
-  storeShared(client, fresh);
-  if (fresh.some((shared) => shared.origin !== replica.device)) state.onView?.(deviceView(client));
-  reportStatus(client);
+  if (fresh.length > 0) {
+    storeShared(client, fresh);
+    if (fresh.some((shared) => shared.origin !== replica.device))
+      state.onView?.(deviceView(client));
+    reportStatus(client);
+  }
+  if (stop !== undefined) handleStop(client, replica, stop);
 };
 
 /** Handles a refused event: it stays in this device's log and is no longer sent. */
@@ -275,15 +329,28 @@ const handleRefused = (client: Client, originStep: number, reason: string): void
   reportStatus(client, { refused: reason });
 };
 
+/** Goes back to before the event missing from this device's storage, so the server sends the rest
+ *  again. It waits for a connection, so a device opened offline still shows the planner it had. */
+const rewind = (client: Client, replica: Replica): Replica => {
+  const { state } = client;
+  const { rewindTo } = state;
+  if (rewindTo === undefined) return replica;
+  state.rewindTo = undefined;
+  queueLogWrite(client, (log) => log.writeCheckpoint(rewindTo, 'shared'));
+  return rewindReplica(replica, rewindTo);
+};
+
+const isOutdated = ({ state }: Client): boolean => state.status.state === 'outdated';
+
 const listenerOf = (client: Client): Listener => ({
   opened: () => {
     const { state } = client;
-    const replica = state.replica;
-    if (replica === undefined) return;
-    state.welcomed = false;
-    state.connection?.send({ type: 'hello', device: replica.device, after: replica.seq });
+    if (state.replica === undefined || isOutdated(client)) return;
+    state.replica = rewind(client, state.replica);
+    sayHello(client, state.replica);
   },
   heard: (message) => {
+    if (isOutdated(client)) return;
     if (message.type === 'welcome') handleWelcome(client, message.head);
     // Shared pieces received before welcome are ignored: the server resends them all after hello, in order.
     else if (message.type === 'shared') {
@@ -293,7 +360,7 @@ const listenerOf = (client: Client): Listener => ({
   lost: () => {
     const { state } = client;
     state.welcomed = false;
-    reportStatus(client, { state: 'offline' });
+    if (!isOutdated(client)) reportStatus(client, { state: 'offline' });
   },
 });
 
@@ -312,6 +379,8 @@ export const syncClient = (options: SyncOptions): SyncPort & { readonly close: (
       onView: undefined,
       sharedThrough: 0,
       sinceCheckpoint: 0,
+      rewindTo: undefined,
+      askedFrom: undefined,
       logWrites: Promise.resolve(),
       status: { state: 'connecting', unsent: 0 },
     },

@@ -7,7 +7,15 @@
 
 import type { PlannerEvent, NewEvent } from '../log/events';
 import { EMPTY, fold, project, type Projection } from '../log/project';
-import { assemble, toPieces, type Piece, type SharedEvent, type SharedPiece } from './protocol';
+import {
+  joinPieces,
+  readEvent,
+  toPieces,
+  type Piece,
+  type SharedEvent,
+  type SharedPiece,
+  type SharedText,
+} from './protocol';
 
 export interface Replica {
   /** This device's id in the shared log. */
@@ -55,28 +63,61 @@ export const resumeReplica = (
   pending: readonly PlannerEvent[],
 ): Replica => ({ device, confirmed, seq: confirmed.step, pending, waiting: [] });
 
-/** Applies pieces received from the server: complete events in seq order, removing this device's
- *  own events from pending as they come back. `fresh` is the events applied, for the device to store. */
-export const foldPieces = (
-  replica: Replica,
-  pieces: readonly SharedPiece[],
-): { readonly replica: Replica; readonly fresh: readonly SharedEvent[] } => {
-  const { whole, waiting } = assemble(replica.waiting, pieces);
-  const fresh = whole.filter((shared) => shared.seq > replica.seq);
-  const next = fresh.reduce<Replica>(
-    (state, shared) => ({
-      ...state,
-      confirmed: fold(state.confirmed, { ...shared.event, step: shared.seq }),
-      seq: shared.seq,
-      pending:
-        shared.origin === state.device
-          ? state.pending.filter((event) => event.step !== shared.originStep)
-          : state.pending,
-    }),
-    { ...replica, waiting },
-  );
-  return { replica: next, fresh };
+/** Why a replica stopped before the end of what it received: the next event in the shared log did not
+ *  arrive, or this build cannot read it. */
+export type Stop = 'missing' | 'unreadable';
+
+export interface FoldResult {
+  readonly replica: Replica;
+  /** The events applied, for the device to store. */
+  readonly fresh: readonly SharedEvent[];
+  readonly stop?: Stop;
+}
+
+const readShared = ({ text, ...shared }: SharedText): SharedEvent | undefined => {
+  try {
+    return { ...shared, event: readEvent(text, shared.seq) };
+  } catch {
+    return undefined;
+  }
 };
+
+const applyShared = (replica: Replica, shared: SharedEvent): Replica => ({
+  ...replica,
+  confirmed: fold(replica.confirmed, { ...shared.event, step: shared.seq }),
+  seq: shared.seq,
+  pending:
+    shared.origin === replica.device
+      ? replica.pending.filter((event) => event.step !== shared.originStep)
+      : replica.pending,
+});
+
+/** Applies one event if it is the next in the shared log. An event already applied changes nothing. */
+const foldNext = (folded: FoldResult, next: SharedText): FoldResult => {
+  const { replica, fresh, stop } = folded;
+  if (stop !== undefined || next.seq <= replica.seq) return folded;
+  if (next.seq > replica.seq + 1) return { ...folded, stop: 'missing' };
+  const shared = readShared(next);
+  if (shared === undefined) return { ...folded, stop: 'unreadable' };
+  return { replica: applyShared(replica, shared), fresh: [...fresh, shared] };
+};
+
+/** Applies pieces received from the server: complete events in seq order, removing this device's own
+ *  events from pending as they come back. The server numbers events without gaps, so the replica
+ *  applies only the event after the last it holds, and stops at one that is missing or that it cannot
+ *  read. It never passes over an event (INV-PLN-025). */
+export const foldPieces = (replica: Replica, pieces: readonly SharedPiece[]): FoldResult => {
+  const { whole, waiting } = joinPieces(replica.waiting, pieces);
+  return whole.reduce<FoldResult>(foldNext, { replica: { ...replica, waiting }, fresh: [] });
+};
+
+/** Returns the replica to go on from `confirmed`, a projection of the shared log's first events. */
+export const rewindReplica = (replica: Replica, confirmed: Projection): Replica => ({
+  ...replica,
+  confirmed,
+  seq: confirmed.step,
+  waiting: [],
+});
 
 /** Applies pieces received from the server to the replica. */
 export const receivePieces = (replica: Replica, pieces: readonly SharedPiece[]): Replica =>

@@ -4,10 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { answer, type Store } from '../../worker/log';
 import { logAdapter } from '../log/adapter';
 import { openLog } from '../log/idb';
+import { project } from '../log/project';
 import type { AppData } from '../types';
-import { syncClient } from './client';
+import { syncClient, type SyncStatus } from './client';
 import type { Connection, Listener } from './connection';
-import type { ClientMessage, Piece } from './protocol';
+import { assemble, type ClientMessage, type Piece, type ServerMessage } from './protocol';
 
 /** The server's storage, in memory, standing in for the PlannerRoom's SQLite. */
 const memoryStore = (): Store & { readonly text: () => string } => {
@@ -61,6 +62,10 @@ interface Line {
 /** A fake server, with one connection per device that a test can drop and restore. */
 const theServer = () => {
   const store = memoryStore();
+  /** Changes a reply on its way to a device, or drops it by returning undefined. */
+  const transit: { change: (reply: ServerMessage, line: Line) => ServerMessage | undefined } = {
+    change: (reply) => reply,
+  };
   const all: { lines: readonly Line[] } = { lines: [] };
   const deliver = (line: Line, message: ClientMessage) => {
     const replies = answer(store, message, line.greeted);
@@ -69,7 +74,8 @@ const theServer = () => {
       const targets = to === 'sender' ? [line] : all.lines.filter((l) => l.open && l.greeted);
       targets.forEach((target) => {
         setTimeout(() => {
-          if (target.open) target.listener.heard(reply);
+          const arrived = transit.change(reply, target);
+          if (target.open && arrived !== undefined) target.listener.heard(arrived);
         }, 1);
       });
     });
@@ -90,7 +96,7 @@ const theServer = () => {
       },
     };
   };
-  return { store, connect };
+  return { store, connect, transit };
 };
 
 const planner = (mon: readonly { id: string; text: string }[], settings = {}): AppData =>
@@ -113,13 +119,17 @@ const aDevice = (
   factory = new IDBFactory(),
   online = true,
 ) => {
-  const seen: { last: AppData | undefined; line: (Connection & { line: Line }) | undefined } = {
-    last: undefined,
-    line: undefined,
-  };
+  const seen: {
+    last: AppData | undefined;
+    line: (Connection & { line: Line }) | undefined;
+    status: SyncStatus | undefined;
+  } = { last: undefined, line: undefined, status: undefined };
   const storage = logAdapter(openLog('planner', factory), {
     sync: syncClient({
       newDevice: () => name,
+      onStatus: (status) => {
+        seen.status = status;
+      },
       connect: (listener) => {
         seen.line = server.connect(listener, online);
         return seen.line;
@@ -243,6 +253,134 @@ describe('sync between two devices through the server', () => {
     await phone.storage.load();
     await vi.waitFor(() => {
       expect(monOf(phone.seen.last)).toEqual(['Morning pages, then tea']);
+    });
+  });
+});
+
+/** Two devices that both show `Morning pages`. */
+const twoDevices = async () => {
+  const server = theServer();
+  const laptop = aDevice(server, 'laptop');
+  await laptop.storage.load();
+  await laptop.storage.save(planner([{ id: 'a', text: 'Morning pages' }]));
+  const phone = aDevice(server, 'phone');
+  await phone.storage.load();
+  await vi.waitFor(() => {
+    expect(monOf(phone.seen.last)).toEqual(['Morning pages']);
+  });
+  return { server, laptop, phone };
+};
+
+const first = { id: 'a', text: 'Morning pages' };
+const walk = { id: 'b', text: 'Walk' };
+const tea = { id: 'c', text: 'Tea' };
+
+/** Makes the server's event `seq` one of a kind this build does not know. */
+const withUnknownKind = (seq: number) => (reply: ServerMessage) =>
+  reply.type === 'shared'
+    ? {
+        ...reply,
+        pieces: reply.pieces.map((piece) =>
+          piece.seq === seq
+            ? { ...piece, text: piece.text.replace('planner.changed', 'planner.later') }
+            : piece,
+        ),
+      }
+    : reply;
+
+describe('a device that misses or cannot read an event', () => {
+  it('stops at an event it cannot read, and catches up once it is refreshed', async () => {
+    const { server, laptop, phone } = await twoDevices();
+    const readable = server.transit.change;
+    server.transit.change = (reply, line) =>
+      line === phone.seen.line?.line ? withUnknownKind(2)(reply) : reply;
+    await laptop.storage.save(planner([first, walk]));
+    await laptop.storage.save(planner([first, walk, tea]));
+    await vi.waitFor(() => {
+      expect(phone.seen.status?.state).toBe('outdated');
+    });
+    expect(monOf(phone.seen.last)).toEqual(['Morning pages']);
+    expect(phone.seen.line?.line.open).toBe(false);
+
+    // What is written after it stops stays on the device, and is sent after the refresh.
+    const shown = phone.seen.last ?? planner([]);
+    await phone.storage.save({ ...shown, lists: [{ id: 'l' }] } as unknown as AppData);
+    expect(server.store.head()).toBe(3);
+
+    server.transit.change = readable;
+    const refreshed = aDevice(server, 'phone', phone.factory);
+    await refreshed.storage.load();
+    await vi.waitFor(() => {
+      expect(monOf(refreshed.seen.last)).toEqual(['Morning pages', 'Walk', 'Tea']);
+      expect(refreshed.seen.status).toMatchObject({ state: 'on', unsent: 0 });
+      expect(laptop.seen.last?.lists).toHaveLength(1);
+    });
+  });
+
+  it('asks for the events it missed when a message is lost', async () => {
+    const { server, laptop, phone } = await twoDevices();
+    const lost = { count: 0 };
+    server.transit.change = (reply, line) => {
+      const drop =
+        line === phone.seen.line?.line &&
+        reply.type === 'shared' &&
+        reply.pieces.some((piece) => piece.seq === 2) &&
+        lost.count === 0;
+      if (drop) lost.count = 1;
+      return drop ? undefined : reply;
+    };
+    await laptop.storage.save(planner([first, walk]));
+    await laptop.storage.save(planner([first, walk, tea]));
+    await vi.waitFor(() => {
+      expect(monOf(phone.seen.last)).toEqual(['Morning pages', 'Walk', 'Tea']);
+    });
+    expect(lost.count).toBe(1);
+    expect(phone.seen.status?.state).toBe('on');
+  });
+
+  it('stops, and does not ask forever, when the missed event never arrives', async () => {
+    const { server, laptop, phone } = await twoDevices();
+    server.transit.change = (reply, line) =>
+      line === phone.seen.line?.line && reply.type === 'shared'
+        ? { ...reply, pieces: reply.pieces.filter((piece) => piece.seq !== 2) }
+        : reply;
+    await laptop.storage.save(planner([first, walk]));
+    await laptop.storage.save(planner([first, walk, tea]));
+    await vi.waitFor(() => {
+      expect(phone.seen.status?.state).toBe('outdated');
+    });
+    expect(monOf(phone.seen.last)).toEqual(['Morning pages']);
+  });
+
+  it('repairs a planner that an earlier build stored with an event missing', async () => {
+    const { server, laptop, phone } = await twoDevices();
+    phone.seen.line?.close();
+    await laptop.storage.save(planner([first, walk]));
+    await laptop.storage.save(planner([first, walk, tea]));
+    await vi.waitFor(() => {
+      expect(server.store.head()).toBe(3);
+    });
+    // An earlier build could skip event 2, apply event 3 and checkpoint the result.
+    const log = await openLog('planner', phone.factory);
+    const { whole } = assemble([], server.store.sharedAfter(0));
+    const kept = whole.filter((shared) => shared.seq !== 2);
+    await log.appendShared(kept);
+    await log.writeCheckpoint(
+      project(kept.map((shared) => ({ ...shared.event, step: shared.seq }))),
+      'shared',
+    );
+
+    // Offline, it still shows what it had. Once connected it is repaired, and it stays repaired.
+    const offline = aDevice(server, 'phone', phone.factory, false);
+    expect(monOf(await offline.storage.load())).toEqual(['Morning pages', 'Tea']);
+    const refreshed = aDevice(server, 'phone', phone.factory);
+    await refreshed.storage.load();
+    await vi.waitFor(() => {
+      expect(monOf(refreshed.seen.last)).toEqual(['Morning pages', 'Walk', 'Tea']);
+    });
+    await vi.waitFor(async () => {
+      const again = aDevice(server, 'phone', phone.factory, false);
+      expect(monOf(await again.storage.load())).toEqual(['Morning pages', 'Walk', 'Tea']);
     });
   });
 });

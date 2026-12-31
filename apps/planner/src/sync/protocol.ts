@@ -77,12 +77,21 @@ export const readEvent = (text: string, seq: number): PlannerEvent =>
 
 const keyOf = (piece: Piece) => `${piece.origin}\u0000${String(piece.originStep)}`;
 
-/** Reassembles pieces. Returns the complete events in seq order, and the pieces still waiting for
- *  the rest of their event. Pieces arrive in seq order; a repeated piece changes nothing. */
-export const assemble = (
+/** One complete event of the shared log as JSON text, not yet parsed. */
+export interface SharedText {
+  readonly seq: number;
+  readonly origin: string;
+  readonly originStep: number;
+  readonly text: string;
+}
+
+/** Joins pieces into the text of their events. Returns the complete events in seq order, and the
+ *  pieces still waiting for the rest of their event. Pieces arrive in seq order; a repeated piece
+ *  changes nothing. */
+export const joinPieces = (
   waiting: readonly SharedPiece[],
   arrived: readonly SharedPiece[],
-): { readonly whole: readonly SharedEvent[]; readonly waiting: readonly SharedPiece[] } => {
+): { readonly whole: readonly SharedText[]; readonly waiting: readonly SharedPiece[] } => {
   const all = [...waiting, ...arrived];
   const byEvent = [...new Set(all.map(keyOf))].map((key) => all.filter((p) => keyOf(p) === key));
   const complete = byEvent.flatMap((pieces) => {
@@ -95,14 +104,28 @@ export const assemble = (
       const ordered = [...new Map(pieces.map((p) => [p.index, p])).values()].toSorted(
         (a, b) => a.index - b.index,
       );
-      const text = ordered.map((p) => p.text).join('');
       return {
         seq: first.seq,
         origin: first.origin,
         originStep: first.originStep,
-        event: readEvent(text, first.seq),
+        text: ordered.map((p) => p.text).join(''),
       };
     })
     .toSorted((a, b) => a.seq - b.seq);
   return { whole, waiting: all.filter((p) => !done.has(keyOf(p))) };
+};
+
+/** Reassembles pieces into events, as joinPieces does. Throws if an event is not valid. */
+export const assemble = (
+  waiting: readonly SharedPiece[],
+  arrived: readonly SharedPiece[],
+): { readonly whole: readonly SharedEvent[]; readonly waiting: readonly SharedPiece[] } => {
+  const joined = joinPieces(waiting, arrived);
+  return {
+    whole: joined.whole.map(({ text, ...shared }) => ({
+      ...shared,
+      event: readEvent(text, shared.seq),
+    })),
+    waiting: joined.waiting,
+  };
 };

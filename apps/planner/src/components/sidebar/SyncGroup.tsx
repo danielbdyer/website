@@ -4,7 +4,7 @@
 import { describeSync, useSyncStatus } from '../../sync/status';
 import { classes } from './classes';
 
-const DOTS = { off: false, connecting: false, offline: 'err', on: 'on' } as const;
+const DOTS = { off: false, connecting: false, offline: 'err', outdated: 'err', on: 'on' } as const;
 
 /** Shows in one line whether the planner syncs across devices, and whether events are still pending. */
 export function SyncGroup() {
