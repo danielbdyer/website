@@ -5,6 +5,9 @@ export function getRouter() {
   return createRouter({
     routeTree,
     scrollRestoration: true,
+    // A page of two facets is /facet/craft,beauty. Escaped as %2C, the prerender wrote a folder with
+    // that literal name, which no server finds: it decodes the address back to a comma first.
+    pathParamsAllowedCharacters: [','],
     // Every internal navigation runs through document.startViewTransition
     // when the browser supports it. Participating elements
     // (FacetCard image, SalonCard hero-morph thumbnail, WorkView hero
