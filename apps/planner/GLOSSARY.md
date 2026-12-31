@@ -40,8 +40,10 @@ These are the names the planner's code, its documents and its agent-facing text 
 - **Replica.** A device's copy of the shared log: the confirmed events, plus its pending events applied on top.
 - **Confirmed.** Events the server has sent back with a seq.
 - **Pending.** Events this device wrote that the server has not sent back yet.
+- **Covers.** The steps of the earlier typing that was combined into one event before it was shared (`src/sync/typing.ts`). Each keystroke keeps its own event in the device's log.
+- **Snapshot.** The shared log's projection through one seq. The server keeps the latest and sends it to a device that is far behind, with the events after it (`src/sync/snapshot.ts`).
 - **Outdated.** A device whose build cannot read the shared log's next event. It stops syncing, keeps what is written on it, and asks for a refresh.
-- **Messages.** A device sends `hello` (its device id and the last seq it holds) and `append` (pieces). The server sends `welcome` (the length of the shared log), `shared` (pieces with their seq) and `refused` (an event it will not store, with the reason).
+- **Messages.** A device sends `hello` (its device id and the last seq it holds) and `append` (pieces). The server sends `welcome` (the length of the shared log), `snapshot` (one part of the latest snapshot), `shared` (pieces with their seq) and `refused` (an event it will not store, with the reason).
 - **Secrets.** The API keys a person enters in settings. They stay in the device's own log and are never sent to the server.
 - **PlannerRoom.** The Durable Object that holds one person's shared log. The class name stays as it is, because renaming a Durable Object class needs a migration.
 - **Tenant.** The person a request belongs to, read from Cloudflare Access: the email in the token Access signed, or for a service token, the person its client id is paired with.

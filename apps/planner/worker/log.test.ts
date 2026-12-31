@@ -20,46 +20,10 @@ import {
   sharedEvents,
   welcome,
   type Reply,
-  type Store,
 } from './log';
+import { memoryStore } from './store.fixture';
 
 const AT = '2026-12-08T09:00:00.000Z';
-
-/** An in-memory Store for tests. The PlannerRoom keeps the same data in SQLite. */
-const memoryStore = (): Store => {
-  const pieces = new Map<string, Piece>();
-  const events: { seq: number; origin: string; originStep: number }[] = [];
-  const key = (origin: string, originStep: number) => `${origin}|${String(originStep)}`;
-  const piecesOfEvent = (origin: string, originStep: number) => {
-    const seq = events.find((e) => e.origin === origin && e.originStep === originStep)?.seq;
-    return [...pieces.values()]
-      .filter((p) => p.origin === origin && p.originStep === originStep)
-      .toSorted((a, b) => a.index - b.index)
-      .map((p) => (seq === undefined ? p : { ...p, seq }));
-  };
-  return {
-    head: () => events.at(-1)?.seq ?? 0,
-    sharedAfter: (after) =>
-      events
-        .filter((e) => e.seq > after)
-        .flatMap((e) => piecesOfEvent(e.origin, e.originStep) as SharedPiece[]),
-    piecesOfEvent: piecesOfEvent,
-    storePiece: (piece) => {
-      const at = `${key(piece.origin, piece.originStep)}|${String(piece.index)}`;
-      if (!pieces.has(at)) pieces.set(at, piece);
-    },
-    assignSeq: (origin, originStep) => {
-      const seq = (events.at(-1)?.seq ?? 0) + 1;
-      events.push({ seq, origin, originStep });
-      return seq;
-    },
-    deleteEvent: (origin, originStep) => {
-      [...pieces.entries()]
-        .filter(([, p]) => p.origin === origin && p.originStep === originStep)
-        .forEach(([at]) => pieces.delete(at));
-    },
-  };
-};
 
 const note = (text: string) =>
   changedEvent(authored, AT, [{ op: 'set', path: ['days', 'mon', 'note'], value: text }]);

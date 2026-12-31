@@ -16,6 +16,7 @@ import {
   type SharedPiece,
   type SharedText,
 } from './protocol';
+import { combineTyping, coveredSteps } from './typing';
 
 export interface Replica {
   /** This device's id in the shared log. */
@@ -82,20 +83,34 @@ const readShared = ({ text, ...shared }: SharedText): SharedEvent | undefined =>
   }
 };
 
+/** Removes from pending this device's events that `shared` confirms: the event itself, and the typing
+ *  it covers. */
+const confirmPending = (replica: Replica, shared: SharedEvent): Replica => {
+  if (shared.origin !== replica.device) return replica;
+  const confirmed = new Set([shared.originStep, ...coveredSteps(shared.event)]);
+  return { ...replica, pending: replica.pending.filter((event) => !confirmed.has(event.step)) };
+};
+
 const applyShared = (replica: Replica, shared: SharedEvent): Replica => ({
-  ...replica,
+  ...confirmPending(replica, shared),
   confirmed: fold(replica.confirmed, { ...shared.event, step: shared.seq }),
   seq: shared.seq,
-  pending:
-    shared.origin === replica.device
-      ? replica.pending.filter((event) => event.step !== shared.originStep)
-      : replica.pending,
 });
 
-/** Applies one event if it is the next in the shared log. An event already applied changes nothing. */
+/** Handles an event the replica already holds, such as one in the snapshot it received. It changes
+ *  only what is pending. */
+const foldRepeated = (folded: FoldResult, repeated: SharedText): FoldResult => {
+  const shared = repeated.origin === folded.replica.device ? readShared(repeated) : undefined;
+  return shared === undefined
+    ? folded
+    : { ...folded, replica: confirmPending(folded.replica, shared) };
+};
+
+/** Applies one event if it is the next in the shared log. */
 const foldNext = (folded: FoldResult, next: SharedText): FoldResult => {
   const { replica, fresh, stop } = folded;
-  if (stop !== undefined || next.seq <= replica.seq) return folded;
+  if (stop !== undefined) return folded;
+  if (next.seq <= replica.seq) return foldRepeated(folded, next);
   if (next.seq > replica.seq + 1) return { ...folded, stop: 'missing' };
   const shared = readShared(next);
   if (shared === undefined) return { ...folded, stop: 'unreadable' };
@@ -111,8 +126,9 @@ export const foldPieces = (replica: Replica, pieces: readonly SharedPiece[]): Fo
   return whole.reduce<FoldResult>(foldNext, { replica: { ...replica, waiting }, fresh: [] });
 };
 
-/** Returns the replica to go on from `confirmed`, a projection of the shared log's first events. */
-export const rewindReplica = (replica: Replica, confirmed: Projection): Replica => ({
+/** Returns the replica with its confirmed planner replaced by `confirmed`, which holds the shared log
+ *  through its step. */
+export const restartReplica = (replica: Replica, confirmed: Projection): Replica => ({
   ...replica,
   confirmed,
   seq: confirmed.step,
@@ -129,6 +145,9 @@ const withoutStep = ({ step: _step, ...event }: PlannerEvent): NewEvent => event
 export const piecesOf = (device: string, event: PlannerEvent): readonly Piece[] =>
   toPieces(device, event.step, withoutStep(event));
 
-/** Returns every pending event as pieces to send. Sending twice is safe: the server stores an event once. */
-export const pendingPieces = (replica: Replica): readonly Piece[] =>
-  replica.pending.flatMap((event) => piecesOf(replica.device, event));
+/** Returns the pending events after `step` as pieces to send, with typing combined. Sending twice is
+ *  safe: the server stores an event once, and never one that another already covers. */
+export const pendingPieces = (replica: Replica, step = 0): readonly Piece[] =>
+  combineTyping(replica.pending.filter((event) => event.step > step)).flatMap((event) =>
+    piecesOf(replica.device, event),
+  );

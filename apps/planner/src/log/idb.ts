@@ -5,6 +5,7 @@
 // its own checkpoint, and the device's metadata (meta).
 
 import type { SharedEvent } from '../sync/protocol';
+import { coveredSteps } from '../sync/typing';
 import type { PlannerEvent, NewEvent } from './events';
 import { completeProjection, type Projection } from './project';
 
@@ -22,9 +23,14 @@ export interface LogStore {
   readonly appendShared: (shared: readonly SharedEvent[]) => Promise<void>;
   /** Returns every shared event after `seq`, in order, with its seq as its step. */
   readonly readSharedAfter: (seq: number) => Promise<readonly PlannerEvent[]>;
-  /** Returns how many shared events are stored, up to and including `seq`. */
-  readonly countShared: (seq: number) => Promise<number>;
-  /** Returns the origin steps after `after` of the events from `origin` in the shared log. */
+  /** Replaces the stored shared log with a projection of it, in one transaction. The events after the
+   *  projection's step are appended from there. */
+  readonly resetShared: (projection: Projection) => Promise<void>;
+  /** Returns false if an event is missing from the shared events stored since the last reset, up to
+   *  and including `seq`. */
+  readonly hasSharedThrough: (seq: number) => Promise<boolean>;
+  /** Returns the origin steps after `after` that the shared log holds from `origin`: those of its
+   *  events, and those of the typing they cover. */
   readonly sharedSteps: (origin: string, after: number) => Promise<readonly number[]>;
   readonly readMeta: (key: string) => Promise<unknown>;
   readonly writeMeta: (key: string, value: unknown) => Promise<void>;
@@ -35,6 +41,8 @@ const CHECKPOINTS = 'checkpoints';
 const SHARED = 'shared';
 const BY_ORIGIN = 'byOrigin';
 const META = 'meta';
+/** The seq the stored shared events follow: that of the projection last given to resetShared. */
+const SHARED_BASE = 'sharedBase';
 
 const awaitRequest = <T>(request: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -131,13 +139,25 @@ const storeOf = (db: IDBDatabase): LogStore => ({
     );
     return kept.map((shared) => ({ ...shared.event, step: shared.seq }));
   },
-  countShared: (seq) => read(db, SHARED, (store) => store.count(IDBKeyRange.upperBound(seq))),
+  resetShared: async (projection) => {
+    const tx = db.transaction([SHARED, CHECKPOINTS, META], 'readwrite', { durability: 'relaxed' });
+    tx.objectStore(SHARED).clear();
+    tx.objectStore(CHECKPOINTS).put(projection, 'shared');
+    tx.objectStore(META).put(projection.step, SHARED_BASE);
+    await awaitTransaction(tx);
+  },
+  hasSharedThrough: async (seq) => {
+    const base = Number((await read(db, META, (store) => store.get(SHARED_BASE))) ?? 0);
+    if (seq <= base) return true;
+    const range = IDBKeyRange.bound(base, seq, true);
+    return (await read(db, SHARED, (store) => store.count(range))) === seq - base;
+  },
   sharedSteps: async (origin, after) => {
     const range = IDBKeyRange.bound([origin, after], [origin, Infinity], true);
     const kept: readonly SharedEvent[] = await read(db, SHARED, (store) =>
       store.index(BY_ORIGIN).getAll(range),
     );
-    return kept.map((shared) => shared.originStep);
+    return kept.flatMap((shared) => [shared.originStep, ...coveredSteps(shared.event)]);
   },
   readMeta: (key) => read(db, META, (store) => store.get(key)),
   writeMeta: (key, value) => writeStore(db, META, (store) => store.put(value, key)),

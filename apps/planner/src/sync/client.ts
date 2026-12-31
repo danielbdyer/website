@@ -12,18 +12,20 @@ import type { PlannerEvent, NewEvent } from '../log/events';
 import type { LogStore } from '../log/idb';
 import { EMPTY, project, type Projection } from '../log/project';
 import type { Connection, Listener } from './connection';
-import { toBatches, type Piece, type SharedEvent, type SharedPiece } from './protocol';
+import { toBatches, type ServerMessage, type SharedEvent, type SharedPiece } from './protocol';
 import {
   joinSharedLog,
-  piecesOf,
   resumeReplica,
   foldPieces,
-  rewindReplica,
+  pendingPieces,
+  restartReplica,
   view,
   addPending,
   type Replica,
   type Stop,
 } from './replica';
+import { readSnapshot, SNAPSHOT_VERSION } from './snapshot';
+import { isTyping } from './typing';
 import { secretsOf, toShareable, withSecrets, type Secrets } from './secrets';
 
 type Doc = Readonly<Record<string, unknown>>;
@@ -65,6 +67,8 @@ export interface SyncOptions {
   readonly onStatus?: (status: SyncStatus) => void;
   /** Shared events between checkpoints of the shared log. */
   readonly checkpointEvery?: number;
+  /** How long typing waits to be sent, so a run of it can be sent as one event. */
+  readonly typingWaitMs?: number;
   readonly newDevice?: () => string;
 }
 
@@ -82,9 +86,14 @@ interface ClientState {
   /** This device's steps at or below this are already shared, or were discarded on joining. */
   sharedThrough: number;
   sinceCheckpoint: number;
-  /** The shared log's first events, up to one missing from this device's storage. Set when the stored
-   *  planner passed over an event; the device goes back to it on connecting. */
-  rewindTo: Projection | undefined;
+  /** True when the planner stored on this device passed over an event. The device receives the shared
+   *  log again when it next connects, and then replaces what it stored. */
+  damaged: boolean;
+  /** The highest step sent since the last welcome. */
+  sentThrough: number;
+  typingTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The parts received of a snapshot that is still arriving. */
+  snapshotParts: readonly string[];
   /** The seq this device last asked the server to send again from, after an event did not arrive. */
   askedFrom: number | undefined;
   /** Queued writes to the stored shared log, run one after another. */
@@ -101,6 +110,7 @@ const DEVICE = 'device';
 // Stored under its original key, so devices that already hold it keep it.
 const SHARED_THROUGH = 'floor';
 const SENT = 'sent';
+const TYPING_WAIT_MS = 2000;
 
 const deviceOf = async (log: LogStore, made: () => string): Promise<string> => {
   const known = z.string().safeParse(await log.readMeta(DEVICE));
@@ -145,14 +155,38 @@ const queueLogWrite = (client: Client, act: (log: LogStore) => Promise<void>): v
     });
 };
 
-const send = (client: Client, pieces: readonly Piece[]): void => {
+/** Records that this device takes part in the shared log, so what it wrote is never discarded. */
+const markSent = (client: Client): void => {
   const { state } = client;
+  if (state.sent) return;
+  state.sent = true;
+  queueLogWrite(client, (log) => log.writeMeta(SENT, true));
+};
+
+/** Sends the pending events not sent since the last welcome, with typing combined. */
+const sendPending = (client: Client): void => {
+  const { state } = client;
+  clearTimeout(state.typingTimer);
+  state.typingTimer = undefined;
+  if (!state.welcomed || state.replica === undefined) return;
+  const pieces = pendingPieces(state.replica, state.sentThrough);
   if (pieces.length === 0) return;
-  if (!state.sent) {
-    state.sent = true;
-    queueLogWrite(client, (log) => log.writeMeta(SENT, true));
-  }
+  state.sentThrough = state.replica.pending.at(-1)?.step ?? state.sentThrough;
+  markSent(client);
   toBatches(pieces).forEach((batch) => state.connection?.send({ type: 'append', pieces: batch }));
+};
+
+/** Sends a new event: typing after a short wait, with what was typed meanwhile, and the rest at once. */
+const sendSoon = (client: Client, event: PlannerEvent): void => {
+  const { state, options } = client;
+  if (!isTyping(event)) {
+    sendPending(client);
+    return;
+  }
+  if (state.typingTimer !== undefined) return;
+  state.typingTimer = setTimeout(() => {
+    sendPending(client);
+  }, options.typingWaitMs ?? TYPING_WAIT_MS);
 };
 
 const advanceSharedThrough = (client: Client, step: number): void => {
@@ -172,20 +206,6 @@ const pendingOf = async (log: LogStore, device: string, sharedThrough: number) =
   });
 };
 
-/** Reads the shared planner stored on this device. `rewindTo` is set when an event is missing from
- *  it, which earlier builds could leave: the shared log's events up to the missing one. */
-const readStored = async (
-  log: LogStore,
-): Promise<{ readonly confirmed: Projection; readonly rewindTo: Projection | undefined }> => {
-  const from = (await log.readCheckpoint('shared')) ?? EMPTY;
-  const confirmed = project(await log.readSharedAfter(from.step), from);
-  if ((await log.countShared(confirmed.step)) >= confirmed.step)
-    return { confirmed, rewindTo: undefined };
-  const stored = await log.readSharedAfter(0);
-  const missing = stored.findIndex((event, index) => event.step !== index + 1);
-  return { confirmed, rewindTo: project(missing === -1 ? stored : stored.slice(0, missing)) };
-};
-
 const start = async (
   client: Client,
   log: LogStore,
@@ -198,9 +218,10 @@ const start = async (
     .number()
     .catch(0)
     .parse(await log.readMeta(SHARED_THROUGH));
-  const { confirmed, rewindTo } = await readStored(log);
+  const from = (await log.readCheckpoint('shared')) ?? EMPTY;
+  const confirmed = project(await log.readSharedAfter(from.step), from);
   state.log = log;
-  state.rewindTo = rewindTo;
+  state.damaged = !(await log.hasSharedThrough(confirmed.step));
   state.sharedThrough = sharedThrough;
   state.sent = (await log.readMeta(SENT)) === true;
   state.secrets = secretsOf(local.document);
@@ -227,7 +248,7 @@ const beginWrite = (client: Client, event: NewEvent, document: unknown) => {
     state.inFlight = state.inFlight.filter((other) => other !== shared);
     const event = withStep(shared, step);
     state.replica = addPending(state.replica, event);
-    if (state.welcomed) send(client, piecesOf(state.replica.device, event));
+    sendSoon(client, event);
     reportStatus(client);
   };
 };
@@ -249,35 +270,50 @@ const handleWelcome = (client: Client, head: number): void => {
     state.inFlight = [];
   }
   state.welcomed = true;
-  send(
-    client,
-    state.replica.pending.flatMap((event) => piecesOf(before.device, event)),
-  );
+  state.sentThrough = 0;
+  sendPending(client);
   reportStatus(client, { state: 'on' });
 };
 
-/** Stores the events just applied and checkpoints the shared log every `checkpointEvery` events.
- *  Once this device has nothing pending, raises `sharedThrough` so the next load reads fewer events. */
-const storeShared = (client: Client, fresh: readonly SharedEvent[]): void => {
+/** Stores the events just applied, and checkpoints the shared log every `checkpointEvery` events. */
+const storeShared = (
+  client: Client,
+  fresh: readonly SharedEvent[],
+  confirmed: Projection,
+): void => {
   const { state, options } = client;
-  const replica = state.replica;
-  if (replica === undefined) return;
+  if (state.damaged) {
+    state.damaged = false;
+    queueLogWrite(client, (log) => log.resetShared(confirmed));
+    return;
+  }
   queueLogWrite(client, (log) => log.appendShared(fresh));
   state.sinceCheckpoint = state.sinceCheckpoint + fresh.length;
-  if (state.sinceCheckpoint >= (options.checkpointEvery ?? 500)) {
-    state.sinceCheckpoint = 0;
-    queueLogWrite(client, (log) => log.writeCheckpoint(replica.confirmed, 'shared'));
-  }
-  const mine = fresh.filter((shared) => shared.origin === replica.device);
-  if (replica.pending.length === 0 && state.inFlight.length === 0 && mine.length > 0) {
-    advanceSharedThrough(client, Math.max(...mine.map((shared) => shared.originStep)));
-  }
+  if (state.sinceCheckpoint < (options.checkpointEvery ?? 500)) return;
+  state.sinceCheckpoint = 0;
+  queueLogWrite(client, (log) => log.writeCheckpoint(confirmed, 'shared'));
+};
+
+/** Once the server holds everything this device wrote, raises `sharedThrough` so the next load reads
+ *  fewer events. */
+const noteAllShared = (client: Client, before: Replica): void => {
+  const { state } = client;
+  const last = before.pending.at(-1);
+  if (last === undefined || state.replica?.pending.length !== 0 || state.inFlight.length > 0)
+    return;
+  advanceSharedThrough(client, last.step);
 };
 
 const sayHello = (client: Client, replica: Replica): void => {
   const { state } = client;
   state.welcomed = false;
-  state.connection?.send({ type: 'hello', device: replica.device, after: replica.seq });
+  state.snapshotParts = [];
+  state.connection?.send({
+    type: 'hello',
+    device: replica.device,
+    after: replica.seq,
+    snapshots: SNAPSHOT_VERSION,
+  });
 };
 
 /** Stops syncing until the page is refreshed. What this device writes stays in its log, and is sent
@@ -304,16 +340,38 @@ const handleStop = (client: Client, replica: Replica, stop: Stop): void => {
 
 const handleShared = (client: Client, pieces: readonly SharedPiece[]): void => {
   const { state } = client;
-  if (state.replica === undefined) return;
-  const { replica, fresh, stop } = foldPieces(state.replica, pieces);
+  const before = state.replica;
+  if (before === undefined) return;
+  const { replica, fresh, stop } = foldPieces(before, pieces);
   state.replica = replica;
-  if (fresh.length > 0) {
-    storeShared(client, fresh);
-    if (fresh.some((shared) => shared.origin !== replica.device))
-      state.onView?.(deviceView(client));
-    reportStatus(client);
-  }
+  if (fresh.length > 0) storeShared(client, fresh, replica.confirmed);
+  noteAllShared(client, before);
+  // An event that only confirms what was pending can still change the planner shown, after a snapshot.
+  const confirmedOnly = fresh.length === 0 && replica.pending.length < before.pending.length;
+  if (confirmedOnly || fresh.some((shared) => shared.origin !== replica.device))
+    state.onView?.(deviceView(client));
+  if (fresh.length > 0 || confirmedOnly) reportStatus(client);
   if (stop !== undefined) handleStop(client, replica, stop);
+};
+
+type SnapshotPart = Extract<ServerMessage, { type: 'snapshot' }>;
+
+/** Handles one part of a snapshot. With the last part, the snapshot replaces the confirmed planner.
+ *  Parts arrive in order. What this device wrote stays pending until the server confirms it. */
+const handleSnapshot = (client: Client, { seq, index, count, text }: SnapshotPart): void => {
+  const { state } = client;
+  if (state.replica === undefined || index !== state.snapshotParts.length) return;
+  state.snapshotParts = [...state.snapshotParts, text];
+  if (state.snapshotParts.length < count) return;
+  const confirmed = readSnapshot({ seq, parts: state.snapshotParts });
+  state.snapshotParts = [];
+  if (confirmed === undefined || seq <= state.replica.seq) return;
+  state.replica = restartReplica(state.replica, confirmed);
+  state.damaged = false;
+  state.sinceCheckpoint = 0;
+  queueLogWrite(client, (log) => log.resetShared(confirmed));
+  state.onView?.(deviceView(client));
+  reportStatus(client);
 };
 
 /** Handles a refused event: it stays in this device's log and is no longer sent. */
@@ -329,15 +387,12 @@ const handleRefused = (client: Client, originStep: number, reason: string): void
   reportStatus(client, { refused: reason });
 };
 
-/** Goes back to before the event missing from this device's storage, so the server sends the rest
- *  again. It waits for a connection, so a device opened offline still shows the planner it had. */
-const rewind = (client: Client, replica: Replica): Replica => {
-  const { state } = client;
-  const { rewindTo } = state;
-  if (rewindTo === undefined) return replica;
-  state.rewindTo = undefined;
-  queueLogWrite(client, (log) => log.writeCheckpoint(rewindTo, 'shared'));
-  return rewindReplica(replica, rewindTo);
+/** Empties a damaged replica, so the server sends the shared log again. It waits for a connection, so a
+ *  device opened offline still shows the planner it had. */
+const restartIfDamaged = (client: Client, replica: Replica): Replica => {
+  if (!client.state.damaged) return replica;
+  markSent(client);
+  return restartReplica(replica, EMPTY);
 };
 
 const isOutdated = ({ state }: Client): boolean => state.status.state === 'outdated';
@@ -346,16 +401,32 @@ const listenerOf = (client: Client): Listener => ({
   opened: () => {
     const { state } = client;
     if (state.replica === undefined || isOutdated(client)) return;
-    state.replica = rewind(client, state.replica);
+    state.replica = restartIfDamaged(client, state.replica);
     sayHello(client, state.replica);
   },
   heard: (message) => {
     if (isOutdated(client)) return;
-    if (message.type === 'welcome') handleWelcome(client, message.head);
-    // Shared pieces received before welcome are ignored: the server resends them all after hello, in order.
-    else if (message.type === 'shared') {
-      if (client.state.welcomed) handleShared(client, message.pieces);
-    } else handleRefused(client, message.originStep, message.reason);
+    switch (message.type) {
+      case 'welcome': {
+        handleWelcome(client, message.head);
+        break;
+      }
+      // What arrives before welcome is ignored: the server sends it all after hello, in order.
+      case 'shared': {
+        if (client.state.welcomed) handleShared(client, message.pieces);
+        break;
+      }
+      case 'snapshot': {
+        if (client.state.welcomed) handleSnapshot(client, message);
+        break;
+      }
+      case 'refused': {
+        handleRefused(client, message.originStep, message.reason);
+      }
+    }
+  },
+  hiding: () => {
+    sendPending(client);
   },
   lost: () => {
     const { state } = client;
@@ -379,7 +450,10 @@ export const syncClient = (options: SyncOptions): SyncPort & { readonly close: (
       onView: undefined,
       sharedThrough: 0,
       sinceCheckpoint: 0,
-      rewindTo: undefined,
+      damaged: false,
+      sentThrough: 0,
+      typingTimer: undefined,
+      snapshotParts: [],
       askedFrom: undefined,
       logWrites: Promise.resolve(),
       status: { state: 'connecting', unsent: 0 },

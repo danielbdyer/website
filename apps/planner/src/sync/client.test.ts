@@ -1,57 +1,18 @@
 import { IDBFactory } from 'fake-indexeddb';
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
-import { answer, type Store } from '../../worker/log';
+import { answer, append, type Store } from '../../worker/log';
+import { isSnapshotDue, keepSnapshot, projectShared } from '../../worker/snapshots';
+import { memoryStore } from '../../worker/store.fixture';
 import { logAdapter } from '../log/adapter';
+import { authored, changedEvent } from '../log/events';
 import { openLog } from '../log/idb';
-import { project } from '../log/project';
+import { EMPTY, project } from '../log/project';
 import type { AppData } from '../types';
 import { syncClient, type SyncStatus } from './client';
 import type { Connection, Listener } from './connection';
-import { assemble, type ClientMessage, type Piece, type ServerMessage } from './protocol';
-
-/** The server's storage, in memory, standing in for the PlannerRoom's SQLite. */
-const memoryStore = (): Store & { readonly text: () => string } => {
-  const stored: {
-    pieces: readonly Piece[];
-    events: readonly { seq: number; origin: string; originStep: number }[];
-  } = { pieces: [], events: [] };
-  const same =
-    (origin: string, originStep: number) => (p: { origin: string; originStep: number }) =>
-      p.origin === origin && p.originStep === originStep;
-  const piecesOfEvent = (origin: string, originStep: number) => {
-    const seq = stored.events.find(same(origin, originStep))?.seq;
-    return stored.pieces
-      .filter(same(origin, originStep))
-      .toSorted((a, b) => a.index - b.index)
-      .map((p) => (seq === undefined ? p : { ...p, seq }));
-  };
-  return {
-    head: () => stored.events.at(-1)?.seq ?? 0,
-    sharedAfter: (after) =>
-      stored.events
-        .filter((e) => e.seq > after)
-        .flatMap((e) =>
-          piecesOfEvent(e.origin, e.originStep).flatMap((p) => ('seq' in p ? [p] : [])),
-        ),
-    piecesOfEvent: piecesOfEvent,
-    storePiece: (piece) => {
-      const known = stored.pieces.some(
-        (p) => same(piece.origin, piece.originStep)(p) && p.index === piece.index,
-      );
-      if (!known) stored.pieces = [...stored.pieces, piece];
-    },
-    assignSeq: (origin, originStep) => {
-      const seq = (stored.events.at(-1)?.seq ?? 0) + 1;
-      stored.events = [...stored.events, { seq, origin, originStep }];
-      return seq;
-    },
-    deleteEvent: (origin, originStep) => {
-      stored.pieces = stored.pieces.filter((p) => !same(origin, originStep)(p));
-    },
-    text: () => stored.pieces.map((p) => p.text).join(''),
-  };
-};
+import { assemble, toPieces, type ClientMessage, type ServerMessage } from './protocol';
+import { SNAPSHOT_EVERY } from './snapshot';
 
 interface Line {
   readonly listener: Listener;
@@ -68,6 +29,8 @@ const theServer = () => {
   };
   const all: { lines: readonly Line[] } = { lines: [] };
   const deliver = (line: Line, message: ClientMessage) => {
+    // As the PlannerRoom does before it handles a message (worker/room.ts).
+    if (isSnapshotDue(store)) keepSnapshot(store, projectShared(store, EMPTY));
     const replies = answer(store, message, line.greeted);
     if (message.type === 'hello') line.greeted = true;
     replies.forEach(({ to, message: reply }) => {
@@ -118,6 +81,7 @@ const aDevice = (
   name: string,
   factory = new IDBFactory(),
   online = true,
+  typingWaitMs = 20,
 ) => {
   const seen: {
     last: AppData | undefined;
@@ -127,6 +91,7 @@ const aDevice = (
   const storage = logAdapter(openLog('planner', factory), {
     sync: syncClient({
       newDevice: () => name,
+      typingWaitMs,
       onStatus: (status) => {
         seen.status = status;
       },
@@ -257,6 +222,22 @@ describe('sync between two devices through the server', () => {
   });
 });
 
+/** Adds events to the shared log from a device that is not connected. */
+const fillLog = (store: Store, count: number) => {
+  Array.from({ length: count }, (_, n) =>
+    append(
+      store,
+      toPieces(
+        'desktop',
+        n + 1,
+        changedEvent(authored, '2026-12-08T09:00:00.000Z', [
+          { op: 'set', path: ['settings', 'accent'], value: `accent ${String(n + 1)}` },
+        ]),
+      ),
+    ),
+  );
+};
+
 /** Two devices that both show `Morning pages`. */
 const twoDevices = async () => {
   const server = theServer();
@@ -382,5 +363,93 @@ describe('a device that misses or cannot read an event', () => {
       const again = aDevice(server, 'phone', phone.factory, false);
       expect(monOf(await again.storage.load())).toEqual(['Morning pages', 'Walk', 'Tea']);
     });
+  });
+});
+
+describe('typing, and a device that is far behind', () => {
+  it('shares a run of typing as one event, and confirms every keystroke it covers', async () => {
+    const { server, laptop, phone } = await twoDevices();
+    const text = 'Morning pages, then tea';
+    const words = Array.from({ length: 10 }, (_, n) => text.slice(0, 13 + n + 1));
+    await words.reduce(
+      (typed, word) => typed.then(() => laptop.storage.save(planner([{ id: 'a', text: word }]))),
+      Promise.resolve(),
+    );
+    await vi.waitFor(() => {
+      expect(monOf(phone.seen.last)).toEqual([text]);
+      expect(laptop.seen.status?.unsent).toBe(0);
+    });
+    expect(server.store.head()).toBeLessThan(6);
+    // Every keystroke is still in the laptop's own log, and none is sent again.
+    expect(await laptop.storage.exportLog()).toHaveLength(11);
+    const head = server.store.head();
+    const reopened = aDevice(server, 'laptop', laptop.factory);
+    await reopened.storage.load();
+    await vi.waitFor(() => {
+      expect(reopened.seen.status).toMatchObject({ state: 'on', unsent: 0 });
+    });
+    expect(server.store.head()).toBe(head);
+  });
+
+  it('sends waiting typing at once when the page is hidden', async () => {
+    const server = theServer();
+    const laptop = aDevice(server, 'laptop', new IDBFactory(), true, 60_000);
+    await laptop.storage.load();
+    await laptop.storage.save(planner([first]));
+    await vi.waitFor(() => {
+      expect(laptop.seen.status).toMatchObject({ state: 'on', unsent: 0 });
+    });
+    await laptop.storage.save(planner([{ id: 'a', text: 'Morning pages!' }]));
+    expect(server.store.head()).toBe(1);
+    laptop.seen.line?.line.listener.hiding();
+    await vi.waitFor(() => {
+      expect(server.store.head()).toBe(2);
+    });
+  });
+
+  it('gives a new device a snapshot and the events after it, and it opens offline from them', async () => {
+    const { server } = await twoDevices();
+    fillLog(server.store, SNAPSHOT_EVERY + 5);
+    const tablet = aDevice(server, 'tablet');
+    const kinds: string[] = [];
+    server.transit.change = (reply, line) => {
+      if (line === tablet.seen.line?.line) kinds.push(reply.type);
+      return reply;
+    };
+    await tablet.storage.load();
+    await vi.waitFor(() => {
+      expect(tablet.seen.last?.settings.accent).toBe(`accent ${String(SNAPSHOT_EVERY + 5)}`);
+    });
+    expect(kinds).toContain('snapshot');
+    expect(monOf(tablet.seen.last)).toEqual(['Morning pages']);
+
+    await vi.waitFor(async () => {
+      const offline = aDevice(server, 'tablet', tablet.factory, false);
+      const opened = await offline.storage.load();
+      expect(opened?.settings.accent).toBe(`accent ${String(SNAPSHOT_EVERY + 5)}`);
+    });
+  });
+
+  it('confirms what a far-behind device wrote, even when the snapshot already holds it', async () => {
+    const { server, phone } = await twoDevices();
+    // The phone's change reaches the server, but the phone never hears that it did.
+    const quiet = server.transit.change;
+    server.transit.change = (reply, line) =>
+      line === phone.seen.line?.line ? undefined : quiet(reply, line);
+    await phone.storage.save(planner([first, walk]));
+    await vi.waitFor(() => {
+      expect(server.store.head()).toBe(2);
+    });
+    phone.seen.line?.close();
+    server.transit.change = quiet;
+    fillLog(server.store, SNAPSHOT_EVERY + 5);
+
+    const back = aDevice(server, 'phone', phone.factory);
+    await back.storage.load();
+    await vi.waitFor(() => {
+      expect(back.seen.status).toMatchObject({ state: 'on', unsent: 0 });
+      expect(monOf(back.seen.last)).toEqual(['Morning pages', 'Walk']);
+    });
+    expect(server.store.head()).toBe(SNAPSHOT_EVERY + 7);
   });
 });

@@ -39,6 +39,10 @@ const opSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('move'), path, id: z.string(), after: z.string().nullable() }),
 ]);
 
+/** The steps of the earlier typing this event covers, when a run of typing was combined into it before
+ *  it was shared (src/sync/typing.ts). */
+const covers = z.array(z.number().int().positive()).readonly().optional();
+
 const plannerUnion = z.discriminatedUnion('kind', [
   /** The whole document, as the log's first event or as an imported planner. */
   eventEnvelope.extend({
@@ -48,11 +52,13 @@ const plannerUnion = z.discriminatedUnion('kind', [
   /** One change to the document, as a list of ops (ops.ts). */
   eventEnvelope.extend({
     kind: z.literal('planner.changed'),
+    covers,
     payload: z.object({ ops: z.array(opSchema).readonly() }),
   }),
   /** A draft's text, saved so it is not lost before Enter is pressed. */
   eventEnvelope.extend({
     kind: z.literal('planner.drafted'),
+    covers,
     payload: z.object({ place: z.string(), text: z.string() }),
   }),
   /** A schema that agents read the planner with (src/discussion). */

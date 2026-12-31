@@ -15,7 +15,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { authored, changedEvent, seededEvent } from '../src/log/events.ts';
+import { project } from '../src/log/project.ts';
 import { assemble, toBatches, toPieces } from '../src/sync/protocol.ts';
+import { readSnapshot, SNAPSHOT_EVERY, SNAPSHOT_VERSION } from '../src/sync/snapshot.ts';
 
 const PLANNER = path.join(import.meta.dirname, '..');
 const AT = '2026-12-08T09:00:00.000Z';
@@ -71,7 +73,7 @@ const startWorker = async () => {
 };
 
 /** Connects a device to the sync and records every message it receives and every event it assembles. */
-const device = (base, name, after) =>
+const device = (base, name, after, snapshots) =>
   new Promise((resolve, reject) => {
     const socket = new WebSocket(`${base.replace(/^http/, 'ws')}/sync`);
     const heard = [];
@@ -87,7 +89,7 @@ const device = (base, name, after) =>
     });
     socket.addEventListener('error', () => reject(new Error(`${name} could not connect`)));
     socket.addEventListener('open', () => {
-      socket.send(JSON.stringify({ type: 'hello', device: name, after }));
+      socket.send(JSON.stringify({ type: 'hello', device: name, after, snapshots }));
       resolve({
         name,
         heard,
@@ -118,6 +120,55 @@ const note = (text) =>
 const order = (d) =>
   d.state.whole.map((e) => `${String(e.seq)}:${e.origin}/${String(e.originStep)}`);
 const lastSeq = (d) => Math.max(0, ...d.state.whole.map((e) => e.seq));
+
+/** A device that is far behind receives a snapshot, and one that reads no snapshots every event. Typing
+ *  that another event covers is not stored again. */
+const snapshots = async (base) => {
+  const phone = await device(base, 'desk', 0);
+  await until('welcome', () => phone.heard.some((m) => m.type === 'welcome'));
+  const head = phone.heard[0].head;
+  for (let step = 1; step <= SNAPSHOT_EVERY; step += 1) phone.append(step, note(String(step)));
+  phone.append(SNAPSHOT_EVERY + 3, {
+    ...note('typed'),
+    covers: [SNAPSHOT_EVERY + 1, SNAPSHOT_EVERY + 2],
+  });
+  const last = head + SNAPSHOT_EVERY + 1;
+  await until('every event', () => lastSeq(phone) === last, 60_000);
+  phone.append(SNAPSHOT_EVERY + 2, { ...note('type'), covers: [SNAPSHOT_EVERY + 1] });
+  phone.append(SNAPSHOT_EVERY + 4, note('last'));
+  await until('the last event', () => lastSeq(phone) === last + 1);
+  check(
+    'a shorter run of typing that another event covers takes no place',
+    phone.state.whole.filter((e) => e.originStep === SNAPSHOT_EVERY + 2).length === 0,
+  );
+
+  const every = await device(base, 'every', 0);
+  await until('the whole log', () => lastSeq(every) === last + 1, 60_000);
+  const tablet = await device(base, 'tablet', 0, SNAPSHOT_VERSION);
+  await until('the snapshot', () => {
+    const parts = tablet.heard.filter((m) => m.type === 'snapshot');
+    return parts.length > 0 && parts.length === parts[0].count;
+  });
+  await sleep(300);
+  const parts = tablet.heard.filter((m) => m.type === 'snapshot');
+  const snapshot = readSnapshot({ seq: parts[0].seq, parts: parts.map((m) => m.text) });
+  const planner = (events, from) =>
+    project(
+      events.map((e) => ({ ...e.event, step: e.seq })),
+      from,
+    );
+  check(
+    'a device far behind gets the same planner from a snapshot as from every event',
+    JSON.stringify(planner(tablet.state.whole, snapshot).document) ===
+      JSON.stringify(planner(every.state.whole).document),
+    `snapshot at ${String(parts[0].seq)} in ${String(parts.length)} parts, then ${String(tablet.state.whole.length)} events of ${String(last + 1)}`,
+  );
+  check(
+    'a device that does not read snapshots is sent none',
+    !every.heard.some((m) => m.type === 'snapshot'),
+  );
+  await Promise.all([phone, every, tablet].map((d) => d.close()));
+};
 
 const sync = async (base) => {
   const phone = await device(base, 'phone', 0);
@@ -242,6 +293,7 @@ const main = async () => {
   try {
     console.log(`against ${worker.url}`);
     await sync(worker.url);
+    await snapshots(worker.url);
     await images(worker.url);
   } finally {
     worker.stop();
