@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { titleParts } from './highlight';
+import { titleParts } from './titleParts';
 
 const lit = (text: string, query: string) =>
   titleParts(text, query)
