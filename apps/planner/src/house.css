@@ -289,3 +289,16 @@
   border-right-color: transparent;
   box-shadow: inset -1px 0 0 var(--border);
 }
+
+/* Phones: the toast sits above the assistant's launcher, which would cover its button, and wraps. */
+@media (width <= 760px) {
+  .toast {
+    bottom: 80px;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+  }
+
+  .toast-text {
+    white-space: normal;
+  }
+}

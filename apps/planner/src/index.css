@@ -4594,17 +4594,6 @@ input[type='date'].cf-input { color-scheme: inherit; }
   .toast { animation: none; }
 }
 
-/* Phones: the toast sits above the assistant's launcher, which would cover its button, and wraps. */
-@media (max-width: 760px) {
-  .toast {
-    bottom: 80px;
-    width: max-content;
-    max-width: calc(100vw - 32px);
-  }
-
-  .toast-text { white-space: normal; }
-}
-
 /* ————— weekly review ————— */
 .review-link.pending::before {
   content: '';
