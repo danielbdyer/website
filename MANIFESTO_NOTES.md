@@ -64,7 +64,7 @@ Auto-related inference (a "you might also like" computed from substring overlap,
 **Where it lives.**
 The geometric figure at [`src/shared/atoms/GeometricFigure/`](./src/shared/atoms/GeometricFigure/) — 60s linear rotation, IntersectionObserver pause when off-screen. The Diamond at [`src/shared/atoms/Diamond/`](./src/shared/atoms/Diamond/) — 45° rotate on group-hover of the wordmark, 300ms. The Reveal molecule at [`src/shared/molecules/Reveal/`](./src/shared/molecules/Reveal/) — 14px translateY, 600ms, `cubic-bezier(0.23, 1, 0.32, 1)`, threshold 0.08. The view-transition pairings live on `WorkView`, `WorkHero`, `WorkEntry`, `WorkRow`, and `FacetCard` — five surfaces, four canonical generators, one body moving. React Compiler is wired in [`vite.config.ts`](./vite.config.ts) and enforced in [`eslint.config.js`](./eslint.config.js):
 
-- `react-compiler/react-compiler: 'error'` — bailouts are a lint failure
+- `eslint-plugin-react-hooks`'s compiler rules at `'error'` — bailouts are a lint failure
 - `no-restricted-syntax` warns on manual `useMemo` / `useCallback`
 - `no-restricted-imports` warns on `memo` / `forwardRef` from `react`
 - `react/jsx-max-depth: 4` — working memory's structural ceiling
@@ -159,7 +159,7 @@ Commands and checks that prove the manifesto's claims have not drifted. Run thes
 
 | Claim | How to verify |
 |---|---|
-| *"Render is a pure function"* | `pnpm lint` — `react-compiler/react-compiler` errors flag any bailout. |
+| *"Render is a pure function"* | `pnpm lint` — the `react-hooks/*` compiler rules flag bailouts. |
 | *"No inline view-transition strings"* | `grep -rn "viewTransitionName: ['\"]" src/` — expect zero hits outside `view-transition-names.ts`. |
 | *"Closed sets"* | Diff `src/shared/types/common.ts` against `DOMAIN_MODEL.md` §"Enforced in Code". They should match exactly. |
 | *"Mode architecturally absent"* | `grep -rn "export type Mode" src/` — expect zero hits. |

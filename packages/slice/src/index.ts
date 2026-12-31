@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 // ─── @dbd/slice — the contract that crosses the wall ───────────────
 //
@@ -54,16 +54,16 @@ export type GhostOperation = (typeof GHOST_OPERATIONS)[number];
 
 // ─── Schema ───────────────────────────────────────────────────────
 
-const id = z.string().min(1);
-const unit = z.number().min(0).max(1);
+const id = z.string().check(z.minLength(1));
+const unit = z.number().check(z.gte(0), z.lte(1));
 
 /** One bearing of the compass: the site's facets, the vault's
  *  constellations. Azimuth in degrees, [0, 360). */
 export const axisSchema = z.object({
   id,
-  name: z.string().min(1),
-  azimuthDeg: z.number().min(0).lt(360),
-  hue: z.string().min(1).optional(),
+  name: z.string().check(z.minLength(1)),
+  azimuthDeg: z.number().check(z.gte(0), z.lt(360)),
+  hue: z.optional(z.string().check(z.minLength(1))),
 });
 export type Axis = z.infer<typeof axisSchema>;
 
@@ -72,14 +72,14 @@ export type Axis = z.infer<typeof axisSchema>;
  *  site's room); absent when the source has none. */
 export const sliceNodeSchema = z.object({
   id,
-  title: z.string().min(1),
-  kind: z.string().min(1),
-  axes: z.array(id).default([]),
-  summary: z.string().optional(),
+  title: z.string().check(z.minLength(1)),
+  kind: z.string().check(z.minLength(1)),
+  axes: z._default(z.array(id), []),
+  summary: z.optional(z.string()),
   createdAt: z.iso.datetime(),
-  status: z.enum(METABOLIC_STATES).optional(),
-  href: z.string().min(1).optional(),
-  group: z.string().min(1).optional(),
+  status: z.optional(z.enum(METABOLIC_STATES)),
+  href: z.optional(z.string().check(z.minLength(1))),
+  group: z.optional(z.string().check(z.minLength(1))),
 });
 export type SliceNode = z.infer<typeof sliceNodeSchema>;
 
@@ -89,7 +89,7 @@ export const sliceEdgeSchema = z.object({
   predicate: z.enum([...PREDICATES, ...SOFT_PREDICATES]),
   object: id,
   origin: z.enum(ORIGINS),
-  weight: unit.optional(),
+  weight: z.optional(unit),
 });
 export type SliceEdge = z.infer<typeof sliceEdgeSchema>;
 
@@ -97,18 +97,18 @@ export type SliceEdge = z.infer<typeof sliceEdgeSchema>;
 export const ghostSchema = z.object({
   id,
   operation: z.enum(GHOST_OPERATIONS),
-  title: z.string().min(1).optional(),
-  subject: id.optional(),
-  predicate: z.enum(PREDICATES).optional(),
-  object: id.optional(),
-  confidence: unit.optional(),
-  evidence: z.string().optional(),
+  title: z.optional(z.string().check(z.minLength(1))),
+  subject: z.optional(id),
+  predicate: z.optional(z.enum(PREDICATES)),
+  object: z.optional(id),
+  confidence: z.optional(unit),
+  evidence: z.optional(z.string()),
 });
 export type Ghost = z.infer<typeof ghostSchema>;
 
 export const pendingSchema = z.object({
-  unresolved: z.number().int().min(0),
-  ghosts: z.array(ghostSchema).default([]),
+  unresolved: z.int().check(z.gte(0)),
+  ghosts: z._default(z.array(ghostSchema), []),
 });
 export type Pending = z.infer<typeof pendingSchema>;
 
@@ -157,11 +157,13 @@ export function groundingIssues(slice: Slice): readonly string[] {
 }
 
 /** The schema of record. Shape, then grounding. */
-export const sliceSchema = sliceShape.superRefine((slice, ctx) => {
-  groundingIssues(slice).forEach((message) => {
-    ctx.addIssue({ code: 'custom', message });
-  });
-});
+export const sliceSchema = sliceShape.check(
+  z.superRefine((slice, ctx) => {
+    groundingIssues(slice).forEach((message) => {
+      ctx.addIssue({ code: 'custom', message });
+    });
+  }),
+);
 
 /** Parse unknown input as a slice, or throw with every issue named. */
 export function parseSlice(input: unknown): Slice {

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Room, Facet, Posture, ReferentType } from '@/shared/types/common';
 
 const ROOMS = ['foyer', 'studio', 'garden', 'study', 'salon'] as const satisfies readonly Room[];
@@ -41,8 +41,8 @@ export const referentTypeSchema = z.enum(REFERENT_TYPES);
 // entry). Distinct from the site's `Person` (Danny), which is built into
 // the JSON-LD pipeline rather than authored.
 export const personRefSchema = z.object({
-  name: z.string().min(1),
-  url: z.string().url().optional(),
+  name: z.string().check(z.minLength(1)),
+  url: z.optional(z.url()),
 });
 
 // The external creative work a salon entry is *about* — the artwork,
@@ -51,10 +51,10 @@ export const personRefSchema = z.object({
 // (referent → creator → role-aware property like `composer`/`author`).
 export const referentSchema = z.object({
   type: referentTypeSchema,
-  name: z.string().min(1),
-  creator: personRefSchema.optional(),
-  year: z.number().int().optional(),
-  url: z.string().url().optional(),
+  name: z.string().check(z.minLength(1)),
+  creator: z.optional(personRefSchema),
+  year: z.optional(z.int()),
+  url: z.optional(z.url()),
 });
 
 // A single image attached to a work. Optional — most works have none.
@@ -63,31 +63,33 @@ export const referentSchema = z.object({
 // The two are intentionally separate; a caption can be evocative where a
 // credit must be exact.
 export const imageSchema = z.object({
-  src: z.string().min(1),
-  alt: z.string().min(1),
-  caption: z.string().optional(),
-  credit: z.string().optional(),
+  src: z.string().check(z.minLength(1)),
+  alt: z.string().check(z.minLength(1)),
+  caption: z.optional(z.string()),
+  credit: z.optional(z.string()),
 });
 
 export const workFrontmatterSchema = z.object({
-  title: z.string().min(1),
-  date: z.coerce.date().refine((d) => !Number.isNaN(d.getTime()), {
-    message: 'Invalid date — expected a parseable date string',
-  }),
-  summary: z.string().optional(),
-  facets: z.array(facetSchema).default([]),
-  type: workTypeSchema.optional(),
+  title: z.string().check(z.minLength(1)),
+  date: z.coerce.date().check(
+    z.refine((d) => !Number.isNaN(d.getTime()), {
+      message: 'Invalid date — expected a parseable date string',
+    }),
+  ),
+  summary: z.optional(z.string()),
+  facets: z._default(z.array(facetSchema), []),
+  type: z.optional(workTypeSchema),
   // Posture is meaningful on Salon works. The schema does not refuse it
   // elsewhere (no per-room frontmatter constraints today), but content
   // outside the Salon should not carry it. See DOMAIN_MODEL.md §Postures.
-  posture: postureSchema.optional(),
-  image: imageSchema.optional(),
-  referent: referentSchema.optional(),
+  posture: z.optional(postureSchema),
+  image: z.optional(imageSchema),
+  referent: z.optional(referentSchema),
   // Authorial flag: when true, the facet-page masonry treats this work
   // as a hero interjection — a larger card that breaks the descending
   // rhythm. Default off; curated, not inferred.
-  feature: z.boolean().default(false),
-  draft: z.boolean().default(false),
+  feature: z._default(z.boolean(), false),
+  draft: z._default(z.boolean(), false),
 });
 
 export type WorkFrontmatter = z.infer<typeof workFrontmatterSchema>;

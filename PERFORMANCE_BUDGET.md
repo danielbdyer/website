@@ -43,6 +43,8 @@ As of the post-SSG state with the content loader moved to `createServerFn`:
 
 *As of 2026-09-05, later the same day (the eleventh pass): the main entry ~106 KB gzipped, the eager set ~226 KB, and the sky's lazy layers ~43 KB; the eager floor moved from 225 to 227 KB for the look-up as a space and the daystar's seat, named in `.size-limit.cjs`.*
 
+*As of 2026-12-30: the eager set ~217 KB and the main entry ~163 KB gzipped. Vite 8.4 folds the chunk every page shared into the main entry, so the entry reads larger while a page loads less. The schemas the client reads use `zod/mini`: zod 4.6's full build is ~25 KB gzipped, and the small one ~6 KB. Import `zod/mini`, not `zod`, in anything the client reaches.*
+
 `marked` and `gray-matter` are no longer in the client bundle. The loader module is server-only (only reached via `createServerFn` handler bodies, which Start's plugin strips from client chunks). The 70KB-gzipped drop from the pre-refactor bundle reflects that extraction.
 
 The remaining JS weight is primarily:

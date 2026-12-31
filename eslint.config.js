@@ -3,7 +3,6 @@ import tseslint from 'typescript-eslint';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
-import reactCompiler from 'eslint-plugin-react-compiler';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import unicorn from 'eslint-plugin-unicorn';
 import boundaries from 'eslint-plugin-boundaries';
@@ -77,7 +76,6 @@ export default tseslint.config(
       react,
       'react-hooks': reactHooks,
       'react-refresh': reactRefresh,
-      'react-compiler': reactCompiler,
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
@@ -87,11 +85,14 @@ export default tseslint.config(
       // hooks, side effects in render). The babel plugin in
       // vite.config.ts does the actual memoization at build time;
       // this rule names violations at lint time so they're caught
-      // before the compiler bails silently. See REACT_NORTH_STAR.md
+      // before the compiler bails silently. The rules are the ones
+      // eslint-plugin-react-hooks carries: the recommended set above,
+      // plus the two below, which it leaves out. See REACT_NORTH_STAR.md
       // §"React Compiler" for the adoption note. Pairs with the
       // FP-shaped no-restricted-syntax block in §"FP discipline"
       // below; useMemo / useCallback bails surface there.
-      'react-compiler/react-compiler': 'error',
+      'react-hooks/hooks': 'error',
+      'react-hooks/syntax': 'error',
       // JSX nesting depth — North Star §"Structural Thresholds"
       // commits to 2–3 target, 4 hard limit. Matches working memory
       // stack depth; deeper trees are a refactor signal, not a style

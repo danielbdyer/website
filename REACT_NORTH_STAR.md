@@ -389,7 +389,7 @@ The React Compiler (configured via `babel-plugin-react-compiler` in `vite.config
 
 **Lint enforcement.** Three rules in `eslint.config.js` keep the discipline:
 
-- `react-compiler/react-compiler` (error) — flags components and hooks the compiler bails on (mutations, conditionally-called hooks, side effects in render). Fixing these makes code compiler-eligible.
+- the compiler rules in `eslint-plugin-react-hooks` (error) — flag components and hooks the compiler bails on (mutations, conditionally-called hooks, side effects in render). Fixing these makes code compiler-eligible.
 - `no-restricted-syntax` (warn) — surfaces `useMemo` and `useCallback` calls with a message pointing here. Warnings (not errors) so a genuine bail-out can be silenced with a `// eslint-disable-next-line` and a one-line reason.
 - `no-restricted-imports` (warn) — surfaces `memo` and `forwardRef` imports. Both are legacy in React 19: `forwardRef` is unnecessary because `ref` is a regular prop, and `memo` is unnecessary because the compiler memoizes components.
 

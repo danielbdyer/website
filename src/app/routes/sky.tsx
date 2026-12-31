@@ -1,5 +1,5 @@
 import { Link, Outlet, createFileRoute, useMatch, useNavigate } from '@tanstack/react-router';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { Constellation } from '@dbd/sky';
 import { useTheme } from '@/app/providers';
 import { useReturnGesture } from '@/shared/hooks/useReturnGesture';
@@ -9,7 +9,7 @@ import { getConstellationGraph } from '@/shared/content/constellation';
 // `focus` names a work's star (`{room}/{slug}`) the sky opens centered
 // on — the look-up jump from a work page. Optional: bare /sky opens at
 // the polestar. CONSTELLATION_PARALLEL.md §"The Orientation Contract."
-const skySearchSchema = z.object({ focus: z.string().optional() });
+const skySearchSchema = z.object({ focus: z.optional(z.string()) });
 
 // The constellation route. The visitor enters by looking up; the page
 // occupies the entire viewport — no nav, no footer, no column. The

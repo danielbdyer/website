@@ -263,6 +263,7 @@ words:
   - cloudflare
   - workerd
   - wrangler
+  - miniflare
   - cfwa
   - shaivism
   - kashmir
