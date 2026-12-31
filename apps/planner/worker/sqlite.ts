@@ -3,6 +3,7 @@
 // seq. An event's text is stored only in its pieces.
 
 import type { Piece, SharedPiece } from '../src/sync/protocol';
+import { SNAPSHOT_VERSION } from '../src/sync/snapshot';
 import type { Store } from './log';
 
 type Row = Record<string, SqlStorageValue>;
@@ -20,10 +21,47 @@ const pieceOf = (row: Row): Piece => ({
 
 const sharedPieceOf = (row: Row): SharedPiece => ({ ...pieceOf(row), seq: count(row.seq) });
 
+const rowsOf =
+  (sql: SqlStorage) =>
+  (query: string, ...bindings: readonly SqlStorageValue[]): readonly Row[] =>
+    sql.exec(query, ...bindings).toArray();
+
+/** The latest snapshot of the shared log (snapshots.ts), its text in parts, one part in each row. */
+const snapshotStore = (
+  sql: SqlStorage,
+): Pick<Store, 'snapshot' | 'snapshotSeq' | 'saveSnapshot'> => {
+  const rows = rowsOf(sql);
+  sql.exec(`CREATE TABLE IF NOT EXISTS snapshot (
+    idx INTEGER PRIMARY KEY, seq INTEGER NOT NULL, version INTEGER NOT NULL, text TEXT NOT NULL)`);
+  return {
+    snapshot: () => {
+      const parts = rows(
+        'SELECT seq, text FROM snapshot WHERE version = ? ORDER BY idx',
+        SNAPSHOT_VERSION,
+      );
+      const [first] = parts;
+      return first && { seq: count(first.seq), parts: parts.map((row) => text(row.text)) };
+    },
+    snapshotSeq: () =>
+      count(rows('SELECT seq FROM snapshot WHERE version = ? LIMIT 1', SNAPSHOT_VERSION)[0]?.seq),
+    saveSnapshot: ({ seq, parts }) => {
+      sql.exec('DELETE FROM snapshot');
+      parts.forEach((part, index) => {
+        sql.exec(
+          'INSERT INTO snapshot (idx, seq, version, text) VALUES (?, ?, ?, ?)',
+          index,
+          seq,
+          SNAPSHOT_VERSION,
+          part,
+        );
+      });
+    },
+  };
+};
+
 /** Returns a Store backed by a Durable Object's SQLite, creating the tables if they do not exist. */
 export const sqliteStore = (sql: SqlStorage): Store => {
-  const rows = (query: string, ...bindings: readonly SqlStorageValue[]): readonly Row[] =>
-    sql.exec(query, ...bindings).toArray();
+  const rows = rowsOf(sql);
   sql.exec(`CREATE TABLE IF NOT EXISTS pieces (
     origin TEXT NOT NULL, origin_step INTEGER NOT NULL, idx INTEGER NOT NULL,
     count INTEGER NOT NULL, text TEXT NOT NULL,
@@ -32,14 +70,20 @@ export const sqliteStore = (sql: SqlStorage): Store => {
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     origin TEXT NOT NULL, origin_step INTEGER NOT NULL, count INTEGER NOT NULL,
     UNIQUE (origin, origin_step))`);
+  // One row for each event that typing was combined into, with the first step it covers.
+  sql.exec(`CREATE TABLE IF NOT EXISTS covering (
+    origin TEXT NOT NULL, origin_step INTEGER NOT NULL, first_step INTEGER NOT NULL,
+    PRIMARY KEY (origin, origin_step))`);
   return {
     head: () => count(rows('SELECT COALESCE(MAX(seq), 0) AS head FROM events')[0]?.head),
-    sharedAfter: (after) =>
+    sharedAfter: (after, most = -1) =>
       rows(
         `SELECT e.seq, p.origin, p.origin_step, p.idx, p.count, p.text
-         FROM events e JOIN pieces p ON p.origin = e.origin AND p.origin_step = e.origin_step
-         WHERE e.seq > ? ORDER BY e.seq, p.idx`,
+         FROM (SELECT * FROM events WHERE seq > ? ORDER BY seq LIMIT ?) e
+         JOIN pieces p ON p.origin = e.origin AND p.origin_step = e.origin_step
+         ORDER BY e.seq, p.idx`,
         after,
+        most,
       ).map(sharedPieceOf),
     piecesOfEvent: (origin, originStep) =>
       rows(
@@ -59,15 +103,31 @@ export const sqliteStore = (sql: SqlStorage): Store => {
         piece.text,
       );
     },
-    assignSeq: (origin, originStep, pieces) =>
-      count(
+    assignSeq: (origin, originStep, pieces, covers) => {
+      if (covers.length > 0)
+        sql.exec(
+          'INSERT OR IGNORE INTO covering (origin, origin_step, first_step) VALUES (?, ?, ?)',
+          origin,
+          originStep,
+          Math.min(...covers),
+        );
+      return count(
         rows(
           'INSERT INTO events (origin, origin_step, count) VALUES (?, ?, ?) RETURNING seq',
           origin,
           originStep,
           pieces,
         )[0]?.seq,
-      ),
+      );
+    },
+    mayCover: (origin, originStep) =>
+      rows(
+        'SELECT origin_step FROM covering WHERE origin = ? AND origin_step > ? AND first_step <= ?',
+        origin,
+        originStep,
+        originStep,
+      ).map((row) => count(row.origin_step)),
+    ...snapshotStore(sql),
     deleteEvent: (origin, originStep) => {
       sql.exec('DELETE FROM pieces WHERE origin = ? AND origin_step = ?', origin, originStep);
     },

@@ -21,7 +21,7 @@ import { exportOf } from '../src/fabric/export';
 import { provenanceOf } from '../src/fabric/provenance';
 import { changedEvent, type Attribution, type NewEvent } from '../src/log/events';
 import { diff } from '../src/log/ops';
-import { EMPTY, project, type Projection } from '../src/log/project';
+import { EMPTY, type Projection } from '../src/log/project';
 import { calibrationOf, renderCalibration } from '../src/discussion/calibration';
 import { measuresOf } from '../src/retrieval/measure';
 import { renderMeasures } from '../src/retrieval/read';
@@ -36,6 +36,7 @@ import {
   type Reply,
   type Store,
 } from './log';
+import { isSnapshotDue, keepSnapshot, projectShared } from './snapshots';
 import { sqliteStore } from './sqlite';
 
 const send = (socket: WebSocket, message: Reply['message']) => {
@@ -157,6 +158,7 @@ export class PlannerRoom extends DurableObject<Env> {
       return Response.json(exportOf(sharedEvents(this.store), new Date().toISOString()), {
         headers: { 'Cache-Control': 'no-store' },
       });
+    this.keepSnapshotIfDue();
     return request.method === 'POST'
       ? handleRequest(this.store, this.ctx, await request.text())
       : connect(this.ctx, request);
@@ -220,8 +222,18 @@ export class PlannerRoom extends DurableObject<Env> {
 
   /** Advances the cached projection to the end of the shared log and returns it. */
   private currentProjection(): Projection {
-    this.projection = project(sharedEvents(this.store, this.projection.step), this.projection);
+    this.projection = projectShared(this.store, this.projection);
     return this.projection;
+  }
+
+  /** Keeps a new snapshot if one is due. A failure is logged and tried again with the next message, so
+   *  it never stops the sync. */
+  private keepSnapshotIfDue(): void {
+    try {
+      if (isSnapshotDue(this.store)) keepSnapshot(this.store, this.currentProjection());
+    } catch (error) {
+      console.error('The snapshot could not be kept.', error);
+    }
   }
 
   /** Advances the cached projection to the end of the shared log and returns its document. */
@@ -233,6 +245,7 @@ export class PlannerRoom extends DurableObject<Env> {
   }
 
   override webSocketMessage(socket: WebSocket, data: string | ArrayBuffer): void {
+    this.keepSnapshotIfDue();
     handleMessage(this.store, this.ctx, socket, data);
   }
 

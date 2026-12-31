@@ -14,6 +14,7 @@
 import { z } from 'zod';
 import type { PlannerEvent } from '../src/log/events';
 import {
+  groupByEvent,
   PIECE_CHARS,
   readEvent,
   toBatches,
@@ -22,6 +23,8 @@ import {
   type ServerMessage,
   type SharedPiece,
 } from '../src/sync/protocol';
+import { SNAPSHOT_EVERY, SNAPSHOT_VERSION, type Snapshot } from '../src/sync/snapshot';
+import { coveredSteps } from '../src/sync/typing';
 
 /** The maximum number of pieces in one event (32 MB of text). */
 export const MOST_PIECES = 128;
@@ -30,8 +33,9 @@ export const MOST_PIECES = 128;
 export interface Store {
   /** Returns the last seq assigned, or 0. */
   readonly head: () => number;
-  /** Returns the pieces of every shared event after seq `after`, ordered by seq, then by index. */
-  readonly sharedAfter: (after: number) => readonly SharedPiece[];
+  /** Returns the pieces of the shared events after seq `after`, ordered by seq, then by index: of every
+   *  event, or of the first `most`. */
+  readonly sharedAfter: (after: number, most?: number) => readonly SharedPiece[];
   /** Returns the stored pieces of one event, ordered by index, each with its seq if the event is shared. */
   readonly piecesOfEvent: (
     origin: string,
@@ -39,8 +43,23 @@ export interface Store {
   ) => readonly (Piece & { seq?: number })[];
   /** Stores a piece. A piece already stored is left unchanged. */
   readonly storePiece: (piece: Piece) => void;
-  /** Assigns a complete event the next seq and returns that seq. */
-  readonly assignSeq: (origin: string, originStep: number, count: number) => number;
+  /** Assigns a complete event the next seq and returns that seq. `covers` is the steps of the typing
+   *  combined into it. */
+  readonly assignSeq: (
+    origin: string,
+    originStep: number,
+    count: number,
+    covers: readonly number[],
+  ) => number;
+  /** Returns the origin steps of the events that may cover `originStep`: those whose first covered
+   *  step is at or before it, and whose own is after. */
+  readonly mayCover: (origin: string, originStep: number) => readonly number[];
+  /** Returns the latest snapshot of this build's version. */
+  readonly snapshot: () => Snapshot | undefined;
+  /** Returns the seq of the latest snapshot of this build's version, or 0. */
+  readonly snapshotSeq: () => number;
+  /** Stores a snapshot in place of the last. */
+  readonly saveSnapshot: (snapshot: Snapshot) => void;
   /** Deletes the pieces of a refused event. */
   readonly deleteEvent: (origin: string, originStep: number) => void;
 }
@@ -60,9 +79,21 @@ const pieceShape = z.object({
 });
 
 const clientShape = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('hello'), device: z.string().min(1), after: z.number().int().min(0) }),
+  z.object({
+    type: z.literal('hello'),
+    device: z.string().min(1),
+    after: z.number().int().min(0),
+    snapshots: z.number().optional(),
+  }),
   z.object({ type: z.literal('append'), pieces: z.array(pieceShape) }),
 ]);
+
+/** Leaves out `snapshots` when the device did not send it. */
+const messageOf = (read: z.infer<typeof clientShape>): ClientMessage => {
+  if (read.type === 'append') return read;
+  const { snapshots, ...hello } = read;
+  return snapshots === undefined ? hello : { ...hello, snapshots };
+};
 
 const parseJson = (text: string): unknown => {
   try {
@@ -77,29 +108,19 @@ const parseJson = (text: string): unknown => {
 export const readClientMessage = (data: string | ArrayBuffer): ClientMessage | undefined => {
   const text = typeof data === 'string' ? data : new TextDecoder().decode(data);
   const read = clientShape.safeParse(parseJson(text));
-  return read.success ? read.data : undefined;
+  return read.success ? messageOf(read.data) : undefined;
 };
 
 /** Parses the list of messages a request to the sync door carries, or returns undefined if the list is
  *  empty or any message is not valid. */
 export const readClientMessages = (text: string): readonly ClientMessage[] | undefined => {
   const read = z.array(clientShape).min(1).safeParse(parseJson(text));
-  return read.success ? read.data : undefined;
+  return read.success ? read.data.map(messageOf) : undefined;
 };
 
 const keyOf = (piece: Piece) => `${piece.origin}\u0000${String(piece.originStep)}`;
 
 const isCount = (count: number) => Number.isInteger(count) && count >= 1 && count <= MOST_PIECES;
-
-/** Groups pieces by event, in the order each event first appears. */
-const byEvent = <P extends Piece>(pieces: readonly P[]): readonly (readonly P[])[] => [
-  ...pieces
-    .reduce(
-      (events, piece) => events.set(keyOf(piece), [...(events.get(keyOf(piece)) ?? []), piece]),
-      new Map<string, readonly P[]>(),
-    )
-    .values(),
-];
 
 /** Returns why an event's pieces cannot be assembled, or undefined if they can. */
 const piecesError = (pieces: readonly Piece[]): string | undefined => {
@@ -114,15 +135,27 @@ const piecesError = (pieces: readonly Piece[]): string | undefined => {
   return undefined;
 };
 
-/** Returns why an event's text is not a valid planner event, or undefined if it is. */
-const eventError = (text: string, seq: number): string | undefined => {
+const textOf = (pieces: readonly Piece[]): string => pieces.map((p) => p.text).join('');
+
+/** Parses an event's text, or returns why it is not a valid planner event. */
+const parseEvent = (text: string, seq: number): PlannerEvent | { readonly error: string } => {
   try {
-    readEvent(text, seq);
-    return undefined;
+    return readEvent(text, seq);
   } catch (error) {
-    return (error instanceof Error ? error.message : String(error)).slice(0, 1000);
+    return { error: (error instanceof Error ? error.message : String(error)).slice(0, 1000) };
   }
 };
+
+/** Returns the pieces of the shared event that covers this step, if one does. Two tabs of one device
+ *  can each send the same typing, and the shorter run must not be applied after the longer one. */
+const coveringPieces = (store: Store, origin: string, originStep: number): readonly SharedPiece[] =>
+  store
+    .mayCover(origin, originStep)
+    .map((step) => sequencedPieces(store.piecesOfEvent(origin, step)))
+    .find((pieces) => {
+      const event = parseEvent(textOf(pieces), 1);
+      return !('error' in event) && coveredSteps(event).includes(originStep);
+    }) ?? [];
 
 type Outcome =
   | { readonly kind: 'waiting' }
@@ -150,7 +183,8 @@ const receive = (store: Store, arrived: readonly Piece[]): Outcome => {
   if (first === undefined) return { kind: 'waiting' };
   const { origin, originStep } = first;
   const before = store.piecesOfEvent(origin, originStep);
-  const already = sequencedPieces(before);
+  const shared = sequencedPieces(before);
+  const already = shared.length > 0 ? shared : coveringPieces(store, origin, originStep);
   if (already.length > 0) return { kind: 'again', pieces: already };
   const fault = piecesError([...before, ...arrived]);
   if (fault !== undefined) return refuse(store, origin, originStep, fault);
@@ -159,9 +193,9 @@ const receive = (store: Store, arrived: readonly Piece[]): Outcome => {
   });
   const held = store.piecesOfEvent(origin, originStep);
   if (held.length < (held[0]?.count ?? 0)) return { kind: 'waiting' };
-  const unread = eventError(held.map((p) => p.text).join(''), store.head() + 1);
-  if (unread !== undefined) return refuse(store, origin, originStep, unread);
-  const seq = store.assignSeq(origin, originStep, held.length);
+  const event = parseEvent(textOf(held), store.head() + 1);
+  if ('error' in event) return refuse(store, origin, originStep, event.error);
+  const seq = store.assignSeq(origin, originStep, held.length, coveredSteps(event));
   return {
     kind: 'shared',
     pieces: held.map(({ seq: _unshared, ...piece }) => ({ ...piece, seq })),
@@ -174,16 +208,28 @@ const sharedTo = (to: Reply['to'], pieces: readonly SharedPiece[]): readonly Rep
 const piecesOf = (outcomes: readonly Outcome[], kind: 'again' | 'shared') =>
   outcomes.flatMap((outcome) => (outcome.kind === kind ? outcome.pieces : []));
 
-/** Replies to hello with the length of the shared log, then every shared event after the device's seq. */
-export const welcome = (store: Store, after: number): readonly Reply[] => [
-  { to: 'sender', message: { type: 'welcome', head: store.head() } },
-  ...sharedTo('sender', store.sharedAfter(after)),
-];
+const snapshotTo = (to: Reply['to'], { seq, parts }: Snapshot): readonly Reply[] =>
+  parts.map((text, index) => ({
+    to,
+    message: { type: 'snapshot', seq, index, count: parts.length, text },
+  }));
+
+/** Replies to hello with the length of the shared log, then every shared event after the device's seq.
+ *  A device that reads snapshots and is far behind the latest receives it, and the events after it. */
+export const welcome = (store: Store, after: number, snapshots?: number): readonly Reply[] => {
+  const reads = snapshots === SNAPSHOT_VERSION && store.snapshotSeq() - after >= SNAPSHOT_EVERY;
+  const snapshot = reads ? store.snapshot() : undefined;
+  return [
+    { to: 'sender', message: { type: 'welcome', head: store.head() } },
+    ...(snapshot === undefined ? [] : snapshotTo('sender', snapshot)),
+    ...sharedTo('sender', store.sharedAfter(snapshot?.seq ?? after)),
+  ];
+};
 
 /** Handles appended pieces. Refusals and repeated events go to the sender only; newly shared events
  *  go to every device. */
 export const append = (store: Store, pieces: readonly Piece[]): readonly Reply[] => {
-  const outcomes = byEvent(pieces).map((arrived) => receive(store, arrived));
+  const outcomes = groupByEvent(pieces).map((arrived) => receive(store, arrived));
   return [
     ...outcomes.flatMap((outcome) => (outcome.kind === 'refused' ? [outcome.refusal] : [])),
     ...sharedTo('sender', piecesOf(outcomes, 'again')),
@@ -204,7 +250,7 @@ export const answer = (
 ): readonly Reply[] => {
   switch (message.type) {
     case 'hello': {
-      return welcome(store, message.after);
+      return welcome(store, message.after, message.snapshots);
     }
     case 'append': {
       return greeted ? append(store, message.pieces) : refuseBeforeHello(message.pieces);
@@ -223,10 +269,10 @@ export const answerEach = (store: Store, messages: readonly ClientMessage[]): re
     { greeted: false, replies: [] },
   ).replies;
 
-/** Returns the shared events after seq `after`, in order. From 0, this is the full export
- *  (DECISIONS.md D-009). */
-export const sharedEvents = (store: Store, after = 0): readonly PlannerEvent[] =>
-  byEvent(store.sharedAfter(after)).flatMap((pieces) => {
+/** Returns the shared events after seq `after`, in order: every one, or the first `most`. From 0, every
+ *  one is the full export (DECISIONS.md D-009). */
+export const sharedEvents = (store: Store, after = 0, most?: number): readonly PlannerEvent[] =>
+  groupByEvent(store.sharedAfter(after, most)).flatMap((pieces) => {
     const [first] = pieces;
     if (first === undefined) return [];
     const text = pieces

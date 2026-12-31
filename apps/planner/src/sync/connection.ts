@@ -15,6 +15,8 @@ export interface Listener {
   readonly opened: () => void;
   readonly heard: (message: ServerMessage) => void;
   readonly lost: () => void;
+  /** Called when the page is hidden or closing, so typing that is waiting is sent now. */
+  readonly hiding: () => void;
 }
 
 const piece = {
@@ -30,6 +32,13 @@ const serverMessage = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('shared'),
     pieces: z.array(z.object({ ...piece, seq: z.number().int().positive() })),
+  }),
+  z.object({
+    type: z.literal('snapshot'),
+    seq: z.number().int().positive(),
+    index: z.number().int().nonnegative(),
+    count: z.number().int().positive(),
+    text: z.string(),
   }),
   z.object({
     type: z.literal('refused'),
@@ -106,6 +115,10 @@ export const connect = (
   const offline = () => {
     line.socket?.close();
   };
+  const visibility = () => {
+    if (document.visibilityState === 'hidden') listener.hiding();
+  };
+  document.addEventListener('visibilitychange', visibility);
   globalThis.addEventListener('online', online);
   globalThis.addEventListener('offline', offline);
   open();
@@ -116,6 +129,7 @@ export const connect = (
     close: () => {
       line.closed = true;
       clearTimeout(line.timer);
+      document.removeEventListener('visibilitychange', visibility);
       globalThis.removeEventListener('online', online);
       globalThis.removeEventListener('offline', offline);
       line.socket?.close();

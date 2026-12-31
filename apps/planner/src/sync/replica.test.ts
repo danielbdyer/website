@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { changedEvent, seededEvent, type PlannerEvent } from '../log/events';
 import { diff } from '../log/ops';
-import type { Piece, SharedPiece } from './protocol';
+import { toPieces, type Piece, type SharedPiece } from './protocol';
 import {
   receivePieces,
   joinSharedLog,
@@ -248,6 +248,41 @@ describe('replicas on several devices', () => {
             expect(finalIds.has(id)).toBe(true);
           });
       }),
+      { numRuns: 400 },
+    );
+  });
+
+  it('never passes over an event that is missing or that it cannot read (INV-PLN-025)', () => {
+    const events = Array.from({ length: 12 }, (_, index) =>
+      index === 0
+        ? seededEvent(who, at(0), { count: 0 })
+        : changedEvent(who, at(index), [{ op: 'set', path: ['count'], value: index }]),
+    );
+    const log = events.flatMap((event, index) =>
+      toPieces('d0', index + 1, event).map((piece): SharedPiece => ({ ...piece, seq: index + 1 })),
+    );
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: log.length }),
+        fc.boolean(),
+        fc.array(fc.integer({ min: 1, max: 5 }), { minLength: 12, maxLength: 12 }),
+        (bad, missing, sizes) => {
+          const sent = log.flatMap((piece) => {
+            if (piece.seq !== bad) return [piece];
+            return missing ? [] : [{ ...piece, text: '{"kind":"planner.later"}' }];
+          });
+          const end = sizes.reduce(
+            ({ replica, rest }, size) => ({
+              replica: receivePieces(replica, rest.slice(0, size)),
+              rest: rest.slice(size),
+            }),
+            { replica: createReplica('d1'), rest: sent },
+          );
+          expect(end.rest).toEqual([]);
+          expect(end.replica.seq).toBe(bad - 1);
+          expect(view(end.replica).document).toEqual(bad === 1 ? undefined : { count: bad - 2 });
+        },
+      ),
       { numRuns: 400 },
     );
   });

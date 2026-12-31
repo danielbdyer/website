@@ -14,6 +14,7 @@ import { FormatToolbar } from './components/FormatToolbar'
 import { SelectionBar } from './components/SelectionBar'
 import { Marquee } from './components/Marquee'
 import { WebMcpTools } from './components/WebMcpTools'
+import { OutdatedNotice } from './components/OutdatedNotice'
 import { Toast } from './components/Toast'
 import { GuideView } from './components/GuideView'
 import { Assistant } from './components/Assistant'
@@ -86,6 +87,7 @@ export default function App() {
       <Marquee />
       <ReviewView />
       <DiscussionPanel />
+      <OutdatedNotice />
       <Toast />
       <WeekCelebration />
       <CommandPalette />

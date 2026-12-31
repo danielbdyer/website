@@ -65,6 +65,12 @@ A different container, also 4 vCPU, headless Chromium, the same run. Every keyst
 
 Another container, 4 vCPU (Intel Xeon at 2.30 GHz), headless Chromium, the same run. Discussions are folded separately from the document, kept in the checkpoint and passed to the planner on load and on every change from the sync. A keystroke writes the same event as before. Editing an item persists at p99 19.1, 19.1 and 19.4 ms, fresh, at a year and at five years, and 19.0, 19.1 and 18.6 ms on a second run. On "+ Add" it is 19.0, 18.8 and 19.6 ms, then 19.6, 19.0 and 19.4 ms. p50 sits near 10 ms. The commit before (c6882dd), measured on this machine in the same hour, gives 18.7, 18.0 and 18.7 ms editing and 19.1, 18.8 and 18.9 ms on "+ Add". The two builds differ by less than either varies between its own runs. This machine misses the budget by about 3 ms whatever is running, like the one before it, so the held item below still stands.
 
+### After combined typing and snapshots (2026-12-30)
+
+An Apple M2 laptop with Chrome, the same run, for the version before and this one. Editing an item persists at p99 19.8 ms fresh, 18.6 ms at a year and 19.7 ms at five years; before, 19.8, 27.4 and 19.7 ms. "+ Add" persists at p99 19.8 ms at five years, and 19.9 ms before. So the change costs a keystroke nothing. Neither version meets the 16 ms budget on this machine: p50 is about 10 ms and p95 about 18 ms at every size.
+
+The shared log was measured with 100,000 simulated keystrokes, sent every two seconds. They become 5,058 shared events, 2.0 MB where each key's event was 27.4 MB. A new device is up to date in 1 ms of work and 0.03 MB received; reading every shared event takes 101 ms. At 300,000 keystrokes it is 2 ms and 0.10 MB, against 274 ms.
+
 ---
 
 ## The phases
@@ -103,6 +109,12 @@ How a device takes part (`src/sync/`). The device's own log doubles as its outbo
 `sync.ts`, `supabase.ts`, the account screens and the sign-in handoff are gone, and with them the last-write merge of whole documents and the backups it needed: the log is the backup now. Settings says, in one line, how the planner is kept.
 
 How it's deployed. Cloudflare's Workers Builds builds the `planner` Worker from `main` of this repository and deploys it on every merge (build `pnpm --filter @dbd/planner build`, deploy `pnpm --filter @dbd/planner exec wrangler deploy`). The deploy attaches planner.danielbdyer.com itself (`wrangler.jsonc`), with no `workers.dev` address or preview URLs, so Cloudflare Access is the only way in. Access's application "planner" uses Danny's reusable "Just Me" policy and his Cloudflare sign-in, for 30 days at a time; its team host and audience tag are in `wrangler.jsonc`, and the Worker checks both on every request it serves past the door. Images go to the R2 bucket `planner-images`. The pnpm the build uses is `package.json`'s `packageManager`. Locally, `pnpm --filter @dbd/planner worker:dev` runs the whole thing with `.dev.vars` (from `.dev.vars.example`) naming the person. `DEV_TENANT` is never set in production.
+
+A device never passes over an event *(2026-12-30)*. It applies only the event after the last one it holds. If an event did not arrive, the device asks for it once more. If it still can't read the next event, as when a page opened before a deploy meets a new kind, it stops syncing, keeps what is written on it, and asks for a refresh. Before this, such a page dropped the whole message and went on from a later event. A device that stored a planner with an event missing goes back to before the gap when it next connects, and receives the rest again.
+
+The shared log grows with what is written, not with each key *(2026-12-30)*. Every keystroke is still its own event in the device's log. Before sharing, the device waits up to two seconds while the person types, and combines a run in one place into its last event, which names the steps it covers. Typing that is waiting is sent when the page is hidden, and on the next connection if the page closed first. Only text set in the same place combines, so a tick, a move or an agent's change is always shared as its own event.
+
+The server keeps a snapshot every 1,000 events (`worker/snapshots.ts`). A device 1,000 or more events behind it receives the snapshot and the events after it, and the server starts from the snapshot when it wakes. Every event stays in the shared log. When a projection's shape or the way events apply changes, raise `SNAPSHOT_VERSION`, and the server computes its snapshot again.
 
 *Done when:* two devices converge whatever the interleaving (a property test: `src/sync/replica.test.ts`, three devices, 400 random schedules of edits, outages and partial deliveries), edits made offline land on reconnect (`src/sync/client.test.ts` and the two-browser demonstration), and no Supabase dependency remains.
 
@@ -490,3 +502,6 @@ Every harvested file a change touches carries the notice that it was modified (s
 | INV-PLN-022 | Placing trees never removes a block or changes one that was there, except to add blocks at the end of a placed point's children. Each point is placed once. Placing again with nothing newly accepted changes nothing | the property test in `src/outline/place.test.ts` |
 | INV-PLN-023 | A schema an agent writes keeps every tag, field and prompt of its parent that it doesn't list in `removes`. Adding to the schema in use gives a schema that keeps all of it and is in use at once. A withdrawn schema is never in use, never shown as a proposal, and never read with | the property tests in `src/discussion/growth.test.ts` and `src/discussion/fold.test.ts` |
 | INV-PLN-024 | Every link a packet writes holds the id of a point, a part or a goal that exists when it is written | the property test in `src/discussion/links.test.ts` |
+| INV-PLN-025 | A device never passes over an event in the shared log: it applies the next one or stops | the property test in `src/sync/replica.test.ts`; `src/sync/client.test.ts` |
+| INV-PLN-026 | Combining typing changes neither the planner nor what is confirmed: the combined events give the same planner, and each keystroke's step is covered once | the property test in `src/sync/typing.test.ts` |
+| INV-PLN-027 | A snapshot and the events after it give the same planner as every event | `worker/snapshots.test.ts` |

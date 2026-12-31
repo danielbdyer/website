@@ -32,12 +32,27 @@ export interface SharedEvent {
 
 export type ClientMessage =
   /** Sent on connecting: the device id, and the last seq of the shared log it already holds. */
-  | { readonly type: 'hello'; readonly device: string; readonly after: number }
+  | {
+      readonly type: 'hello';
+      readonly device: string;
+      readonly after: number;
+      /** The snapshot version this device reads (snapshot.ts). Without it, it is sent every event. */
+      readonly snapshots?: number;
+    }
   | { readonly type: 'append'; readonly pieces: readonly Piece[] };
 
 export type ServerMessage =
   /** The reply to hello: the length of the shared log. Every event after `after` follows as pieces. */
   | { readonly type: 'welcome'; readonly head: number }
+  /** One part of the server's snapshot, sent after welcome to a device that is far behind. The events
+   *  after its seq follow. */
+  | {
+      readonly type: 'snapshot';
+      readonly seq: number;
+      readonly index: number;
+      readonly count: number;
+      readonly text: string;
+    }
   | { readonly type: 'shared'; readonly pieces: readonly SharedPiece[] }
   /** An event the server will not store, with the reason. The device stops sending it. */
   | {
@@ -52,8 +67,11 @@ export const PIECE_CHARS = 256 * 1024;
 /** Maximum text per message, in characters. A message holds whole pieces only. */
 export const MESSAGE_CHARS = 768 * 1024;
 
-const slices = (text: string, size: number): readonly string[] =>
-  text.length <= size ? [text] : [text.slice(0, size), ...slices(text.slice(size), size)];
+/** Cuts a text into parts of at most `size` characters. An empty text is one empty part. */
+export const slices = (text: string, size: number): readonly string[] =>
+  Array.from({ length: Math.max(1, Math.ceil(text.length / size)) }, (_, index) =>
+    text.slice(index * size, (index + 1) * size),
+  );
 
 /** Splits one event into pieces small enough to send and to store. */
 export const toPieces = (origin: string, originStep: number, event: NewEvent): readonly Piece[] => {
@@ -77,15 +95,32 @@ export const readEvent = (text: string, seq: number): PlannerEvent =>
 
 const keyOf = (piece: Piece) => `${piece.origin}\u0000${String(piece.originStep)}`;
 
-/** Reassembles pieces. Returns the complete events in seq order, and the pieces still waiting for
- *  the rest of their event. Pieces arrive in seq order; a repeated piece changes nothing. */
-export const assemble = (
+/** Groups pieces by event, in the order each event first appears. */
+export const groupByEvent = <P extends Piece>(pieces: readonly P[]): readonly (readonly P[])[] => {
+  const events = pieces.reduce(
+    (known, piece) => known.set(keyOf(piece), [...(known.get(keyOf(piece)) ?? []), piece]),
+    new Map<string, readonly P[]>(),
+  );
+  return [...events.values()];
+};
+
+/** One complete event of the shared log as JSON text, not yet parsed. */
+export interface SharedText {
+  readonly seq: number;
+  readonly origin: string;
+  readonly originStep: number;
+  readonly text: string;
+}
+
+/** Joins pieces into the text of their events. Returns the complete events in seq order, and the
+ *  pieces still waiting for the rest of their event. Pieces arrive in seq order; a repeated piece
+ *  changes nothing. */
+export const joinPieces = (
   waiting: readonly SharedPiece[],
   arrived: readonly SharedPiece[],
-): { readonly whole: readonly SharedEvent[]; readonly waiting: readonly SharedPiece[] } => {
+): { readonly whole: readonly SharedText[]; readonly waiting: readonly SharedPiece[] } => {
   const all = [...waiting, ...arrived];
-  const byEvent = [...new Set(all.map(keyOf))].map((key) => all.filter((p) => keyOf(p) === key));
-  const complete = byEvent.flatMap((pieces) => {
+  const complete = groupByEvent(all).flatMap((pieces) => {
     const [first] = pieces;
     return new Set(pieces.map((p) => p.index)).size === first?.count ? [{ first, pieces }] : [];
   });
@@ -95,14 +130,28 @@ export const assemble = (
       const ordered = [...new Map(pieces.map((p) => [p.index, p])).values()].toSorted(
         (a, b) => a.index - b.index,
       );
-      const text = ordered.map((p) => p.text).join('');
       return {
         seq: first.seq,
         origin: first.origin,
         originStep: first.originStep,
-        event: readEvent(text, first.seq),
+        text: ordered.map((p) => p.text).join(''),
       };
     })
     .toSorted((a, b) => a.seq - b.seq);
   return { whole, waiting: all.filter((p) => !done.has(keyOf(p))) };
+};
+
+/** Reassembles pieces into events, as joinPieces does. Throws if an event is not valid. */
+export const assemble = (
+  waiting: readonly SharedPiece[],
+  arrived: readonly SharedPiece[],
+): { readonly whole: readonly SharedEvent[]; readonly waiting: readonly SharedPiece[] } => {
+  const joined = joinPieces(waiting, arrived);
+  return {
+    whole: joined.whole.map(({ text, ...shared }) => ({
+      ...shared,
+      event: readEvent(text, shared.seq),
+    })),
+    waiting: joined.waiting,
+  };
 };

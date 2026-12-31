@@ -26,6 +26,11 @@ export const describeSync = (status: SyncView): string => {
     case 'offline': {
       return status.unsent > 0 ? `offline, ${waiting} waiting to send` : 'offline';
     }
+    case 'outdated': {
+      return status.unsent > 0
+        ? `out of date, refresh this page to send ${waiting}`
+        : 'out of date, refresh this page';
+    }
     case 'on': {
       return status.unsent > 0 ? `on, sending ${waiting}` : 'on, up to date';
     }
