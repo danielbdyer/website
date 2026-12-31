@@ -114,10 +114,11 @@ test.describe('constellation main-thread health', () => {
 
       // Travel must not *add* long tasks beyond the page's resting
       // cost: total may grow by 50% of baseline plus 100ms headroom
-      // for browser variance; the longest task may exceed baseline's
-      // by at most 100ms — one incidental frame, not a systemic one.
+      // for browser variance, and so may the longest task. CI draws the
+      // firmament without a GPU, where the page at rest already blocks
+      // for 0.4 to 1.2 seconds, so a fixed 100ms is inside the noise.
       expect(travel.total).toBeLessThan(baseline.total * 1.5 + 100);
-      expect(travel.longest).toBeLessThan(baseline.longest + 100);
+      expect(travel.longest).toBeLessThan(baseline.longest * 1.5 + 100);
     },
   );
 
@@ -135,7 +136,7 @@ test.describe('constellation main-thread health', () => {
       annotate(info, 'travel', travel);
 
       expect(travel.total).toBeLessThan(baseline.total * 1.5 + 100);
-      expect(travel.longest).toBeLessThan(baseline.longest + 100);
+      expect(travel.longest).toBeLessThan(baseline.longest * 1.5 + 100);
     },
   );
 });

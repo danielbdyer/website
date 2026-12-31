@@ -115,7 +115,8 @@ test.describe('Error boundary fallback never renders', () => {
 
     // Pick a work in each room (where one exists) and walk in → out → next
     // room. If a work-page loader regresses, this test catches it.
-    const workPaths = PRERENDERED_PATHS.filter((p) => /^\/[^/]+\/[^/]+$/.test(p));
+    // A facet page is /facet/{facet}: the same shape as a work's path, but no room to go back to.
+    const workPaths = PRERENDERED_PATHS.filter((p) => /^\/(?!facet\/)[^/]+\/[^/]+$/.test(p));
     for (const workPath of workPaths) {
       const [, room] = workPath.split('/');
       await page.goto(workPath);

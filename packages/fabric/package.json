@@ -18,9 +18,9 @@
   },
   "dependencies": {
     "@dbd/slice": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "effect": "^3.22.1",
-    "js-yaml": "^4.1.1"
+    "js-yaml": "^4.3.3"
   },
   "peerDependencies": {
     "zod": "^4.0.0"

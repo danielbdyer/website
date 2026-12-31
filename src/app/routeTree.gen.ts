@@ -9,34 +9,19 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as StudyRouteImport } from './routes/study'
-import { Route as StudioRouteImport } from './routes/studio'
-import { Route as SkyRouteImport } from './routes/sky'
-import { Route as SalonRouteImport } from './routes/salon'
-import { Route as GardenRouteImport } from './routes/garden'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as FacetFacetRouteImport } from './routes/facet.$facet'
+import { Route as GardenRouteImport } from './routes/garden'
+import { Route as SalonRouteImport } from './routes/salon'
+import { Route as SkyRouteImport } from './routes/sky'
+import { Route as StudioRouteImport } from './routes/studio'
+import { Route as StudyRouteImport } from './routes/study'
 import { Route as RoomSlugRouteImport } from './routes/$room.$slug'
+import { Route as FacetFacetRouteImport } from './routes/facet.$facet'
 import { Route as SkyRoomSlugRouteImport } from './routes/sky.$room.$slug'
 
-const StudyRoute = StudyRouteImport.update({
-  id: '/study',
-  path: '/study',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const StudioRoute = StudioRouteImport.update({
-  id: '/studio',
-  path: '/studio',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SkyRoute = SkyRouteImport.update({
-  id: '/sky',
-  path: '/sky',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SalonRoute = SalonRouteImport.update({
-  id: '/salon',
-  path: '/salon',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GardenRoute = GardenRouteImport.update({
@@ -44,19 +29,34 @@ const GardenRoute = GardenRouteImport.update({
   path: '/garden',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const SalonRoute = SalonRouteImport.update({
+  id: '/salon',
+  path: '/salon',
   getParentRoute: () => rootRouteImport,
 } as any)
-const FacetFacetRoute = FacetFacetRouteImport.update({
-  id: '/facet/$facet',
-  path: '/facet/$facet',
+const SkyRoute = SkyRouteImport.update({
+  id: '/sky',
+  path: '/sky',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudioRoute = StudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudyRoute = StudyRouteImport.update({
+  id: '/study',
+  path: '/study',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RoomSlugRoute = RoomSlugRouteImport.update({
   id: '/$room/$slug',
   path: '/$room/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FacetFacetRoute = FacetFacetRouteImport.update({
+  id: '/facet/$facet',
+  path: '/facet/$facet',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SkyRoomSlugRoute = SkyRoomSlugRouteImport.update({
@@ -148,32 +148,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/study': {
-      id: '/study'
-      path: '/study'
-      fullPath: '/study'
-      preLoaderRoute: typeof StudyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/studio': {
-      id: '/studio'
-      path: '/studio'
-      fullPath: '/studio'
-      preLoaderRoute: typeof StudioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/sky': {
-      id: '/sky'
-      path: '/sky'
-      fullPath: '/sky'
-      preLoaderRoute: typeof SkyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/salon': {
-      id: '/salon'
-      path: '/salon'
-      fullPath: '/salon'
-      preLoaderRoute: typeof SalonRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/garden': {
@@ -183,18 +162,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GardenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/salon': {
+      id: '/salon'
+      path: '/salon'
+      fullPath: '/salon'
+      preLoaderRoute: typeof SalonRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/facet/$facet': {
-      id: '/facet/$facet'
-      path: '/facet/$facet'
-      fullPath: '/facet/$facet'
-      preLoaderRoute: typeof FacetFacetRouteImport
+    '/sky': {
+      id: '/sky'
+      path: '/sky'
+      fullPath: '/sky'
+      preLoaderRoute: typeof SkyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/studio': {
+      id: '/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof StudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/study': {
+      id: '/study'
+      path: '/study'
+      fullPath: '/study'
+      preLoaderRoute: typeof StudyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$room/$slug': {
@@ -202,6 +195,13 @@ declare module '@tanstack/react-router' {
       path: '/$room/$slug'
       fullPath: '/$room/$slug'
       preLoaderRoute: typeof RoomSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/facet/$facet': {
+      id: '/facet/$facet'
+      path: '/facet/$facet'
+      fullPath: '/facet/$facet'
+      preLoaderRoute: typeof FacetFacetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sky/$room/$slug': {

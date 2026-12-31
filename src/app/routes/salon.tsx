@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { Reveal } from '@/shared/molecules/Reveal/Reveal';
 import { WorkRow } from '@/shared/molecules/WorkRow/WorkRow';
 import { RoomOutwardInvitation } from '@/shared/molecules/RoomOutwardInvitation/RoomOutwardInvitation';
@@ -10,7 +10,7 @@ import { cn } from '@/shared/utils/cn';
 const SALON_POSTURES = ['listening', 'looking', 'reading'] as const satisfies readonly Posture[];
 
 const salonSearchSchema = z.object({
-  posture: postureSchema.optional(),
+  posture: z.optional(postureSchema),
 });
 
 export const Route = createFileRoute('/salon')({
